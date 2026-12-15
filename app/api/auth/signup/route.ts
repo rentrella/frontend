@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!/^[A-Za-z0-9._%+-]+@gsm\.hs\.kr$/.test(email)) {
+  if (!/^s\d+@gsm\.hs\.kr$/.test(email)) {
     return NextResponse.json(
       { status: "error", msg: "학교 이메일을 입력해 주세요." },
       { status: 400 },
@@ -46,8 +46,13 @@ export async function POST(request: Request) {
     );
   }
 
+  const { verificationCode } = body;
+  if (typeof verificationCode !== "string" || !/^\d{6}$/.test(verificationCode)) {
+    return NextResponse.json({ msg: "인증코드 6자리를 입력해 주세요." }, { status: 400 });
+  }
+
   return proxyBackend("/auth/signup", {
-    body: { email, password },
+    body: { email, password, verificationCode },
     method: "POST",
   });
 }

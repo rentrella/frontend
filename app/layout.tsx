@@ -3,7 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Rentrella",
-  description: "필요한 물건을 필요한 기간만 대여하는 렌탈 플랫폼",
+  description: "교내 우산 대여 현황을 확인하고 우산을 대여하거나 반납하세요.",
+  icons: { icon: "/design/logo.svg" },
 };
 
 export default function RootLayout({
