@@ -6,6 +6,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function POST(request: Request) {
+  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+    return NextResponse.json({ msg: "잘못된 로그인 요청입니다." }, { status: 415 });
+  }
   const body = (await request.json().catch(() => null)) as unknown;
 
   if (!isRecord(body)) {
@@ -27,6 +30,7 @@ export async function POST(request: Request) {
 
   return proxyBackend("/auth/login", {
     body: { email, password },
+    remember: body.remember === true,
     method: "POST",
   });
 }

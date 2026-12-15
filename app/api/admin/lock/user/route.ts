@@ -14,7 +14,7 @@ function toPositiveInteger(value: unknown) {
 
 export async function PATCH(request: Request) {
   const body = (await request.json().catch(() => null)) as
-    | { userId?: unknown }
+    | { userId?: unknown; endBanned?: string }
     | null;
   const userId = toPositiveInteger(body?.userId);
 
@@ -25,8 +25,8 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return proxyBackend("/lock/user", {
-    body: { userId },
+  return proxyBackend("/admin/lock/user", {
+    body: { userId, endBanned: body?.endBanned },
     method: "PATCH",
   });
 }

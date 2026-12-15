@@ -1,0 +1,35 @@
+import { proxyBackend } from "../_backend";
+
+// Only expose the HTTP methods and resources used by the web client.
+const endpoints = {
+  GET: ["profile", "weather", "umbrella", "umbrella/me", "umbrella/slots", "umbrella/loss-reports/me",
+    "inquiry/me", "alarm", "admin/inquiry", "admin/umbrella/events", "admin/rentals/overdue",
+    "admin/umbrella/loss-reports"],
+  POST: ["auth/email/signup-code", "auth/email/password-reset-code", "auth/password/reset",
+    "auth/logout", "auth/reissue", "inquiry", "umbrella/rental", "umbrella/return",
+    "umbrella/slots/:id/lock", "umbrella/loss-reports", "admin/message", "admin/rentals/:id/remind"],
+  PATCH: ["profile/notifications", "alarm/:id/read", "alarm/read", "admin/lock/all",
+    "admin/inquiry/complete", "admin/rentals/:id/overdue", "admin/umbrella/loss-reports/:id"],
+  PUT: ["admin/inquiry/:id/answer"],
+  DELETE: ["alarm/read"],
+};
+
+async function handle(request: Request, context: { params: Promise<{ path: string[] }> }) {
+  const { path } = await context.params;
+  const method = request.method as keyof typeof endpoints;
+  const key = path.map(part => /^[1-9]\d*$/.test(part) ? ":id" : part).join("/");
+  if (!path.every(part => /^[a-z-]+$|^[1-9]\d*$/.test(part)) || !endpoints[method]?.includes(key)) {
+    return Response.json({ msg: "지원하지 않는 요청입니다." }, { status: 404 });
+  }
+
+  const noBody = method === "GET" || method === "DELETE" || key.startsWith("alarm/") ||
+    key === "auth/reissue" || key === "auth/logout" || key.endsWith("/remind");
+  const body = noBody ? undefined : await request.json().catch(() => null);
+  if (!noBody && (!body || typeof body !== "object" || Array.isArray(body) ||
+      !request.headers.get("content-type")?.startsWith("application/json"))) {
+    return Response.json({ msg: "입력 내용을 확인해 주세요." }, { status: 400 });
+  }
+  return proxyBackend("/" + path.join("/"), { method, body });
+}
+
+export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };

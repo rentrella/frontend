@@ -1,116 +1,70 @@
 @import "tailwindcss";
+@import "@fontsource-variable/noto-sans-kr";
 
 :root {
-  --background: #f7f5ef;
-  --foreground: #191b1f;
+  --background: #eef2f7;
+  --foreground: #111827;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Arial, Helvetica, sans-serif;
-  --font-mono: "Courier New", monospace;
+  --font-sans: "Noto Sans KR Variable", "Malgun Gothic", sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Noto Sans KR Variable", "Malgun Gothic", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-a,
-button:not(:disabled),
-input[type="checkbox"],
-input[type="radio"],
-[role="button"] {
+a, button:not(:disabled), input[type="checkbox"], input[type="radio"], summary {
   cursor: pointer;
 }
-
-button:disabled {
-  cursor: not-allowed;
+button:disabled { cursor: not-allowed; }
+button, a { transition: background-color .15s, box-shadow .15s, filter .15s; }
+button:enabled:hover, a:hover { filter: brightness(.95); }
+:focus-visible:not(input) { outline: 3px solid #2089df; outline-offset: 3px; }
+input[type="checkbox"] {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: url(/design/check.svg) center no-repeat;
 }
+input[type="checkbox"]:checked { appearance: auto; accent-color: #2089df; }
+input[type="checkbox"]:focus-visible { outline: 2px solid #2089df; }
+body:has(dialog[open]) { overflow: hidden; }
 
-.weather-rain {
-  animation-name: weather-rain-fall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  transform: rotate(16deg);
+@layer components {
+  .panel { @apply rounded-xl bg-white shadow-[0_4px_4px_#d9e1ec]; }
+  .primary, .secondary, .danger {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-3 text-center font-bold shadow-[0_3px_4px_#d9e1ec];
+  }
+  .primary {
+    background: linear-gradient(175deg, #299cf3, #1d87df 62%, #208ee9);
+    @apply text-white;
+  }
+  .secondary { @apply bg-[#eef3f9] text-[#374151]; }
+  .danger { @apply bg-red-600 text-white; }
+  .primary:disabled, .secondary:disabled, .danger:disabled {
+    background: #d9e1ec;
+    color: #77889f;
+  }
+  .outline-action {
+    @apply inline-flex min-h-[34px] items-center justify-center gap-2 rounded-full border border-[#d9e1ec] bg-white px-4 py-1.5 text-sm font-semibold text-[#374151] hover:bg-sky-50 disabled:opacity-50;
+  }
+  .action-link { @apply font-bold text-[#137cca] hover:underline; }
+  .control {
+    @apply w-full rounded-xl border border-[#d9e1ec] bg-[#eef3f9] px-4 py-3 text-sm font-medium outline-[#359aed] placeholder:text-[#8194b0];
+  }
+  .caption { @apply text-sm font-medium leading-relaxed text-[#71849f]; }
+  .weather-cloud { animation: weather-cloud-float 5s ease-in-out infinite alternate; }
+  .weather-snow { animation: weather-snow-fall 4s linear infinite; }
 }
-
-.weather-snow {
-  animation-name: weather-snow-fall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-
-.weather-sun {
-  animation: weather-sun-glow 2.8s ease-in-out infinite;
-  animation-delay: -1.1s;
-}
-
-.weather-grass {
-  animation: weather-grass-sway 1.9s ease-in-out infinite;
-}
-
-.weather-cloud {
-  animation: weather-cloud-float 4.5s ease-in-out infinite;
-}
-
-@keyframes weather-rain-fall {
-  from {
-    transform: translate3d(0, -30px, 0) rotate(16deg);
-  }
-
-  to {
-    transform: translate3d(-34px, 250px, 0) rotate(16deg);
-  }
-}
-
-@keyframes weather-snow-fall {
-  from {
-    transform: translate3d(0, -20px, 0);
-    opacity: 0;
-  }
-
-  15% {
-    opacity: 1;
-  }
-
-  to {
-    transform: translate3d(24px, 240px, 0);
-    opacity: 0.85;
-  }
-}
-
-@keyframes weather-sun-glow {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.06);
-  }
-}
-
-@keyframes weather-grass-sway {
-  0%,
-  100% {
-    transform: rotate(-7deg);
-  }
-
-  50% {
-    transform: rotate(8deg);
-  }
-}
-
-@keyframes weather-cloud-float {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  50% {
-    transform: translateX(-18px);
-  }
+@keyframes weather-cloud-float { to { transform: translateX(-18px); } }
+@keyframes weather-snow-fall { from { transform: translateY(-20px); } to { transform: translate(24px,170px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

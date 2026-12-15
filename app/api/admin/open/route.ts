@@ -12,10 +12,9 @@ function toPositiveInteger(value: unknown) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export async function POST(request: Request) {
-  const deviceId = toPositiveInteger(
-    new URL(request.url).searchParams.get("deviceId"),
-  );
+export async function PATCH(request: Request) {
+  const body = await request.json().catch(() => null);
+  const deviceId = toPositiveInteger(body?.deviceId);
 
   if (deviceId === null) {
     return NextResponse.json(
@@ -24,7 +23,8 @@ export async function POST(request: Request) {
     );
   }
 
-  return proxyBackend(`/open?deviceId=${deviceId}`, {
-    method: "POST",
+  return proxyBackend("/admin/open", {
+    body: { deviceId },
+    method: "PATCH",
   });
 }

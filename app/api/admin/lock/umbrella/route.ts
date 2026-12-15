@@ -14,7 +14,7 @@ function toPositiveInteger(value: unknown) {
 
 export async function PATCH(request: Request) {
   const body = (await request.json().catch(() => null)) as
-    | { deviceId?: unknown }
+    | { deviceId?: unknown; locked?: unknown; reason?: unknown; note?: unknown }
     | null;
   const deviceId = toPositiveInteger(body?.deviceId);
 
@@ -25,8 +25,11 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return proxyBackend("/lock/umbrella", {
-    body: { deviceId },
+  if (!body || typeof body.locked !== "boolean") {
+    return NextResponse.json({ msg: "잠금 상태를 선택해 주세요." }, { status: 400 });
+  }
+  return proxyBackend("/admin/lock/umbrella", {
+    body: { deviceId, locked: body.locked, reason: body.reason, note: body.note },
     method: "PATCH",
   });
 }
