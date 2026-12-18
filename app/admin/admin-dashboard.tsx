@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { FileSearch } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../lib/api";
-import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossStatus,
-  type Inquiry, type LossReport, type Profile, type Slot } from "../lib/models";
+import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
+  type Inquiry, type LossCategory, type LossReport, type Profile, type Slot } from "../lib/models";
 import { useResource } from "../lib/use-resource";
 import { LogoutDialog } from "../student/Actions";
 import { Icon, Notice } from "../ui";
@@ -169,8 +169,8 @@ export default function AdminDashboard() {
       {tab === "잠금 제어" && <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {slots.map(slot => <article key={slot.deviceId} className={card + " space-y-3"}>
           <h2 className="text-lg font-bold">{device(slot.deviceId)}</h2>
-          <p>{slot.status === "LOCKED" ? "잠금 · " + lockReasons[slot.lockReason ?? "ETC"] : slot.status === "RENTED" ? "대여 중" : "대여 가능"}</p>
-          {slot.lockNote && <p className="caption">{slot.lockNote}</p>}
+          {slot.status === "LOCKED" && <p>잠금 · {lockReasons[slot.lockReason ?? "ETC"]}</p>}
+          <p className="break-words">{slotMessage(slot)}</p>
           <div className="flex flex-wrap gap-2">
             <button className={action} disabled={slot.status === "RENTED"} onClick={() => open({ type: "lock", slot })}>{slot.status === "LOCKED" ? "잠금 해제" : "잠금"}</button>
             <button className={action} onClick={() => open({ type: "open", slot })}>강제 열림</button>
@@ -197,20 +197,42 @@ export default function AdminDashboard() {
         </article>)}
         {!inquiries.length && <p>문의가 없습니다.</p>}
       </section>}
-      {tab === "분실 신고" && <section className="space-y-3">
-        {reports.map(item => <article key={item.id} className={card + " space-y-3"}>
-          <p className="caption">사용자 {item.userId} · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
-          <h2 className="font-bold">{device(item.deviceId)} · {item.description}</h2>
-          {item.resolutionNote && <p>{item.resolutionNote}</p>}
-          <button className={action} onClick={() => open({ type: "loss", item })}>처리 상태 변경</button>
-        </article>)}
-        {!reports.length && <p>분실 신고가 없습니다.</p>}
-      </section>}
+      {tab === "분실 신고" && <LossReports reports={reports} open={open} />}
     </div>
     {operation && <OperationDialog operation={operation} close={() => setOperation(null)}
       done={result => { setMessage(result); setOperation(null); void reload(); }} />}
     {logout && <LogoutDialog close={() => setLogout(false)} />}
   </main>;
+}
+
+function LossReports({ reports, open }: { reports: LossReport[]; open: Open }) {
+  const [category, setCategory] = useState<LossCategory | "">("");
+  const load = useCallback(async () => ({
+    category,
+    rows: category ? await api<LossReport[]>(`admin/umbrella/loss-reports?category=${category}`) : reports,
+  }), [category, reports]);
+  const { data, error, reload } = useResource(load);
+  const rows = data?.category === category ? data.rows : undefined;
+  return <section className="space-y-3">
+    <label className="flex items-center gap-3 text-sm font-semibold">분실 유형
+      <select className="control max-w-40" value={category} onChange={e => setCategory(e.target.value as LossCategory | "")}>
+        <option value="">전체</option>
+        {Object.entries(lossCategories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+    </label>
+    {error && <Notice error>{error} <button className="action-link" onClick={reload}>다시 시도</button></Notice>}
+    {!rows && !error && <p>신고 내역을 불러오는 중입니다…</p>}
+    {rows?.map(item => <article key={item.id} className={card + " space-y-3 break-words"}>
+      <p className="caption">사용자 {item.userId} · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
+      {item.reporter && <p>{[item.reporter.name, item.reporter.studentNumber, item.reporter.email].filter(Boolean).join(" · ")}</p>}
+      <h2 className="font-bold">{device(item.deviceId)} · {lossCategories[item.category ?? "UMBRELLA"]} 분실</h2>
+      <p className="whitespace-pre-wrap">{item.description}</p>
+      {item.resolutionNote && <p className="whitespace-pre-wrap">처리 내용 · {item.resolutionNote}</p>}
+      {item.resolvedAt && <p className="caption">처리 완료 · {dateTime(item.resolvedAt)}</p>}
+      {item.status !== "RESOLVED" && <button className={action} onClick={() => open({ type: "loss", item })}>처리 상태 변경</button>}
+    </article>)}
+    {rows?.length === 0 && <p>분실 신고가 없습니다.</p>}
+  </section>;
 }
 
 function Rentals({ data, rows, open, compact }: { data: Data; rows: RentalLog[]; open: Open; compact: boolean }) {
@@ -235,6 +257,7 @@ function Rentals({ data, rows, open, compact }: { data: Data; rows: RentalLog[];
               {row.returnedAt ? "반납 완료" : item ? duration(item.overdueMinutes * 60000) + " 연체" : "정상"}
             </span>
             {!compact && item?.reviewNote && <p className="caption">{item.reviewNote}</p>}
+            {!compact && item?.reviewedAt && <p className="caption">기록 · {dateTime(item.reviewedAt)}</p>}
           </td>
           {!compact && <td className="max-md:col-span-2 md:p-3"><div className="flex min-w-40 flex-wrap gap-2">
             <button className={action} onClick={() => open({ type: "message", userId: row.userId })}>메시지</button>

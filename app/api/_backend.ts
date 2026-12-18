@@ -5,6 +5,7 @@ type BackendProxyOptions = {
   body?: unknown;
   method?: "GET" | "POST" | "PATCH" | "DELETE" | "PUT";
   token?: string;
+  deviceKey?: string;
   remember?: boolean;
 };
 
@@ -42,7 +43,7 @@ function claims(token: string) {
 
 export async function proxyBackend(
   path: string,
-  { body, method = "GET", token, remember }: BackendProxyOptions = {},
+  { body, method = "GET", token, remember, deviceKey }: BackendProxyOptions = {},
 ) {
   if (method !== "GET" && (await requestHeaders()).get("sec-fetch-site") === "cross-site") {
     return failure(403, "허용되지 않은 요청입니다.");
@@ -66,7 +67,10 @@ export async function proxyBackend(
     }
     body = { refreshToken };
   }
-  if (!path.startsWith("/auth/")) {
+  const deviceRequest = path.startsWith("/api/commands/");
+  if (deviceRequest) {
+    if (!deviceKey?.trim()) return failure(401, "기기 인증이 필요합니다.");
+  } else if (!path.startsWith("/auth/")) {
     token ??= jar.get("rentrella-access")?.value;
     if (!token) return failure(401, "로그인이 필요합니다.");
   }
@@ -76,7 +80,8 @@ export async function proxyBackend(
     "ngrok-skip-browser-warning": "true",
   });
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (deviceRequest && deviceKey) headers.set("X-Device-Key", deviceKey);
+  else if (token) headers.set("Authorization", `Bearer ${token}`);
 
   try {
     const response = await fetch(url, {

@@ -78,7 +78,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
           {signup && !sent && <p className="caption">학교 이메일을 입력해 주세요. 예) s25013@gsm.hs.kr</p>}
           {(sent || !signup) && <Field label="인증코드" placeholder="인증번호 6자리를 입력해 주세요."
             autoComplete="one-time-code" value={code} onChange={setCode} disabled={!sent || !!busy} />}
-          {sent && <p role="status" className="text-sm text-[#1675bc]">코드를 발송했습니다. {title} 시 인증코드를 확인합니다.</p>}
+          {sent && <p role="status" className="text-sm text-[#1675bc]">가장 최근에 받은 6자리 코드를 입력해 주세요. {title} 시 확인합니다.</p>}
           <Field type="password" label="비밀번호" value={password} onChange={setPassword}
             autoComplete="new-password" placeholder="비밀번호를 입력해 주세요." />
         </div>

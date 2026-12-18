@@ -56,6 +56,10 @@ export async function api<T = void>(
   }
   if (!response.ok || payload?.status === "error") {
     const message = payload?.msg || payload?.message || "요청을 처리하지 못했습니다.";
+    if (response.status === 401 && (path === "auth/signup" || path === "auth/password/reset")) {
+      const action = path === "auth/signup" ? "회원가입" : "비밀번호 변경";
+      throw new ApiError(`${action} 처리 중 서버에서 인증 오류가 발생했습니다(401). 계속되면 관리자에게 문의해 주세요.`, 401);
+    }
     throw new ApiError(response.status === 403 ? "이 기능을 이용할 권한이 없습니다." :
       translations[message] ?? message, response.status);
   }
