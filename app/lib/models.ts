@@ -17,10 +17,27 @@ export const lockReasons = {
   ALL_LOCKED: "전체 잠금", ETC: "기타",
 };
 
+export type Availability = { count: number; deviceIds: number[] };
+
 export type Slot = {
   deviceId: number; status: "AVAILABLE" | "RENTED" | "LOCKED";
   lockReason: keyof typeof lockReasons | null; lockNote: string | null;
+  rentalStatus: "RENTED_BY_ME" | "RENTED_BY_OTHER" | "OVERDUE" | "RENTED" | null;
+  message: string; rentalMessage: string | null;
 };
+
+export function slotMessage(slot: Slot) {
+  if (slot.message?.trim()) return slot.message;
+  if (slot.status === "AVAILABLE") return "대여 가능합니다.";
+  if (slot.status === "LOCKED") return slot.lockNote?.trim() || lockReasons[slot.lockReason ?? "ETC"];
+  if (slot.rentalMessage) return slot.rentalMessage;
+  switch (slot.rentalStatus) {
+    case "OVERDUE": return "반납 기한이 지났습니다.";
+    case "RENTED_BY_ME": return "내가 대여 중입니다.";
+    case "RENTED_BY_OTHER": return "다른 사용자가 대여 중입니다.";
+    default: return "대여 중입니다.";
+  }
+}
 
 export type Alarm = {
   id: number; type: string; message: string; createdAt: string; read: boolean;
@@ -32,9 +49,14 @@ export type Inquiry = {
   answer: string | null; answeredAt: string | null;
 };
 
+export const lossCategories = { UMBRELLA: "우산", KEY: "키" };
+export type LossCategory = keyof typeof lossCategories;
+
 export type LossReport = {
   id: number; userId: number; deviceId: number; rentalId: number; description: string;
-  status: "OPEN" | "IN_PROGRESS" | "RESOLVED"; resolutionNote: string | null; createdAt: string;
+  category: LossCategory; status: "OPEN" | "IN_PROGRESS" | "RESOLVED";
+  resolutionNote: string | null; createdAt: string; resolvedAt: string | null;
+  reporter?: { name: string; studentNumber: string | null; email: string };
 };
 
 export const lossStatus = { OPEN: "접수", IN_PROGRESS: "처리 중", RESOLVED: "처리 완료" };

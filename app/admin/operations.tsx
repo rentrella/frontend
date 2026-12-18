@@ -9,7 +9,7 @@ export type RentalLog = {
 };
 export type Late = {
   rentalId: number; userId: number; studentNumber: string | null; deviceId: number;
-  overdueSince: string; overdueMinutes: number; reviewNote: string | null;
+  overdueSince: string; overdueMinutes: number; reviewedAt: string | null; reviewNote: string | null;
 };
 export type RentalEvent = { logId: number; userId: number; deviceId: number; status: string; createdAt: string };
 
@@ -34,16 +34,20 @@ async function perform(op: Operation, data: FormData) {
   const note = value("note");
   switch (op.type) {
     case "sync": {
-      const result = await api<{ syncedCount: number }>("admin/students", "POST");
+      const result = await api<{ syncedCount: number }>("admin/students/sync", "POST");
       return `학생 ${result.syncedCount}명의 정보를 동기화했습니다.`;
     }
     case "message": await api("admin/message", "POST", { userId, text: note }); break;
     case "ban": await api("admin/lock/user", "PATCH", { userId, endBanned: value("date") }); break;
     case "all": await api("admin/lock/all", "PATCH", { locked: op.locked }); break;
     case "open": await api("admin/open", "PATCH", { deviceId: op.slot.deviceId }); break;
-    case "lock": await api("admin/lock/umbrella", "PATCH", {
-      deviceId: op.slot.deviceId, locked: op.slot.status !== "LOCKED", reason: value("reason") || null, note,
-    }); break;
+    case "lock":
+      if (op.slot.status === "LOCKED") {
+        await api("admin/lock/umbrella", "PATCH", { deviceId: op.slot.deviceId, locked: false });
+      } else {
+        await api(`umbrella/slots/${op.slot.deviceId}/lock`, "POST", { reason: value("reason"), note });
+      }
+      break;
     case "remind": await api(`admin/rentals/${op.item.rentalId}/remind`, "POST"); break;
     case "review": await api(`admin/rentals/${op.item.rentalId}/overdue`, "PATCH", { note }); break;
     case "answer": await api(`admin/inquiry/${op.item.id}/answer`, "PUT", { content: note }); break;
@@ -58,17 +62,19 @@ export function OperationDialog({ operation: op, close, done }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("IN_PROGRESS");
   const { type } = op;
-  const optional = type === "loss" || type === "lock";
+  const closing = type === "loss" && status === "RESOLVED";
+  const optional = (type === "loss" && !closing) || type === "lock";
   const noteLabel = type === "review" ? "처리 메모" : type === "answer" ? "답변 내용" :
-    type === "message" ? "메시지" : type === "loss" || (type === "lock" && op.slot.status !== "LOCKED") ? "메모 (선택)" : null;
+    type === "message" ? "메시지" : closing ? "종결 사유" : type === "loss" || (type === "lock" && op.slot.status !== "LOCKED") ? "메모 (선택)" : null;
   return <Dialog title={titles[type]} wide busy={busy} onClose={close}>
     <form className="space-y-4 text-sm" onSubmit={async event => {
       event.preventDefault();
       if (busy) return;
       const data = new FormData(event.currentTarget);
       if (noteLabel && !optional && !String(data.get("note") || "").trim()) {
-        setError("내용을 입력해 주세요."); return;
+        setError(closing ? "종결 사유를 입력해 주세요." : "내용을 입력해 주세요."); return;
       }
       setBusy(true);
       try { done(await perform(op, data)); }
@@ -96,10 +102,14 @@ export function OperationDialog({ operation: op, close, done }: {
       {(type === "answer" || type === "complete") && <p className="whitespace-pre-wrap">{op.item.content}</p>}
       {type === "loss" && <>
         <p>{op.item.description}</p>
-        <label className="block">처리 상태<select className="control mt-2" name="status" defaultValue={op.item.status}>
-          {Object.entries(lossStatus).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        <label className="block">처리 상태<select className="control mt-2" name="status" value={status}
+          onChange={event => { setStatus(event.target.value); setError(""); }}>
+          <option value="IN_PROGRESS">{lossStatus.IN_PROGRESS}</option>
+          <option value="RESOLVED">{lossStatus.RESOLVED}</option>
         </select></label>
+        {closing && <p className="caption">처리를 완료하면 다시 열거나 수정할 수 없습니다.</p>}
       </>}
+      {type === "lock" && noteLabel && <p className="caption">메모는 학생 화면에 잠금 안내로 표시됩니다.</p>}
       {noteLabel && <label className="block">{noteLabel}
         <textarea name="note" className="control mt-2 min-h-28" required={!optional}
           defaultValue={type === "answer" ? op.item.answer ?? "" : type === "review" ? op.item.reviewNote ?? "" :

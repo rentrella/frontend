@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../ui";
 import { api } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, lockReasons, type Rental, type Slot } from "../lib/models";
+import { asDate, dateTime, device, duration, slotMessage, type Rental, type Slot } from "../lib/models";
 import type { OpenAction } from "./Dashboard";
 
 const styles = {
@@ -69,8 +69,8 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
   </>;
 }
 
-export function UmbrellaList({ slots, rental, open, disabled }: {
-  slots: Slot[]; rental: Rental; open: OpenAction; disabled: boolean;
+export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
+  slots: Slot[]; rental: Rental; availableIds?: Set<number>; open: OpenAction; disabled: boolean;
 }) {
   return <section className="mt-10 sm:mt-[52px]">
     <p className="text-[15px] font-bold text-[#6b7280]">우산 목록</p>
@@ -81,14 +81,14 @@ export function UmbrellaList({ slots, rental, open, disabled }: {
     <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
       {slots.map(slot => {
         const mine = rental.hasRental && rental.deviceId === slot.deviceId;
-        const available = slot.status === "AVAILABLE" && rental.status === "AVAILABLE" && !rental.hasRental;
-        const status = mine ? rental.status : available ? "AVAILABLE" : "UNAVAILABLE";
-        const icon = !mine && slot.status === "RENTED" ? "RENTING" : status;
-        const description = mine ? status === "OVERDUE" ? "반납 기한이 지났어요." : "현재 대여 중인 우산이에요."
-          : available ? "현재 우산 대여가 가능해요."
-          : slot.status === "LOCKED" ? (slot.lockReason ? lockReasons[slot.lockReason] : "잠금") + " · 대여할 수 없어요."
-          : slot.status === "RENTED" ? "다른 학생이 사용 중이에요."
-          : rental.hasRental ? "한 번에 한 개만 대여할 수 있어요." : "현재 대여할 수 없어요.";
+        const available = slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId)
+          && rental.status === "AVAILABLE" && !rental.hasRental && !rental.locked;
+        const status = slot.rentalStatus === "OVERDUE" ? "OVERDUE" : mine ? rental.status
+          : available ? "AVAILABLE" : "UNAVAILABLE";
+        const icon = status === "UNAVAILABLE" && slot.status === "RENTED" ? "RENTING" : status;
+        const description = slot.status === "AVAILABLE" && !available
+          ? rental.hasRental ? "한 번에 한 개만 대여할 수 있어요." : "현재 대여할 수 없어요."
+          : slotMessage(slot);
         return <article key={slot.deviceId} className={`panel flex min-h-[230px] flex-col gap-3 border border-[#eef3f9] p-[18px] ${!mine && !available ? "opacity-75" : ""}`}>
           <div className="flex items-start justify-between">
             <UmbrellaIcon status={icon} /><Badge status={status} />
@@ -104,9 +104,9 @@ export function UmbrellaList({ slots, rental, open, disabled }: {
       })}
     </div>
     {!slots.length && <p className="panel p-6 text-center">등록된 우산이 없습니다.</p>}
-    {slots.some(slot => slot.status === "AVAILABLE") && <div className="mt-5 text-right">
+    {slots.length > 0 && <div className="mt-5 text-right">
       <button className="outline-action" disabled={disabled}
-        onClick={() => open({ type: "issue", slots: slots.filter(slot => slot.status === "AVAILABLE") })}>
+        onClick={() => open({ type: "issue", slots })}>
         고장·빈 칸 신고
       </button>
     </div>}

@@ -1,6 +1,6 @@
 # Rentrella
 
-교내 우산 대여 서비스의 Next.js 프론트엔드입니다. [Figma Web](https://www.figma.com/design/pGD4CTm0NR62OIPRV7l3ti/Rentrella?node-id=0-1)과 [백엔드 main의 23a5146](https://github.com/rentrella/backend/tree/23a5146e05dbbc83bca676d6450a88181433d5eb)을 기준으로 구현했습니다.
+교내 우산 대여 서비스의 Next.js 프론트엔드입니다. [Figma Web](https://www.figma.com/design/pGD4CTm0NR62OIPRV7l3ti/Rentrella?node-id=0-1)과 [백엔드 main의 22dbf248](https://github.com/rentrella/backend/tree/22dbf2480ca5a9125f0f245d61c1aeba0bf76c6f)을 기준으로 구현했습니다.
 
 ## 실행
 
@@ -29,8 +29,12 @@ npm run dev
 ## 연동 기준
 
 - 브라우저는 같은 출처의 `/api`로 요청합니다. Next.js가 HttpOnly 쿠키를 관리하며 백엔드로 Bearer 토큰을 전달합니다. 배포 시 HTTPS를 사용하세요. 관리자 권한 검증은 Spring Security가 담당합니다.
-- 이메일 인증코드는 회원가입 또는 비밀번호 변경 요청에 함께 보냅니다. 별도 검증 API는 없습니다.
+- 회원가입과 비밀번호 변경은 로그인 없이 이메일과 가장 최근 발급된 6자리 인증코드를 함께 보냅니다. 별도 검증 API는 없습니다. 브라우저 개발자 도구의 네트워크 탭에서 `POST /api/auth/signup` 응답을 확인할 수 있습니다. 잘못되거나 만료된 코드는 백엔드에서 400으로 응답하며 서버가 인증을 요구한 경우(401)와 구분합니다.
+- 대여 가능 목록과 칸별 상태, 내 대여 정보를 함께 확인합니다. 고장·빈 칸 신고는 칸 번호와 사유를 담아 문의로 접수합니다. 관리자만 칸을 잠그거나 해제할 수 있으며 잠금 메모는 학생에게 공개됩니다.
+- 같은 대여에서 우산과 키의 분실을 각각 신고할 수 있습니다. 관리자는 유형별로 조회하고 종결 사유를 기록합니다. 종결 후에는 다시 열 수 없습니다.
 - 대여와 반납 성공은 장비 명령 접수를 의미합니다. 메인과 마이페이지는 변경 직후와 60초마다, 관리자 화면은 30초마다 다시 조회합니다.
+- 기기 전용 `GET /api/commands/latest?deviceId=…`와 `POST /api/commands/{commandId}/complete`는 기기에서 제공하는 `X-Device-Key`를 전달합니다. 브라우저에 키를 저장하지 않으며 사용자 세션으로 기기 명령을 완료하지 않습니다. 자동 닫힘은 [서버와 기기에서 처리](https://github.com/rentrella/backend/blob/22dbf2480ca5a9125f0f245d61c1aeba0bf76c6f/docs/operations-api.md)합니다.
+- 앱 내 알림 조회, 개별·전체 읽음, 읽은 알림 삭제, 수신 설정을 지원합니다. 웹 푸시 토큰 등록 및 해제는 제외했습니다.
 - 학생 동기화는 `POST /admin/students/sync`로 실행하며 처리 인원만 반환합니다. 관리자 화면의 학생 정보는 대여 기록의 학번과 사용자 ID를 사용합니다.
 - 프로필 응답에 정상 반납 횟수, 제때 반납률이 없어 총 대여 횟수, 알림 수신 여부와 현재 대여 상태를 표시합니다. 비밀번호는 조회하거나 표시하지 않습니다.
 
@@ -44,4 +48,6 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-테스트는 빌드 결과를 사용합니다. 포트 3349에서 임시 Next.js 서버를 실행하며 백엔드는 로컬 모의 서버로 교체합니다. UI 테스트는 API 검사도 함께 실행합니다. 설치된 Chrome을 쓸 때는 PowerShell에서 `$env:TEST_BROWSER='chrome'`을 설정하면 Chromium 설치 단계를 생략할 수 있습니다. 테스트 화면은 `.next/ui`에 저장됩니다.
+테스트는 빌드 결과를 사용합니다. 포트 3349에서 임시 Next.js 서버를 실행하며 백엔드는 로컬 모의 서버로 교체합니다. [검사 대상](tests/backend-routes.txt)은 웹 40개와 기기 전용 2개입니다. 백엔드 컨트롤러가 변경되면 목록과 모의 응답을 함께 갱신하세요.
+
+UI 테스트는 API 검사 후 실제 화면에서 웹용 경로 40개가 모두 성공 응답을 받는지 확인합니다. 설치된 Chrome을 쓸 때는 PowerShell에서 `$env:TEST_BROWSER='chrome'`을 설정하면 Chromium 설치 단계를 생략할 수 있습니다. 테스트 화면은 `.next/ui`에 저장됩니다. 실제 메일 발송, 장비 동작, 운영 서버 배포 상태는 이 테스트로 확인할 수 없습니다.
