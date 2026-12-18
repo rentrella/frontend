@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
-import { device, lockReasons, type Profile, type Slot } from "../lib/models";
+import { device, lockReasons, lossCategories, type LossCategory, type Profile, type Slot } from "../lib/models";
 import { Dialog, Notice } from "../ui";
 
 export type Action =
@@ -42,7 +42,8 @@ export default function Actions({ action, profile, close, submit, busy, failure 
 }) {
   const [content, setContent] = useState("");
   const [slot, setSlot] = useState(() => action.type === "issue" ? action.slots[0].deviceId : 0);
-  const [reason, setReason] = useState("BROKEN");
+  const [reason, setReason] = useState<keyof typeof lockReasons>("BROKEN");
+  const [category, setCategory] = useState<LossCategory>("UMBRELLA");
   const { type } = action;
   if (type === "logout") return <LogoutDialog close={close} />;
   return <Dialog wide={type === "inquiry" || type === "issue"} title={titles[type]} onClose={close} busy={busy}>
@@ -75,18 +76,24 @@ export default function Actions({ action, profile, close, submit, busy, failure 
         event.preventDefault();
         if (type === "inquiry") void submit("inquiry", "POST", { content: content.trim() }, "문의를 접수했습니다. 마이페이지에서 답변을 확인할 수 있어요.");
         if (type === "loss") void submit("umbrella/loss-reports", "POST",
-          { rentalId: action.id, description: content.trim() }, "분실 신고를 접수했습니다.");
-        if (type === "issue") void submit(`umbrella/slots/${slot}/lock`, "POST",
-          { reason, note: content.trim() }, "해당 칸을 잠그고 관리자에게 알렸습니다.");
+          { rentalId: action.id, category, description: content.trim() }, "분실 신고를 접수했습니다.");
+        if (type === "issue") void submit("inquiry", "POST",
+          { content: `[고장·빈 칸 신고] ${device(slot)} · ${lockReasons[reason]}\n${content.trim()}`.trim() },
+          "관리자에게 신고했습니다. 마이페이지의 문의 내역에서 답변을 확인할 수 있어요.");
       }}>
         {type === "inquiry" && <p className="caption">우산 대여, 반납, 서비스 이용 중 궁금한 내용을 남겨주세요.</p>}
+        {type === "loss" && <label className="block text-sm font-medium">분실 유형
+          <select className="control mt-2" value={category} onChange={e => setCategory(e.target.value as LossCategory)}>
+            {Object.entries(lossCategories).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+          </select>
+        </label>}
         {type === "issue" && <>
-          <p className="caption">신고하면 관리자가 잠금을 해제할 때까지 해당 칸을 사용할 수 없어요. 칸 번호를 확인해 주세요.</p>
+          <p className="caption">관리자가 문의를 확인한 뒤 필요한 경우 해당 칸을 잠급니다. 칸 번호를 확인해 주세요.</p>
           <div className="grid grid-cols-2 gap-2">
             <select aria-label="우산 칸" className="control" value={slot} onChange={e => setSlot(Number(e.target.value))}>
               {action.slots.map(s => <option key={s.deviceId} value={s.deviceId}>{device(s.deviceId)}</option>)}
             </select>
-            <select aria-label="신고 사유" className="control" value={reason} onChange={e => setReason(e.target.value)}>
+            <select aria-label="신고 사유" className="control" value={reason} onChange={e => setReason(e.target.value as keyof typeof lockReasons)}>
               {Object.entries(lockReasons).filter(([key]) => key !== "ALL_LOCKED").map(([key, value]) =>
                 <option key={key} value={key}>{value}</option>)}
             </select>
@@ -100,7 +107,7 @@ export default function Actions({ action, profile, close, submit, busy, failure 
             placeholder={type === "inquiry" ? "문의할 내용을 입력해 주세요." : "상황을 설명해 주세요."} />
         </label>
         <button className="primary w-full" disabled={busy || (type !== "issue" && !content.trim())}>
-          {busy ? "처리 중…" : type === "inquiry" ? "문의 제출하기" : type === "issue" ? "신고하고 잠그기" : "분실 신고하기"}
+          {busy ? "처리 중…" : type === "inquiry" ? "문의 제출하기" : type === "issue" ? "신고하기" : "분실 신고하기"}
         </button>
       </form>
     )}

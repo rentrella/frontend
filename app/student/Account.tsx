@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Dialog, Icon, Notice } from "../ui";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, lossStatus, type Alarm, type Inquiry, type LossReport, type Profile } from "../lib/models";
+import { asDate, dateTime, device, duration, lossCategories, lossStatus, type Alarm, type Inquiry, type LossReport, type Profile } from "../lib/models";
 import { UmbrellaIcon } from "./Umbrellas";
 import type { OpenAction } from "./Dashboard";
 
@@ -74,9 +74,10 @@ function History({ close }: { close: () => void }) {
         {item.answer && <p className="mt-3 border-t border-slate-200 pt-3">관리자 답변 · {item.answer}</p>}
       </article>)}
       {data.reports.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
-        <p className="caption">{device(item.deviceId)} 분실 · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
+        <p className="caption">{device(item.deviceId)} · {lossCategories[item.category ?? "UMBRELLA"]} 분실 · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
         <p>{item.description}</p>
         {item.resolutionNote && <p className="mt-3">처리 내용 · {item.resolutionNote}</p>}
+        {item.resolvedAt && <p className="caption">처리 완료 · {dateTime(item.resolvedAt)}</p>}
       </article>)}
     </div>}
   </Dialog>;

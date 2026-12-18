@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
-import { asDate, koreanDate, type Profile, type Rental, type Slot } from "../lib/models";
+import { asDate, koreanDate, type Availability, type Profile, type Rental, type Slot } from "../lib/models";
 import { RentalStatus, UmbrellaList, WeatherBanner } from "./Umbrellas";
 import Account from "./Account";
 import Actions, { type Action } from "./Actions";
@@ -16,14 +16,21 @@ async function loadStudent() {
 }
 
 async function loadMain() {
-  const [student, slots] = await Promise.all([loadStudent(), api<Slot[]>("umbrella/slots")]);
-  return { ...student, slots };
+  const [student, slots, availability] = await Promise.all([
+    loadStudent(), api<Slot[]>("umbrella/slots"), api<Availability>("umbrella"),
+  ]);
+  return {
+    ...student, slots, availableIds: new Set(availability.deviceIds),
+    rental: { ...student.rental, availableCount: availability.count },
+  };
 }
 
 export type OpenAction = (action: Action) => void;
 
 export default function Dashboard({ account = false }: { account?: boolean }) {
-  const { data, error, reload } = useResource<{ profile: Profile; rental: Rental; slots?: Slot[] }>(
+  const { data, error, reload } = useResource<{
+    profile: Profile; rental: Rental; slots?: Slot[]; availableIds?: Set<number>;
+  }>(
     account ? loadStudent : loadMain, 60000);
   const [action, setAction] = useState<Action | null>(null);
   const [alerts, setAlerts] = useState(false);
@@ -85,7 +92,8 @@ export default function Dashboard({ account = false }: { account?: boolean }) {
             <button aria-label="안내 닫기" className="outline-action" onClick={() => setMessage("")}>닫기</button>
           </div>}
           {account ? <Account profile={data.profile} open={open} alerts={alerts} setAlerts={value => { setAlerts(value); setMessage(""); }} /> :
-            <UmbrellaList rental={data.rental} slots={data.slots ?? []} open={open} disabled={busy || !!error} />}
+            <UmbrellaList rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
+              open={open} disabled={busy || !!error} />}
           {action && <Actions key={action.type} action={action} profile={data.profile}
             close={() => setAction(null)} submit={submit} busy={busy} failure={failure} />}
         </>}
