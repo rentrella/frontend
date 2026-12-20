@@ -1,6 +1,6 @@
 # Rentrella
 
-교내 우산 대여 서비스의 Next.js 프론트엔드입니다. [Figma Web](https://www.figma.com/design/pGD4CTm0NR62OIPRV7l3ti/Rentrella?node-id=0-1)과 [백엔드 main의 22dbf248](https://github.com/rentrella/backend/tree/22dbf2480ca5a9125f0f245d61c1aeba0bf76c6f)을 기준으로 구현했습니다.
+교내 우산 대여 서비스의 Next.js 프론트엔드입니다. [최신 Rentrella 앱·웹 시안](https://claude.ai/artifact/M3r3bYAsXxmG32fqENAzHr#artboard-aace0c6c2abd)과 [백엔드 main의 22dbf248](https://github.com/rentrella/backend/tree/22dbf2480ca5a9125f0f245d61c1aeba0bf76c6f)을 기준으로 구현했습니다.
 
 ## 실행
 
@@ -26,10 +26,13 @@ npm run dev
 | 마이페이지 | `/mypage` | 프로필, 알림 설정과 내역, 문의 답변, 분실 처리 내역 |
 | 관리자 | `/admin` | 대여·연체·이벤트 조회, 잠금·열림, 학생 동기화, 메시지와 문의·분실 처리 |
 
+작은 화면에서는 앱 시안에 맞춰 날씨와 대여 현황을 한 배너로 표시하고 마이페이지에 알림과 문의·신고 메뉴를 제공합니다. `/mypage?tab=alerts`와 `/mypage?tab=history`로 해당 내역에 바로 접근할 수 있습니다.
+
 ## 연동 기준
 
 - 브라우저는 같은 출처의 `/api`로 요청합니다. Next.js가 HttpOnly 쿠키를 관리하며 백엔드로 Bearer 토큰을 전달합니다. 배포 시 HTTPS를 사용하세요. 관리자 권한 검증은 Spring Security가 담당합니다.
 - 회원가입과 비밀번호 변경은 로그인 없이 이메일과 가장 최근 발급된 6자리 인증코드를 함께 보냅니다. 별도 검증 API는 없습니다. 브라우저 개발자 도구의 네트워크 탭에서 `POST /api/auth/signup` 응답을 확인할 수 있습니다. 잘못되거나 만료된 코드는 백엔드에서 400으로 응답하며 서버가 인증을 요구한 경우(401)와 구분합니다.
+- 인증번호 안내 타이머는 백엔드 기본값에 맞춰 3분으로 표시합니다. 백엔드의 `EMAIL_CODE_VALIDITY_MINUTES`를 변경하면 빌드 전 `NEXT_PUBLIC_EMAIL_CODE_VALIDITY_MINUTES`도 같은 값으로 지정하세요. 만료 여부는 서버가 판단합니다.
 - 대여 가능 목록과 칸별 상태, 내 대여 정보를 함께 확인합니다. 고장·빈 칸 신고는 칸 번호와 사유를 담아 문의로 접수합니다. 관리자만 칸을 잠그거나 해제할 수 있으며 잠금 메모는 학생에게 공개됩니다.
 - 같은 대여에서 우산과 키의 분실을 각각 신고할 수 있습니다. 관리자는 유형별로 조회하고 종결 사유를 기록합니다. 종결 후에는 다시 열 수 없습니다.
 - 대여와 반납 성공은 장비 명령 접수를 의미합니다. 메인과 마이페이지는 변경 직후와 60초마다, 관리자 화면은 30초마다 다시 조회합니다.
