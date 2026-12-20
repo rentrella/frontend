@@ -1,16 +1,17 @@
+import { KeyRound, Umbrella } from "lucide-react";
 import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
-import { device, lockReasons, lossCategories, type LossCategory, type Profile, type Slot } from "../lib/models";
+import { device, lockReasons, lossCategories, type LossCategory, type Slot } from "../lib/models";
 import { Dialog, Notice } from "../ui";
 
 export type Action =
-  | { type: "inquiry" | "notifications" | "logout" }
+  | { type: "inquiry" | "logout" }
   | { type: "rent" | "return" | "loss"; id: number }
   | { type: "issue"; slots: Slot[] };
 
 const titles = {
-  inquiry: "문의하기", notifications: "알림 설정", logout: "로그아웃 하기",
-  rent: "우산 대여", return: "우산 반납", loss: "분실 신고", issue: "고장·빈 칸 신고",
+  inquiry: "문의하기", logout: "로그아웃 하기",
+  rent: "우산 대여하기", return: "우산 반납하기", loss: "분실 신고", issue: "고장·빈 칸 신고",
 };
 
 export function LogoutDialog({ close }: { close: () => void }) {
@@ -35,8 +36,8 @@ export function LogoutDialog({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-export default function Actions({ action, profile, close, submit, busy, failure }: {
-  action: Action; profile: Profile; close: () => void;
+export default function Actions({ action, close, submit, busy, failure }: {
+  action: Action; close: () => void;
   submit: (path: string, method: "POST" | "PATCH", body: unknown, success: string) => Promise<void>;
   busy: boolean; failure: string;
 }) {
@@ -47,26 +48,14 @@ export default function Actions({ action, profile, close, submit, busy, failure 
   const { type } = action;
   if (type === "logout") return <LogoutDialog close={close} />;
   return <Dialog wide={type === "inquiry" || type === "issue"} title={titles[type]} onClose={close} busy={busy}>
-    {type === "notifications" && <>
-      <p className="caption mb-4">Rentrella 사이트를 이용하면서<br />서비스 소식과 우산 대여 및 반납 관련 알림을 받습니다.</p>
-      <div className="grid grid-cols-2 gap-2">
-        {[true, false].map(enabled => (
-          <button key={String(enabled)} className="secondary" disabled={busy} aria-pressed={profile.notificationsEnabled === enabled}
-            onClick={() => submit("profile/notifications", "PATCH", { enabled }, "알림 설정을 저장했습니다.")}>
-            알림 {enabled ? "허용" : "거부"}
-            <span className={`size-5 rounded-full border-2 p-[3px] bg-clip-content ${profile.notificationsEnabled === enabled ?
-              "border-[#5daeea] bg-[#5daeea]" : "border-[#9aa8bc]"}`} />
-          </button>
-        ))}
-      </div>
-    </>}
     {(type === "rent" || type === "return") && <>
-      <p className="mb-5">{device(action.id)}을 {type === "rent" ? "대여" : "반납"}하시겠어요?</p>
+      <p className="mb-2"><strong>{device(action.id)}</strong>을 {type === "rent" ? "대여" : "반납"}하시겠어요?</p>
+      <p className="caption mb-5">{type === "rent" ? "분실 시 변상 책임이 있습니다." : "대여한 칸에 우산과 열쇠를 반납해 주세요."}</p>
       <div className="grid grid-cols-2 gap-2">
         <button className="secondary" disabled={busy} onClick={close}>취소</button>
         <button className="primary" disabled={busy} onClick={() =>
           submit(type === "rent" ? "umbrella/rental" : "umbrella/return", "POST",
-            { deviceId: action.id }, titles[type] + " 요청을 접수했습니다. 우산 칸을 확인해 주세요.")}>
+            { deviceId: action.id }, (type === "rent" ? "대여" : "반납") + " 요청을 접수했습니다. 우산 칸을 확인해 주세요.")}>
           {busy ? "처리 중…" : type === "rent" ? "대여하기" : "반납하기"}
         </button>
       </div>
@@ -82,11 +71,19 @@ export default function Actions({ action, profile, close, submit, busy, failure 
           "관리자에게 신고했습니다. 마이페이지의 문의 내역에서 답변을 확인할 수 있어요.");
       }}>
         {type === "inquiry" && <p className="caption">우산 대여, 반납, 서비스 이용 중 궁금한 내용을 남겨주세요.</p>}
-        {type === "loss" && <label className="block text-sm font-medium">분실 유형
-          <select className="control mt-2" value={category} onChange={e => setCategory(e.target.value as LossCategory)}>
-            {Object.entries(lossCategories).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
-          </select>
-        </label>}
+        {type === "loss" && <fieldset>
+          <legend className="caption mb-4">잃어버린 물건을 선택해주세요.</legend>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(Object.keys(lossCategories) as LossCategory[]).map(key => {
+              const Glyph = key === "KEY" ? KeyRound : Umbrella;
+              return <label className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-gray-200 py-5 text-[15px] font-semibold has-checked:border-[#1e88e5] has-checked:bg-sky-50" key={key}>
+                <span className="grid size-[52px] place-items-center rounded-xl bg-[#5daeea] text-white"><Glyph size={28} strokeWidth={1.6} /></span>
+                {lossCategories[key]}
+                <input className="size-5 accent-[#1e88e5]" type="radio" name="category" checked={category === key} onChange={() => setCategory(key)} />
+              </label>;
+            })}
+          </div>
+        </fieldset>}
         {type === "issue" && <>
           <p className="caption">관리자가 문의를 확인한 뒤 필요한 경우 해당 칸을 잠급니다. 칸 번호를 확인해 주세요.</p>
           <div className="grid grid-cols-2 gap-2">
@@ -101,14 +98,18 @@ export default function Actions({ action, profile, close, submit, busy, failure 
         </>}
         <label className="block text-sm font-medium">
           {type === "inquiry" ? "문의 내용" : type === "issue" ? "추가 설명 (선택)" : "분실 경위"}
-          <textarea className="control mt-2 block min-h-32 shadow-[0_3px_4px_#d9e1ec]"
+          <textarea className={`control mt-2 block shadow-[0_2px_4px_#d9e1ec] ${type === "loss" ? "min-h-16" : "min-h-32"}`}
             required={type !== "issue"} value={content} onChange={e => setContent(e.target.value)}
             maxLength={type === "issue" ? 255 : type === "loss" ? 1000 : 2000}
             placeholder={type === "inquiry" ? "문의할 내용을 입력해 주세요." : "상황을 설명해 주세요."} />
         </label>
-        <button className="primary w-full" disabled={busy || (type !== "issue" && !content.trim())}>
-          {busy ? "처리 중…" : type === "inquiry" ? "문의 제출하기" : type === "issue" ? "신고하기" : "분실 신고하기"}
-        </button>
+        <p className="-mt-2 text-right text-xs text-gray-500">{content.length} / {type === "issue" ? 255 : type === "loss" ? 1000 : 2000}</p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" className="secondary" disabled={busy} onClick={close}>취소</button>
+          <button className="primary px-2" disabled={busy || (type !== "issue" && !content.trim())}>
+            {busy ? "처리 중…" : type === "inquiry" ? "문의 제출하기" : "신고하기"}
+          </button>
+        </div>
       </form>
     )}
     {failure && <div className="mt-4"><Notice error>{failure}</Notice></div>}

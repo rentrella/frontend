@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, errorMessage } from "../lib/api";
-import { Header, Icon, Notice } from "../ui";
+import { Bell, ChevronRight, LogOut, MessageCircle, UserRound } from "lucide-react";
+import { Header, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
-import { asDate, koreanDate, type Availability, type Profile, type Rental, type Slot } from "../lib/models";
+import { dateTime, type Availability, type Profile, type Rental, type Slot } from "../lib/models";
 import { RentalStatus, UmbrellaList, WeatherBanner } from "./Umbrellas";
-import Account from "./Account";
+import Account, { type AccountTab } from "./Account";
 import Actions, { type Action } from "./Actions";
 
 async function loadStudent() {
@@ -27,16 +28,22 @@ async function loadMain() {
 
 export type OpenAction = (action: Action) => void;
 
-export default function Dashboard({ account = false }: { account?: boolean }) {
+export default function Dashboard({ account = false, tab = "profile" }: { account?: boolean; tab?: AccountTab }) {
   const { data, error, reload } = useResource<{
     profile: Profile; rental: Rental; slots?: Slot[]; availableIds?: Set<number>;
   }>(
     account ? loadStudent : loadMain, 60000);
   const [action, setAction] = useState<Action | null>(null);
-  const [alerts, setAlerts] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(""), 4500);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   const open: OpenAction = next => {
     setMessage("");
@@ -52,6 +59,7 @@ export default function Dashboard({ account = false }: { account?: boolean }) {
       await api(path, method, body);
       setMessage(success);
       setAction(null);
+      if (path === "inquiry" || path === "umbrella/loss-reports") setRevision(v => v + 1);
       await reload();
     } catch (err) {
       setFailure(errorMessage(err));
@@ -60,41 +68,45 @@ export default function Dashboard({ account = false }: { account?: boolean }) {
     }
   }
 
+  const detail = account && tab !== "profile";
+  const profile = data?.profile;
+  const disabled = busy || !!error;
   return (
     <>
-      <Header href="/main" logo={account ? alerts ? "alerts-logo" : "profile-logo" : "main-logo"}>
-        {account ? <Link href="/main" className="outline-action">우산 목록</Link> :
-          <div className="flex flex-wrap justify-end gap-2.5">
-            <button className="outline-action max-sm:px-2" aria-label="문의하기" onClick={() => open({ type: "inquiry" })}>
-              <Icon name="chat" className="size-4" /><span className="max-sm:hidden">문의하기</span>
-            </button>
-            <button className="outline-action max-sm:px-2" aria-label="로그아웃" onClick={() => open({ type: "logout" })}>
-              <Icon name="exit" className="size-4" /><span className="max-sm:hidden">로그아웃</span>
-            </button>
-          </div>}
+      <Header href="/main" compact={!account} logo={account ? "profile-logo" : "main-logo"}
+        back={account ? detail ? "/mypage" : "/main" : undefined}
+        mobileTitle={account ? tab === "alerts" ? "알림 내역" : tab === "history" ? "문의·신고 내역" : "마이 페이지" : undefined}>
+        {account ? <Link className="outline-action max-sm:hidden" href="/main">우산 목록</Link> :
+          <nav className="flex gap-2 md:hidden" aria-label="바로가기">
+            <button className="mobile-action" aria-label="문의하기" disabled={!data} onClick={() => open({ type: "inquiry" })}><MessageCircle size={17} /></button>
+            <Link className="mobile-action" href="/mypage?tab=alerts" aria-label="알림 내역"><Bell size={17} /></Link>
+            <Link className="mobile-action" href="/mypage" aria-label="마이페이지"><UserRound size={17} /></Link>
+          </nav>}
       </Header>
-      <main className={`mx-auto w-[calc(100%-32px)] pb-20 sm:w-[calc(100%-80px)] ${account ? "max-w-[918px] space-y-6 pt-12" : "max-w-[1144px] pt-[38px]"}`}>
-        {error && <div className="mb-4 flex flex-wrap items-center gap-3">
+      <main className={`mx-auto w-full pb-16 md:pt-[38px] ${account ? "max-w-[1144px] px-4 pt-3 sm:pt-8" : "max-w-[1224px] md:px-10"}`}>
+        {error && <div className="mb-4 flex flex-wrap items-center gap-3 px-4">
           <Notice error>{error}</Notice>
           <button className="outline-action" onClick={reload}>다시 시도</button>
         </div>}
-        {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
-        {data && <>
-          {!account && <WeatherBanner rental={data.rental} />}
-          <section className={`panel grid items-center gap-3 p-4 ${account ? "py-6" : "mt-7 lg:mt-[68px] lg:grid-cols-2"}`}>
-            <Identity account={account} profile={data.profile} />
-            <div className={account ? "mx-0 border-t border-[#eef3f9] pt-3" :
-              "border-t border-[#eef3f9] pt-4 lg:border-t-0 lg:border-l lg:pl-4 lg:pt-0"}>
-              <RentalStatus rental={data.rental} open={open} />
-            </div>
-          </section>
-          {message && <div className="my-4 flex items-center gap-3"><Notice>{message}</Notice>
-            <button aria-label="안내 닫기" className="outline-action" onClick={() => setMessage("")}>닫기</button>
-          </div>}
-          {account ? <Account profile={data.profile} open={open} alerts={alerts} setAlerts={value => { setAlerts(value); setMessage(""); }} /> :
-            <UmbrellaList rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
-              open={open} disabled={busy || !!error} />}
-          {action && <Actions key={action.type} action={action} profile={data.profile}
+        {!data && !error && <p className="caption p-6 text-center" role="status">대여 정보를 불러오는 중입니다…</p>}
+        {message && <div className="fixed top-3 right-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-xl bg-white p-1 shadow-lg sm:top-6 sm:right-6"><Notice>{message}</Notice>
+          <button aria-label="안내 닫기" className="outline-action shrink-0" onClick={() => setMessage("")}>닫기</button>
+        </div>}
+        {data && profile && <>
+          {account ? <Account tab={tab} profile={profile} rental={data.rental} open={open} revision={revision} busy={busy}
+            toggle={() => submit("profile/notifications", "PATCH", { enabled: !profile.notificationsEnabled }, "알림 설정을 저장했습니다.")} /> :
+            <>
+              <WeatherBanner rental={data.rental} open={open} disabled={disabled} />
+              <div className="mt-10 hidden grid-cols-[minmax(0,1fr)_300px] gap-5 md:grid lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="panel flex flex-col px-6 py-5">
+                  <RentalStatus rental={data.rental} open={open} disabled={disabled} />
+                </div>
+                <Identity profile={profile} open={open} />
+              </div>
+              <UmbrellaList rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
+                open={open} disabled={disabled} />
+            </>}
+          {action && <Actions key={action.type} action={action}
             close={() => setAction(null)} submit={submit} busy={busy} failure={failure} />}
         </>}
       </main>
@@ -102,42 +114,26 @@ export default function Dashboard({ account = false }: { account?: boolean }) {
   );
 }
 
-function Identity({ profile, account }: { profile: Profile; account: boolean }) {
-  const avatar = <span className={`grid shrink-0 place-items-center rounded-full bg-[#d9e1ec] text-3xl font-bold text-white sm:text-4xl ${account ? "size-16 sm:size-20" : "size-16 sm:size-[92px]"}`}>
-    {profile.email.slice(0, 1).toUpperCase()}
-  </span>;
-
-  if (account) return (
-    <div className="flex flex-wrap items-center gap-4 py-2">
-      {avatar}
-      <div className="min-w-0 flex-1">
-        <h1 className="text-xl font-bold">{profile.name}</h1>
-        <p className="caption">{profile.email}</p>
-      </div>
-      {profile.registeredAt && <span className="basis-full rounded-full bg-[#f7fbff] px-3 py-2 text-center text-xs sm:basis-auto">
-        가입 일자 {koreanDate(asDate(profile.registeredAt))}
-      </span>}
-    </div>
-  );
-
-  return (
-    <div className="space-y-5 lg:space-y-6">
-      <h1 className="text-xl font-bold sm:pl-2 sm:text-2xl">
-        <span className="mr-3 text-[#208ee9]">{profile.name} 님</span> 환영합니다!
-      </h1>
-      <div className="flex items-center gap-4">
-        {avatar}
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>역할 · {profile.role === "ADMIN" ? "관리자" : "일반 학생"}</span>
-            <span className="rounded-full bg-[#f7fbff] px-3 py-2 text-xs">{koreanDate(new Date())}</span>
-          </div>
-          <div className="flex gap-2">
-            <Link className="secondary flex-1 px-2 text-sm" href="/mypage">마이페이지로 이동</Link>
-            {profile.role === "ADMIN" && <Link className="primary text-sm" href="/admin">관리자</Link>}
-          </div>
-        </div>
+function Identity({ profile, open }: { profile: Profile; open: OpenAction }) {
+  return <section className="panel flex flex-col gap-4 px-6 pt-6 pb-1.5">
+    <div className="flex items-center gap-3.5">
+      <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-[#eaf4ff] text-xl font-bold text-[#1e88e5]">
+        {profile.email.slice(0, 1).toUpperCase()}
+      </span>
+      <div>
+        <h1 className="text-xl leading-[1.3] font-bold text-[#1e88e5]">{profile.name}님</h1>
+        <p className="mt-0.5 text-[13px] text-gray-500">안녕하세요, 오늘도 비 조심하세요</p>
       </div>
     </div>
-  );
+    <div className="flex flex-wrap gap-2 text-[13px]">
+      <span className="rounded-full bg-[#f7f8fa] px-3 py-1.5"><span className="mr-1.5 text-gray-500">역할</span><b>{profile.role === "ADMIN" ? "관리자" : "일반 학생"}</b></span>
+      <span className="rounded-full bg-[#f7f8fa] px-3 py-1.5"><span className="mr-1.5 text-gray-500">가입</span><b>{dateTime(profile.registeredAt).slice(0,10)}</b></span>
+    </div>
+    <nav className="-mx-1 flex flex-1 flex-col border-t border-[#edf0f5] px-1" aria-label="계정 메뉴">
+      <Link href="/mypage" className="menu-row flex-1"><UserRound />마이페이지<ChevronRight className="ml-auto text-gray-400" size={16} /></Link>
+      {profile.role === "ADMIN" && <Link className="menu-row flex-1" href="/admin"><UserRound />관리자<ChevronRight className="ml-auto" size={16} /></Link>}
+      <button className="menu-row flex-1" onClick={() => open({ type: "inquiry" })}><MessageCircle />문의하기<ChevronRight className="ml-auto text-gray-400" size={16} /></button>
+      <button className="menu-row flex-1 text-red-600" onClick={() => open({ type: "logout" })}><LogOut />로그아웃</button>
+    </nav>
+  </section>;
 }

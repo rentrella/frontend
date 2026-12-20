@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AuthPage, Field } from "../auth/AuthShell";
+import { AuthPage, Field, schoolEmail } from "../auth/AuthShell";
 import { api, errorMessage } from "../lib/api";
 import { Notice } from "../ui";
 
@@ -11,6 +11,7 @@ export default function LoginForm({ hasSession }: { hasSession: boolean }) {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
+  const [validate, setValidate] = useState(false);
   const [busy, setBusy] = useState(hasSession);
   useEffect(() => {
     if (hasSession) {
@@ -22,16 +23,19 @@ export default function LoginForm({ hasSession }: { hasSession: boolean }) {
     }
   }, [hasSession]);
 
+  const address = schoolEmail(email);
+  const emailError = !address ? "이메일을 입력해 주세요." : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? "이메일 주소를 확인해 주세요." : "";
   return (
-    <AuthPage title="로그인">
-      <form className="space-y-8" onSubmit={async event => {
+    <AuthPage title="로그인" mobileDescription="학교 계정으로 우산을 빌리고 반납해요.">
+      <form className="flex flex-1 flex-col gap-[22px] sm:gap-6" noValidate onSubmit={async event => {
         event.preventDefault();
-        if (busy) return;
+        setValidate(true);
+        if (busy || emailError || !password) return;
         setBusy(true);
         setError("");
         try {
           const result = await api<{ role: string }>("auth/login", "POST", {
-            email: email.trim().toLowerCase(), password, remember,
+            email: address, password, remember,
           });
           window.location.replace(result.role === "ADMIN" ? "/admin" : "/main");
         } catch (err) {
@@ -39,25 +43,30 @@ export default function LoginForm({ hasSession }: { hasSession: boolean }) {
           setBusy(false);
         }
       }}>
-        <div className="space-y-3 py-2">
-          <Field type="email" label="이메일" placeholder="이메일을 입력해 주세요." autoComplete="username"
-            value={email} onChange={setEmail} />
-          <Field type="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요." autoComplete="current-password"
-            value={password} onChange={setPassword} />
-          <Notice error>{error}</Notice>
-        </div>
-        <div className="flex items-center justify-between gap-2 px-1 py-1 text-sm">
-          <label className="flex cursor-pointer items-center gap-3 font-medium text-[#374151]">
+        <Field type="email" label="이메일" placeholder="이메일을 입력해 주세요" autoComplete="username"
+          value={email} onChange={v => { setEmail(v); setError(""); }} autoFocus
+          onBlur={() => { if (email && emailError) setError(emailError); }}
+          error={validate || error === emailError ? emailError : ""} />
+        <Field type="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" autoComplete="current-password"
+          error={validate && !password ? "비밀번호를 입력해 주세요." : ""} value={password} onChange={v => { setPassword(v); setError(""); }} />
+        {error && error !== emailError && <Notice error>{error}</Notice>}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <label className="flex cursor-pointer items-center gap-2.5 text-[15px] font-medium">
             <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
             로그인 유지
           </label>
-          <Link href="/reset-password" className="action-link">비밀번호 찾기</Link>
+          <Link href="/reset-password" className="action-link max-sm:py-2">비밀번호를 잊었어요</Link>
         </div>
-        <button className="primary w-full" disabled={busy}>{busy ? "로그인 확인 중…" : "로그인 하기"}</button>
+        <div className="auth-bottom">
+          <button className="primary auth-submit hidden sm:inline-flex" disabled={busy || !!(validate && (emailError || !password))}>
+            {busy ? "로그인 확인 중…" : "로그인 하기"}
+          </button>
+          <button className="primary auth-submit sm:hidden" disabled={busy || !!emailError || !password}>
+            {busy ? "로그인 확인 중…" : "로그인"}
+          </button>
+          <p className="auth-footer">계정이 없나요? <Link className="action-link" href="/signup">회원가입</Link></p>
+        </div>
       </form>
-      <p className="mt-8 flex justify-center gap-5 py-1 text-sm text-[#71849f]">
-        계정이 없나요? <Link className="action-link" href="/signup">회원가입</Link>
-      </p>
     </AuthPage>
   );
 }
