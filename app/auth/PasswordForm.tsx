@@ -1,10 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Dialog, Notice } from "../ui";
-import { AuthPage, Field } from "./AuthShell";
+import { AuthPage, Field, schoolEmail } from "./AuthShell";
+
+const codeMinutes = Number(process.env.NEXT_PUBLIC_EMAIL_CODE_VALIDITY_MINUTES) || 3;
+
+function Countdown({ sentAt }: { sentAt: number }) {
+  const [left, setLeft] = useState(codeMinutes * 60);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((sentAt + codeMinutes * 60000 - Date.now()) / 1000));
+      setLeft(seconds);
+      if (!seconds) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sentAt]);
+  return <span className="text-[13px] font-semibold text-red-600 tabular-nums" role="timer">
+    {String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}
+  </span>;
+}
 
 export default function PasswordForm({ signup = false }: { signup?: boolean }) {
   const [email, setEmail] = useState("");
@@ -17,14 +34,23 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
   const [busy, setBusy] = useState<"send" | "submit" | null>(null);
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
-  const normalized = email.trim().toLowerCase();
+  const [sentAt, setSentAt] = useState(0);
+  const [emailBlurred, setEmailBlurred] = useState(false);
+  const [passwordBlurred, setPasswordBlurred] = useState(false);
+  const normalized = schoolEmail(email);
   const sent = !!sentTo && sentTo === normalized;
   const validEmail = signup ? /^s\d+@gsm\.hs\.kr$/.test(normalized) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
   const score = [password.length >= 6 && password.length <= 20, /[a-z]/i.test(password),
     /\d/.test(password), /[^a-z0-9]/i.test(password)].filter(Boolean).length;
-  const strength = score === 4 ? 3 : score === 3 ? 2 : 1;
-  const canSubmit = sent && code.length === 6 && strength === 3 && password === confirmation && (!signup || agreed);
-  const title = signup ? "회원가입" : "비밀번호 변경";
+  const strength = score === 4 ? (password.length >= 8 ? 3 : 2) : 1;
+  const descriptions = ["", "영문, 숫자, 특수문자를 모두 넣어 주세요.", "조금 더 길게 만들면 안전해져요.", "좋아요! 안전한 비밀번호예요."];
+  const colors = ["", "#dc2626", "#c16b12", "#169452"];
+  const canSubmit = sent && code.length === 6 && score === 4 && password === confirmation && (!signup || agreed);
+  const title = signup ? "회원가입" : "비밀번호 재설정";
+  const invalidCode = error.includes("인증코드");
+  const emailMessage = emailBlurred && email && !validEmail
+    ? signup ? "이메일은 sXXXXX@gsm.hs.kr 형식으로 입력해 주세요." : "이메일 주소를 확인해 주세요."
+    : error.includes("이메일") ? error : "";
 
   async function sendCode() {
     if (!validEmail || busy) return;
@@ -34,6 +60,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
       await api(signup ? "auth/email/signup-code" : "auth/email/password-reset-code", "POST", { email: normalized });
       setCode("");
       setSentTo(normalized);
+      setSentAt(Date.now());
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -43,13 +70,14 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
 
   if (complete) {
     return <AuthPage title={title + " 완료"} description="이메일과 비밀번호로 로그인해 주세요.">
-      <Link href="/login" className="primary w-full">로그인 하기</Link>
+      <Link href="/login" className="primary mb-6 w-full sm:mb-0">로그인 하기</Link>
     </AuthPage>;
   }
 
   return (
-    <AuthPage title={title} description={signup ? undefined : "이메일 인증 후 비밀번호를 변경할 수 있어요."}>
-      <form className="space-y-6" onSubmit={async event => {
+    <AuthPage title={title} description={signup ? undefined : "학교 이메일로 인증하고 새 비밀번호를 설정해요."}
+      mobileDescription={signup ? "학교 이메일로 1분이면 가입할 수 있어요." : undefined}>
+      <form noValidate className="flex flex-1 flex-col gap-[22px] sm:gap-6" onSubmit={async event => {
         event.preventDefault();
         if (busy || !canSubmit) return;
         setError("");
@@ -65,53 +93,51 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
           setBusy(null);
         }
       }}>
-        <div className="space-y-3">
-          <div className="flex items-end gap-2 sm:gap-3">
-            <Field label="이메일" value={email} onChange={value => {
-              setEmail(value); setCode(""); setSentTo(""); setError("");
-            }} type="email" autoComplete="email" disabled={!!busy} placeholder="이메일을 입력해 주세요." />
-            <button type="button" className="secondary min-h-14 shrink-0 px-2 text-xs sm:px-4 sm:text-sm"
-              disabled={!validEmail || !!busy} onClick={sendCode}>
-              {busy === "send" ? "발송 중…" : sent ? "재발송" : "인증코드 발송"}
-            </button>
+        <Field label="이메일" value={email} onChange={value => {
+          setEmail(value); setCode(""); setSentTo(""); setError(""); setEmailBlurred(false);
+        }} type="email" autoComplete="email" disabled={!!busy} placeholder="이메일을 입력해 주세요" autoFocus
+          onBlur={() => setEmailBlurred(true)} error={emailMessage}
+          hint={sent && <span className="text-green-700" role="status">✓ 인증번호를 보냈어요. 메일을 확인해 주세요.</span>} />
+        <Field label="인증번호" placeholder="숫자 6자리" autoComplete="one-time-code"
+          value={code} onChange={v => { setCode(v); setError(""); }} disabled={!sent || !!busy}
+          suffix={sent && <Countdown key={sentAt} sentAt={sentAt} />}
+          error={invalidCode ? error : ""} hint={sent && code.length !== 6 ? "가장 최근에 받은 번호를 입력해 주세요. 메일이 안 왔다면 스팸함을 확인해 주세요." : undefined}
+          action={<button type="button" className="secondary h-[52px] shrink-0 px-3 text-sm text-[#1e88e5] shadow-none sm:px-4"
+            disabled={!validEmail || !!busy} onClick={sendCode}>
+            {busy === "send" ? "발송 중…" : sent ? "재발송" : "인증번호 받기"}
+          </button>} />
+        <div>
+          <Field type="password" label="비밀번호" value={password} onChange={v => { setPassword(v); setPasswordBlurred(false); }}
+            onBlur={() => setPasswordBlurred(true)} error={password && passwordBlurred && score !== 4 ? "비밀번호는 6~20자, 영문·숫자·특수문자를 포함해 주세요." : ""}
+            autoComplete="new-password" placeholder="비밀번호를 입력해 주세요" />
+          <div className="mt-3 grid grid-cols-3 gap-1" aria-hidden>
+            {[1, 2, 3].map(i => <span key={i} className="h-1 rounded-full bg-[#e5eaf0]"
+              style={{ backgroundColor: i <= strength ? colors[strength] : undefined }} />)}
           </div>
-          {signup && !sent && <p className="caption">학교 이메일을 입력해 주세요. 예) s25013@gsm.hs.kr</p>}
-          {(sent || !signup) && <Field label="인증코드" placeholder="인증번호 6자리를 입력해 주세요."
-            autoComplete="one-time-code" value={code} onChange={setCode} disabled={!sent || !!busy} />}
-          {sent && <p role="status" className="text-sm text-[#1675bc]">가장 최근에 받은 6자리 코드를 입력해 주세요. {title} 시 확인합니다.</p>}
-          <Field type="password" label="비밀번호" value={password} onChange={setPassword}
-            autoComplete="new-password" placeholder="비밀번호를 입력해 주세요." />
-        </div>
-        <div className="rounded-lg border border-[#d9e1ec] px-4 py-3 shadow-sm">
-          <div className="flex justify-between text-sm font-bold">
-            비밀번호 안전도
-            <span className={["", "text-red-600", "text-amber-600", "text-green-600"][strength]}>
-              {["", "약함", "보통", "안전"][strength]}
-            </span>
-          </div>
-          <div className="my-2 flex gap-1">{[1, 2, 3].map(i => (
-            <span key={i} className={`h-2 flex-1 rounded-full ${i > strength ? "bg-[#d9e1ec]" :
-              ["", "bg-red-600", "bg-amber-400", "bg-green-500"][strength]}`} />
-          ))}</div>
-          <p className="text-xs text-[#526178]">6~20자, 영문+숫자+특수문자 포함</p>
+          <p className="mt-1.5 text-[13px] text-[#6b7280]">
+            <strong className="mr-2" style={{ color: colors[strength] }}>{["", "약해요", "보통이에요", "안전해요"][strength]}</strong>
+            {password ? descriptions[strength] : "6~20자, 영문·숫자·특수문자를 포함해 주세요."}
+          </p>
         </div>
         <Field type="password" label="비밀번호 확인" value={confirmation} onChange={setConfirmation}
-          autoComplete="new-password" placeholder="비밀번호를 다시 입력해 주세요." />
-        {confirmation && confirmation !== password && <p className="text-sm text-red-600">비밀번호가 일치하지 않습니다.</p>}
-        {signup && <div className="flex items-center gap-3 text-sm font-medium">
+          error={confirmation && password !== confirmation ? "비밀번호가 일치하지 않습니다." : ""}
+          autoComplete="new-password" placeholder="비밀번호를 다시 입력해 주세요" />
+        {signup && <div className="flex items-center gap-2.5 text-[15px] font-medium max-sm:rounded-xl max-sm:border max-sm:border-gray-200 max-sm:p-4">
           <input aria-label="개인정보 수집 및 이용에 동의" type="checkbox" checked={agreed}
             onChange={() => agreed ? setAgreed(false) : setPrivacy(true)} />
-          <button type="button" className="hover:underline" onClick={() => setPrivacy(true)}>개인정보 수집 및 이용에 동의</button>
+          <button type="button" className="text-left hover:underline" onClick={() => setPrivacy(true)}>개인정보 수집 및 이용에 동의</button>
         </div>}
-        <Notice error>{error}</Notice>
-        <button className="primary w-full" disabled={!canSubmit || !!busy}>
-          {busy === "submit" ? "처리 중…" : signup ? "회원가입 하기" : "비밀번호 변경하기"}
-        </button>
+        {!invalidCode && !emailMessage && <Notice error>{error}</Notice>}
+        <div className="auth-bottom">
+          <button className="primary auth-submit" disabled={!canSubmit || !!busy}>
+            {busy === "submit" ? "처리 중…" : signup ? "회원가입 하기" : "비밀번호 바꾸기"}
+          </button>
+          <p className="auth-footer">
+            {signup ? "이미 계정이 있나요?" : "비밀번호가 기억나셨나요?"}
+            <Link href="/login" className="action-link">{signup ? "로그인" : "로그인으로 돌아가기"}</Link>
+          </p>
+        </div>
       </form>
-      <p className="mt-8 flex flex-wrap justify-center gap-x-5 text-sm text-[#71849f]">
-        {signup ? "이미 계정이 있나요?" : "비밀번호가 기억나셨나요?"}
-        <Link href="/login" className="action-link">{signup ? "로그인" : "로그인으로 돌아가기"}</Link>
-      </p>
       {privacy && <Privacy onClose={() => setPrivacy(false)} onAgree={() => { setAgreed(true); setPrivacy(false); }} />}
     </AuthPage>
   );
@@ -120,7 +146,8 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
 function Privacy({ onClose, onAgree }: { onClose: () => void; onAgree: () => void }) {
   const [read, setRead] = useState(false);
   return <Dialog wide title="개인정보 수집 및 이용 동의" onClose={onClose}>
-    <div className="max-h-[45dvh] overflow-y-auto rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600"
+    <p className="caption mb-3">내용을 끝까지 확인해야 동의 버튼을 누를 수 있습니다.</p>
+      <div className="max-h-[45dvh] overflow-y-auto rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600"
       tabIndex={0} ref={element => {
         if (element && element.clientHeight >= element.scrollHeight) setRead(true);
       }} onScroll={event => {

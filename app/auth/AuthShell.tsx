@@ -1,51 +1,74 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { EyeOff } from "lucide-react";
-import { Header, Icon } from "../ui";
+import { Eye, EyeOff, KeyRound, LockKeyhole, Mail } from "lucide-react";
+import { Header } from "../ui";
 
-export function AuthPage({ children, title, description = "Rentrella 계정으로 우산 대여 서비스를 이용하세요." }: {
-  title: string; description?: string; children: ReactNode;
+export function AuthPage({ children, title, description = "Rentrella 계정으로 우산 대여 서비스를 이용하세요.", mobileDescription }: {
+  title: string; description?: string; mobileDescription?: string; children: ReactNode;
 }) {
   return (
-    <>
-      <Header />
-      <main className="flex flex-1 items-center justify-center px-4 pt-7 pb-5">
-        <section className="panel w-full max-w-[800px] rounded-[24px] px-5 py-8 sm:rounded-[32px] sm:px-[60px] sm:py-12">
-          <h1 className="text-[28px] leading-[1.2] font-bold sm:text-[32px]">{title}</h1>
-          <p className="mt-3 mb-8 font-medium text-[#71849f]">{description}</p>
+    <div className="flex min-h-dvh flex-1 flex-col max-sm:bg-white">
+      <Header back={title === "로그인" ? undefined : "/login"} />
+      <main className="flex flex-1 justify-center sm:items-start sm:px-4 sm:py-16">
+        <section className="auth-form flex w-full max-w-[800px] flex-col gap-[22px] bg-white px-5 pt-7 sm:gap-6 sm:rounded-xl sm:px-[60px] sm:py-12 sm:shadow-[0_8px_24px_#1e3c641f,0_1px_3px_#1e3c6414]">
+          <div>
+            <h1 className="text-[28px] leading-[1.2] font-bold sm:text-[32px]">{title}</h1>
+            <p className="mt-2 text-[15px] leading-[1.5] text-[#6b7280] sm:mt-3 sm:text-[#8796ac]">
+              <span className="hidden sm:inline">{description}</span>
+              <span className="sm:hidden">{mobileDescription ?? description}</span>
+            </p>
+          </div>
           {children}
         </section>
       </main>
-    </>
+    </div>
   );
 }
 
-export function Field({ type = "text", label, placeholder, value, onChange, autoComplete, disabled }: {
+export function schoolEmail(value: string) {
+  const address = value.trim().toLowerCase();
+  return /^s\d+$/.test(address) ? address + "@gsm.hs.kr" : address;
+}
+
+export function Field({ type = "text", label, placeholder, value, onChange, autoComplete, disabled,
+  action, suffix, error, hint, onBlur, autoFocus = false }: {
   label: string; placeholder: string; type?: "email" | "password" | "text";
   value: string; onChange: (value: string) => void; autoComplete: string; disabled?: boolean;
+  action?: ReactNode; suffix?: ReactNode; error?: string; hint?: ReactNode; onBlur?: () => void; autoFocus?: boolean;
 }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
   const code = autoComplete === "one-time-code";
+  const email = type === "email";
+  const Glyph = email ? Mail : code ? KeyRound : LockKeyhole;
   return (
-    <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="mb-3 block text-xs font-medium text-[#374151]">{label}</label>
-      <div className="flex h-14 items-center gap-3 rounded-xl border border-[#d9e1ec] bg-white px-3 shadow-[0_3px_4px_#d9e1ec] focus-within:border-[#359aed] sm:px-5">
-        <Icon name={type === "email" ? "email" : "lock"} className={type === "email" ? "h-[13px] w-[15px]" : "size-4"} />
-        <input id={id} required type={visible ? "text" : type} value={value} disabled={disabled}
-          inputMode={code ? "numeric" : undefined} autoComplete={autoComplete}
-          maxLength={code ? 6 : autoComplete === "new-password" ? 20 : undefined}
-          onChange={event => onChange(code ? event.target.value.replace(/\D/g, "") : event.target.value)}
-          className="min-w-0 flex-1 bg-transparent font-medium outline-none placeholder:text-[#9aa8bc]"
-          placeholder={placeholder} />
-        {type === "password" && (
-          <button type="button" aria-label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
-            aria-pressed={visible} className="-mr-2 grid size-8 place-items-center" onClick={() => setVisible(!visible)}>
-            {visible ? <EyeOff size={16} /> : <Icon name="eye" className="size-4" />}
-          </button>
-        )}
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label>
+      <div className="flex min-w-0 items-center gap-2">
+        <div className={`flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-xl border-[1.5px] bg-white px-3.5 shadow-[0_2px_4px_#d9e1ec] ${error
+          ? "border-red-500" : "border-[#d9e1ec] focus-within:border-[#1e88e5]"}`}>
+          <Glyph size={20} strokeWidth={1.6} aria-hidden className="shrink-0" />
+          <input id={id} required type={visible ? "text" : type} value={value} disabled={disabled}
+            inputMode={code ? "numeric" : email ? "email" : undefined} autoComplete={autoComplete}
+            maxLength={code ? 6 : autoComplete === "new-password" ? 20 : undefined}
+            onChange={event => onChange(code ? event.target.value.replace(/\D/g, "") : event.target.value)}
+            aria-invalid={!!error} aria-describedby={error || hint ? id + "-help" : undefined}
+            autoFocus={autoFocus} onBlur={onBlur} autoCapitalize={email ? "none" : undefined}
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#9aa8bc] disabled:opacity-70"
+            placeholder={placeholder} />
+          {email && !value.includes("@") && <span className="text-sm text-gray-500 sm:hidden">@gsm.hs.kr</span>}
+          {suffix}
+          {type === "password" && (
+            <button type="button" aria-label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
+              aria-pressed={visible} className="grid size-7 place-items-center text-gray-600" onClick={() => setVisible(!visible)}>
+              {visible ? <Eye size={20} strokeWidth={1.6} /> : <EyeOff size={20} strokeWidth={1.6} />}
+            </button>
+          )}
+        </div>
+        {action}
       </div>
+      {(error || hint) && <p id={id + "-help"} className={`mt-2 text-[13px] ${error ? "text-red-600" : "text-[#6b7280]"}`}>{error || hint}</p>}
     </div>
   );
 }
