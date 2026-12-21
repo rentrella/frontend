@@ -61,7 +61,7 @@ export async function checkUI(origin, webRoutes) {
     const code = page.getByLabel("인증코드", { exact: true });
     for (const [value, status, message] of [
       ["001111", 400, "인증코드가 올바르지 않거나 만료되었습니다."],
-      ["401000", 401, "회원가입 처리 중 서버에서 인증 오류가 발생했습니다(401)"],
+      ["401000", 401, "회원가입 인증을 완료하지 못했어요. 인증코드를 다시 확인해 주세요."],
     ]) {
       expectedSignupError = status;
       await code.fill(value);
@@ -84,68 +84,172 @@ export async function checkUI(origin, webRoutes) {
     await page.getByText("비밀번호 변경 완료").waitFor();
     await page.goto(origin + "/login");
     await login("s00000@gsm.hs.kr");
-    await page.getByText("총 12개 중 10개 가능").waitFor();
-    await page.getByText(/현재 날씨/).waitFor();
-    await page.getByText("손잡이 교체 중").waitFor();
-    await page.getByText("다른 사용자가 대여 중입니다.").waitFor();
+    await page.getByRole("heading", { name: "현재 대여 가능" }).waitFor();
+    await page.getByRole("heading", { name: "우산 목록" }).waitFor();
+    await snapshot("standard-main");
+    const inventory = page.locator(".standard-inventory");
+    const header = page.locator(".student-compact-header");
+    const headerTop = await header.evaluate(el => el.getBoundingClientRect().top);
+    assert.equal(await header.getByRole("button", { name: "문의하기" }).count(), 1);
+    assert.equal(await header.getByRole("link", { name: "마이페이지로 이동" }).count(), 1);
+    assert.equal(await header.getByRole("button", { name: "로그아웃" }).count(), 0);
+    assert.ok(await inventory.evaluate(el => el.getBoundingClientRect().top >= innerHeight - 2));
+    await page.mouse.move(450, 350);
+    await page.mouse.wheel(0, 32);
+    await page.waitForFunction(() => document.querySelector(".standard-sections").dataset.screen === "1");
+    await page.waitForFunction(() => Math.abs(document.querySelector(".standard-inventory").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
+    assert.ok(await inventory.evaluate(el => el.getBoundingClientRect().bottom >= innerHeight));
+    assert.equal(await header.evaluate(el => el.getBoundingClientRect().top), headerTop);
+    await snapshot("standard-inventory");
+    const dots = page.getByRole("navigation", { name: "학생 메인 화면 전환" });
+    assert.equal(await dots.getByRole("button").count(), 2);
+    assert.equal(await button("우산 목록 보기", dots).getAttribute("aria-current"), "page");
+    const weatherPreview = page.getByRole("group", { name: "테스트 날씨" });
+    for (const [label, kind] of [["맑음", "sunny"], ["흐림", "cloudy"], ["비", "rain"], ["눈", "snow"]]) {
+      await button(label, weatherPreview).click();
+      assert.equal(await page.locator(".standard-sections").getAttribute("data-weather"), kind);
+      const particles = page.locator(".reference-particle");
+      assert.equal(await particles.count(), kind === "rain" ? 110 : kind === "snow" ? 180 : 0);
+      if (kind === "rain" || kind === "snow") {
+        assert.equal(await particles.first().evaluate(el => getComputedStyle(el).animationName), "weather-fall");
+      }
+      if (kind === "snow") {
+        assert.equal(await page.locator(".reference-clouds, .reference-cloud-passage, .student-cloud-bank").count(), 0);
+        assert.equal(await page.locator(".reference-canopy i").count(), 3);
+      }
+    }
+    await button("실제", weatherPreview).click();
+    await page.mouse.wheel(0, 120);
+    assert.equal(await page.locator(".standard-sections").getAttribute("data-screen"), "1");
+    assert.ok(await inventory.evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+    await button("대여 현황", dots).click();
+    await page.waitForFunction(() => Math.abs(document.querySelector(".standard-sky-page").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
+    await button("우산 대여하기").click();
+    await page.waitForFunction(() => Math.abs(document.querySelector(".standard-inventory").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
+    assert.equal(await modal.count(), 0);
+    const firstRentButton = page.getByRole("button", { name: "우산 #01 대여하기", exact: true });
+    const rentColor = await firstRentButton.evaluate(element => getComputedStyle(element).backgroundColor);
+    await firstRentButton.click();
+    await modal.getByRole("heading", { name: "우산 대여" }).waitFor();
+    assert.equal(rentColor, "rgb(93, 174, 234)");
+    assert.equal(await button("대여하기", modal).evaluate(element => getComputedStyle(element).backgroundColor), rentColor);
+    await button("취소", modal).click();
+    assert.equal(await inventory.getByRole("button", { name: "고장·빈 칸 신고" }).count(), 0);
+    let weatherReading = { weather_code: 61, temperature_2m: 12, precipitation: 0 };
+    const weatherPath = "**/api/weather";
+    await page.route(weatherPath, route => route.fulfill({ json: weatherReading }));
+    for (const [code, kind] of [[61, "rain"], [73, "snow"]]) {
+      const counts = [];
+      for (const precipitation of [0, 0.2, 6]) {
+        weatherReading = { weather_code: code, temperature_2m: 12, precipitation };
+        await page.reload();
+        const scene = page.locator(`.standard-sections[data-weather="${kind}"]`);
+        await scene.waitFor();
+        counts.push(await scene.locator(".reference-particle").count());
+      }
+      assert.equal(counts[0], 0);
+      assert.ok(counts[1] > 0 && counts[2] > counts[1], `${kind} density must increase with precipitation`);
+    }
+    await page.unroute(weatherPath);
+    await link("마이페이지로 이동").click();
+    await link("두더지 테마").click();
+    await page.waitForURL("**/main/mole");
+    await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
+    await page.locator('.student-scene[data-weather="cloudy"]').waitFor();
+    const lockedHole = page.getByRole("button", { name: "두더지 04 잠깐 굴을 비웠어요." });
+    assert.equal(await lockedHole.locator(".mole-boards i").count(), 2);
+    assert.equal(await page.getByRole("button", { name: /두더지 03/ }).locator(".mole-boards").count(), 0);
+    await lockedHole.click();
+    await modal.getByText("손잡이 교체 중").waitFor();
+    await button("닫기", modal).click();
+    await page.getByText("우산 들고 외출 중!").waitFor();
     await snapshot("main");
     testingExpiry = true;
     await page.context().clearCookies({ name: "rentrella-access" });
     await page.reload();
-    await page.getByText("총 12개 중 10개 가능").waitFor();
+    await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     assert.equal(refreshCount, 1, "concurrent requests must share one refresh");
     testingExpiry = false;
-    await button("고장·빈 칸 신고").click();
+    await button("문의하기").click();
+    await button("고장·빈 칸 신고", modal).click();
     await modal.getByLabel("우산 칸").selectOption("2");
     await modal.getByLabel("신고 사유").selectOption("NO_UMBRELLA");
     await button("신고하기", modal).click();
-    await page.getByText(/관리자에게 신고했습니다/).waitFor();
-    await button("대여하기").click();
+    await page.getByText(/고장·빈 칸 신고를 접수했어요/).waitFor();
+    const readyHole = page.getByRole("button", { name: "두더지 01 대여하기", exact: true });
+    await readyHole.hover();
+    await page.locator(".worm-pointer").waitFor();
+    await readyHole.click();
+    await modal.getByRole("heading", { name: "두더지 01의 우산을 빌리겠습니까?" }).waitFor();
+    const portrait = modal.getByRole("button", { name: "두더지 01 우산 펼치기" });
+    await portrait.click();
+    assert.equal(await portrait.getAttribute("aria-pressed"), "true");
+    await modal.getByText("짜잔!", { exact: true }).waitFor();
     await button("대여하기", modal).click();
-    await page.getByText("현재 우산을 대여하고 있어요.").waitFor();
-    await page.getByText("내가 대여 중입니다.").waitFor();
+    await page.getByText("나랑 외출 중!").waitFor();
+    await page.getByRole("button", { name: "두더지 01 반납하기", exact: true }).hover();
+    await page.locator(".worm-pointer").waitFor({ state: "hidden" });
+    assert.equal(await page.locator(".station-grid").getAttribute("data-worm-active"), null);
     await snapshot("renting");
     for (const [category, description] of [["UMBRELLA", "운동장에서 분실"], ["KEY", "교실에서 분실"]]) {
-      await button("분실 신고").click();
+      await button("문의하기").click();
+      await button("분실 신고", modal).click();
       await modal.getByLabel("분실 유형").selectOption(category);
       await modal.getByLabel("분실 경위").fill(description);
       await button("분실 신고하기", modal).click();
-      await page.getByText("분실 신고를 접수했습니다.").waitFor();
+      await page.getByText("분실 신고를 접수했어요.").waitFor();
     }
-    await button("반납하기").click();
+    await page.getByRole("button", { name: "두더지 01 반납하기", exact: true }).click();
     await button("반납하기", modal).click();
-    await page.getByText("총 12개 중 10개 가능").waitFor();
+    await readyHole.hover();
+    await page.locator(".worm-pointer").waitFor();
+    await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await link("마이페이지로 이동").click();
     await page.getByText("인증된 계정 정보").waitFor();
+    assert.equal(await link("메인으로").getAttribute("href"), "/main");
+    assert.equal(await link("마이페이지로 이동").count(), 0);
+    assert.equal(await page.locator(".account-information dt").filter({ hasText: "비밀번호" }).count(), 0);
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 812 }]) {
+      await page.setViewportSize(viewport);
+      assert.ok(await page.locator(".account-page").evaluate(el => el.scrollHeight <= el.clientHeight + 1),
+        `Account settings must fit at ${viewport.width}×${viewport.height}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 1024 });
     await snapshot("account");
-    await button("내 문의 및 분실 신고 내역").click();
-    await modal.getByText("[고장·빈 칸 신고] 우산 #02 · 우산 없음").waitFor();
-    await modal.getByText(/키 분실 ·/).waitFor();
-    await modal.getByText(/우산 분실 ·/).waitFor();
+    await button("문의·신고 내역").click();
+    await page.getByText("[고장·빈 칸 신고] 우산 #02 · 우산 없음").waitFor();
+    await page.getByText(/키 분실 ·/).waitFor();
+    await page.getByText(/우산 분실 ·/).waitFor();
     await snapshot("history");
-    await button("닫기", modal).click();
     await button("문의하기").click();
     await modal.waitFor();
     await snapshot("inquiry");
     await button("닫기", modal).click();
-    await button("알림 설정").click();
-    await button("알림 허용", modal).click();
-    await page.getByText("알림 설정을 저장했습니다.").waitFor();
+    const notificationSwitch = page.getByRole("switch", { name: "알림 받기" });
+    for (const checked of [false, true]) {
+      await notificationSwitch.click();
+      await page.getByRole("switch", { name: "알림 받기", checked }).waitFor();
+      await page.getByText(checked ? "알림을 켰어요." : "알림을 껐어요.").waitFor();
+      assert.equal(await modal.count(), 0);
+    }
     await button("알림 내역").click();
     await page.getByText("미확인 2개").waitFor();
     await snapshot("alerts");
-    await page.getByText("우산 반납이 처리되었습니다.").click();
-    await page.getByText("미확인 1개").waitFor();
-    await button("알림 전체 읽기").click();
+    await button("계정 정보 및 설정").click();
+    await page.locator(".account-unread-dot").waitFor({ state: "hidden" });
+    await button("알림 내역").click();
     await page.getByText("미확인 0개").waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
     await snapshot("mobile-alerts");
     await button("읽은 알림 전체 삭제").click();
     await button("삭제", modal).click();
     await page.getByText("아직 받은 알림이 없어요.").waitFor();
-    await link("우산 목록").click();
-    await page.getByText("총 12개 중 10개 가능").waitFor();
+    await button("계정 정보 및 설정").click();
+    await link("두더지 테마").click();
+    await page.waitForURL("**/main/mole");
+    await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await snapshot("mobile-main");
+    await link("마이페이지로 이동").click();
     await button("로그아웃").click();
     await button("로그아웃", modal).click();
     await page.waitForURL("**/login");

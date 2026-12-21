@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { notify } from "./Toast";
 
 export function Icon({ name, className = "" }: { name: string; className?: string }) {
   return <span aria-hidden="true" className={`inline-block shrink-0 bg-center bg-no-repeat ${className.includes("bg-auto") || className.includes("bg-cover") ? "" : "bg-contain"} ${className}`}
     style={{ backgroundImage: `url(/design/${name}.svg)` }} />;
 }
 
-export function Header({ children, logo = "logo", href = "/" }: {
-  children?: ReactNode; logo?: string; href?: string;
+export function Header({ children, logo = "logo", href = "/", compact = false }: {
+  children?: ReactNode; logo?: string; href?: string; compact?: boolean;
 }) {
   return (
-    <header className="border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec]">
+    <header className={`border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec] ${compact ? "student-compact-header" : ""}`}>
       <div className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-[119px] sm:px-10 lg:px-20">
         <Link href={href} aria-label="Rentrella 우산 대여 서비스" className="flex items-end gap-2 sm:gap-3">
           <Icon name={logo} className="size-10 sm:size-16" />
@@ -27,8 +28,8 @@ export function Header({ children, logo = "logo", href = "/" }: {
   );
 }
 
-export function Dialog({ title, onClose, children, wide, busy }: {
-  title: string; onClose: () => void; children: ReactNode; wide?: boolean; busy?: boolean;
+export function Dialog({ title, onClose, children, wide, busy, appearance }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean; busy?: boolean; appearance?: "scroll";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -39,7 +40,7 @@ export function Dialog({ title, onClose, children, wide, busy }: {
   }, []);
   return (
     <dialog ref={ref} aria-labelledby={id}
-      className={`m-auto max-h-[90dvh] w-[calc(100%-32px)] rounded-3xl bg-white p-6 text-[#111827] shadow-[0_4px_4px_#d9e1ec] backdrop:bg-[#43659b]/40 ${wide ? "max-w-[520px]" : "max-w-[400px]"}`}
+      className={`m-auto max-h-[90dvh] w-[calc(100%-32px)] rounded-3xl bg-white p-6 text-[#111827] shadow-[0_4px_4px_#d9e1ec] backdrop:bg-[#43659b]/40 ${wide ? "max-w-[520px]" : "max-w-[400px]"} ${appearance === "scroll" ? "mole-scroll" : ""}`}
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
       onClick={event => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -48,11 +49,11 @@ export function Dialog({ title, onClose, children, wide, busy }: {
       }}>
       <div className="mb-4 flex items-start justify-between gap-2">
         <div>
-          <Icon name="mini-logo" className="block h-[17px] w-[72px]" />
+          {appearance !== "scroll" && <Icon name="mini-logo" className="block h-[17px] w-[72px]" />}
           <h2 id={id} className="mt-2 text-2xl leading-[1.2] font-bold">{title}</h2>
         </div>
         <button type="button" aria-label="닫기" disabled={busy} onClick={onClose}
-          className="grid size-8 place-items-center rounded-full bg-[#eef3f9] hover:bg-[#d9e1ec]">
+          className={`grid size-8 place-items-center rounded-full ${appearance === "scroll" ? "mole-scroll-close" : "bg-[#eef3f9] hover:bg-[#d9e1ec]"}`}>
           <Icon name="close" className="size-4" />
         </button>
       </div>
@@ -62,7 +63,11 @@ export function Dialog({ title, onClose, children, wide, busy }: {
 }
 
 export function Notice({ error, children }: { error?: boolean; children: ReactNode }) {
+  useEffect(() => {
+    if (typeof children === "string" && children && !children.includes("불러오는 중")) notify(children, !!error);
+  }, [children, error]);
   if (!children) return null;
+  if (typeof children === "string" && !children.includes("불러오는 중")) return null;
   return <p role={error ? "alert" : "status"}
     className={`rounded-xl px-4 py-3 text-sm font-medium ${error ? "bg-red-50 text-red-700" : "bg-sky-50 text-sky-800"}`}>
     {children}

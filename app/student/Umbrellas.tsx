@@ -1,10 +1,10 @@
-import { CloudSun } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Icon } from "../ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dialog, Icon } from "../ui";
 import { api } from "../lib/api";
 import { useResource } from "../lib/use-resource";
 import { asDate, dateTime, device, duration, slotMessage, type Rental, type Slot } from "../lib/models";
 import type { OpenAction } from "./Dashboard";
+import LossReportButton from "./LossReportButton";
 
 const styles = {
   AVAILABLE: ["ready", "준비됨", "bg-[#5daeea]", "bg-[#ebf8ff] text-[#1678bf]"],
@@ -69,89 +69,196 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
   </>;
 }
 
+const molePersonalities = [
+  { look: "cap", line: "빼꼼. 우산 챙겼다!" },
+  { look: "sprout", line: "새싹은 비가 좋아." },
+  { look: "glasses", line: "우산 점검 완료. 끄덕." },
+  { look: "beret", line: "오늘의 작품은 빗방울." },
+  { look: "bow", line: "리본 묶고 나갈 준비!" },
+  { look: "bucket", line: "모자도 우산도 챙겼어." },
+  { look: "crown", line: "이 굴의 왕이 빌려주마." },
+  { look: "sleep", line: "나 대신 우산이 가…" },
+  { look: "headphones", line: "빗소리 재생 중 ♪" },
+  { look: "flower", line: "비 그치면 꽃 보러 가자." },
+  { look: "chef", line: "우산 한 개 나왔습니다." },
+  { look: "scarf", line: "목도리 꽁꽁, 우산 쏙." },
+] as const;
+
+
+export function moleName(id: number) {
+  return "두더지 " + String(id).padStart(2, "0");
+}
+
+function getMolePersonality(id: number) {
+  return molePersonalities[(id - 1) % molePersonalities.length] ?? molePersonalities[0];
+}
+
+export function MolePortrait({ id }: { id: number }) {
+  const [umbrellaOpen, setUmbrellaOpen] = useState(false);
+  const personality = getMolePersonality(id);
+
+  return <div className="mole-portrait">
+    <button type="button" className="mole-portrait-button" aria-label={moleName(id) + " 우산 펼치기"}
+      aria-pressed={umbrellaOpen} onClick={() => setUmbrellaOpen(value => !value)}>
+      <MoleArt ready look={personality.look} boarded={false} />
+    </button>
+    <p aria-live="polite">{umbrellaOpen ? "짜잔!" : personality.line}</p>
+  </div>;
+}
+
+
+function MoleArt({ ready, look, boarded }: { ready: boolean; look: string; boarded: boolean }) {
+  return <span className="mole-art" data-look={look} aria-hidden="true">
+    <span className="mole-ground" />
+    {ready && <span className="mole-crop">
+      <span className="mole-character">
+        <span className="mole-canopy" />
+        <span className="mole-body">
+          <span className="mole-face"><i /><i /><b /></span>
+          <span className="mole-paws" /><span className="mole-accessory" />
+          <span className="mole-frost" /><span className="mole-breath" />
+        </span>
+      </span>
+    </span>}
+    <span className="mole-rim" />
+    {boarded && <span className="mole-boards"><i /><i /></span>}
+  </span>;
+}
+
 export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
   slots: Slot[]; rental: Rental; availableIds?: Set<number>; open: OpenAction; disabled: boolean;
 }) {
-  return <section className="mt-10 sm:mt-[52px]">
-    <p className="text-[15px] font-bold text-[#6b7280]">우산 목록</p>
-    <div className="mb-7 flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-2xl font-bold">대여 가능한 우산</h2>
-      <span className="text-sm font-medium text-[#6b7280]">총 {rental.totalCount}개 중 {rental.availableCount}개 가능</span>
-    </div>
-    <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-      {slots.map(slot => {
-        const mine = rental.hasRental && rental.deviceId === slot.deviceId;
-        const available = slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId)
-          && rental.status === "AVAILABLE" && !rental.hasRental && !rental.locked;
-        const status = slot.rentalStatus === "OVERDUE" ? "OVERDUE" : mine ? rental.status
-          : available ? "AVAILABLE" : "UNAVAILABLE";
-        const icon = status === "UNAVAILABLE" && slot.status === "RENTED" ? "RENTING" : status;
-        const description = slot.status === "AVAILABLE" && !available
-          ? rental.hasRental ? "한 번에 한 개만 대여할 수 있어요." : "현재 대여할 수 없어요."
-          : slotMessage(slot);
-        return <article key={slot.deviceId} className={`panel flex min-h-[230px] flex-col gap-3 border border-[#eef3f9] p-[18px] ${!mine && !available ? "opacity-75" : ""}`}>
-          <div className="flex items-start justify-between">
-            <UmbrellaIcon status={icon} /><Badge status={status} />
-          </div>
-          <h3 className="text-2xl leading-[1.2] font-bold">{device(slot.deviceId)}</h3>
-          <p className="flex-1 text-[#71849f]">{description}</p>
-          <button className={`min-h-[43px] rounded-xl px-3 font-bold text-white disabled:bg-[#d9e1ec] disabled:text-[#78879c] ${styles[status][2]}`}
-            disabled={disabled || (!mine && !available)}
-            onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>
-            {mine ? "반납하기" : "대여하기"}
-          </button>
-        </article>;
-      })}
-    </div>
-    {!slots.length && <p className="panel p-6 text-center">등록된 우산이 없습니다.</p>}
-    {slots.length > 0 && <div className="mt-5 text-right">
-      <button className="outline-action" disabled={disabled}
-        onClick={() => open({ type: "issue", slots })}>
-        고장·빈 칸 신고
+  const gridRef = useRef<HTMLDivElement>(null);
+  const wormRef = useRef<HTMLSpanElement>(null);
+  const trackWorm = !rental.hasRental;
+  const [detailId, setDetailId] = useState<number>();
+  useEffect(() => {
+    const grid = gridRef.current;
+    const worm = wormRef.current;
+    if (!grid || !worm || !trackWorm) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    const hideWorm = () => { delete grid.dataset.wormActive; };
+    const reset = () => {
+      hideWorm();
+      window.cancelAnimationFrame(frame);
+      for (const art of grid.querySelectorAll<HTMLElement>(".mole-art")) {
+        art.style.removeProperty("--look-x");
+        art.style.removeProperty("--look-y");
+      }
+    };
+    const follow = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || motion.matches) {
+        hideWorm();
+        return;
+      }
+      if (event.target instanceof Node && grid.contains(event.target) && !document.querySelector("dialog[open]")) {
+        worm.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
+        grid.dataset.wormActive = "true";
+      } else hideWorm();
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const poses = grid.querySelectorAll<HTMLElement>(".mole-art:has(.mole-character)");
+        const positions = Array.from(poses, pose => ({ pose, bounds: pose.getBoundingClientRect() }));
+        for (const { pose, bounds } of positions) {
+          const x = event.clientX - (bounds.left + bounds.width / 2);
+          const y = event.clientY - (bounds.top + bounds.height / 2);
+          const distance = Math.max(55, Math.hypot(x, y));
+          pose.style.setProperty("--look-x", (x / distance * 3).toFixed(2) + "px");
+          pose.style.setProperty("--look-y", (y / distance * 2).toFixed(2) + "px");
+        }
+      });
+    };
+    window.addEventListener("pointermove", follow, { passive: true });
+    document.documentElement.addEventListener("pointerleave", reset);
+    motion.addEventListener("change", reset);
+    return () => {
+      reset();
+      window.removeEventListener("pointermove", follow);
+      document.documentElement.removeEventListener("pointerleave", reset);
+      motion.removeEventListener("change", reset);
+    };
+  }, [slots.length, trackWorm]);
+
+
+  if (!slots.length) return <p className="caption">등록된 우산이 없습니다.</p>;
+
+  const details = slots.find(slot => slot.deviceId === detailId);
+  return <><div ref={gridRef} className="station-grid" role="group" aria-label="우산 칸 목록">
+    <span ref={wormRef} className="worm-pointer" aria-hidden="true"><i /></span>
+    {slots.map(slot => {
+      const mine = rental.hasRental && rental.deviceId === slot.deviceId;
+      const ready = slot.status === "AVAILABLE" && !!availableIds?.has(slot.deviceId);
+      const canRent = ready && rental.status === "AVAILABLE" && !rental.hasRental && !rental.locked;
+      const state = slot.rentalStatus === "OVERDUE" || (mine && rental.status === "OVERDUE") ? "overdue"
+        : slot.status === "RENTED" || mine ? "rented" : ready ? "ready" : "locked";
+      const name = moleName(slot.deviceId);
+      const personality = getMolePersonality(slot.deviceId);
+      const description = state === "ready" ? personality.line
+        : state === "overdue" ? "귀가가 늦어지고 있어요."
+        : mine ? "나랑 외출 중!"
+        : state === "rented" ? "우산 들고 외출 중!"
+        : "잠깐 굴을 비웠어요.";
+      const actionable = mine || canRent;
+      return <div className="station-slot-wrap" key={slot.deviceId}><button type="button" className="station-slot" data-state={state} data-action={actionable ? "rental" : "details"}
+        aria-label={mine ? name + " 반납하기" : canRent ? name + " 대여하기" : name + " " + description}
+        disabled={disabled && actionable}
+        onClick={() => actionable ? open({ type: mine ? "return" : "rent", id: slot.deviceId }) : setDetailId(slot.deviceId)}>
+        <MoleArt ready={state === "ready"} look={personality.look} boarded={slot.status === "LOCKED"} />
+        <span className="station-slot-title"><i aria-hidden="true" />{name}</span>
+        <span className="station-slot-status">{description}</span>
       </button>
-    </div>}
-  </section>;
+        {mine && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
+          onReport={id => open({ type: "loss", id })} />}
+      </div>;
+    })}
+  </div>
+    {details && <Dialog title={moleName(details.deviceId)} onClose={() => setDetailId(undefined)}>
+      <p>{details.status === "AVAILABLE" && availableIds?.has(details.deviceId)
+        ? rental.hasRental ? "한 번에 우산 한 개만 대여할 수 있어요." : "현재 계정으로 대여할 수 없어요."
+        : slotMessage(details)}</p>
+    </Dialog>}
+  </>;
 }
 
-const weatherLabels = { sunny: "맑음", rain: "비", snow: "눈", cloudy: "흐림" };
-function getWeatherKind(code: number) {
+export const weatherLabels = { sunny: "맑음", rain: "비", snow: "눈", cloudy: "흐림" };
+
+export function getWeatherKind(code: number) {
   if ([0, 1].includes(code)) return "sunny";
   if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
   if (code >= 51) return "rain";
   return "cloudy";
 }
-function loadWeather() { return api<{ weather_code: number; temperature_2m: number }>("weather"); }
 
-export function WeatherBanner({ rental }: { rental: Rental }) {
+export function loadWeather() {
+  return api<{ weather_code: number; temperature_2m: number; precipitation?: number | null }>("weather");
+}
+
+export function WeatherScene({ children, navigation }: { children: ReactNode; navigation: ReactNode }) {
   const { data, error } = useResource(loadWeather, 600000);
   const kind = data ? getWeatherKind(data.weather_code) : "cloudy";
-  return <section className="relative flex h-[140px] flex-col justify-center overflow-hidden rounded-xl bg-[#7ab7ec] px-[18px] text-white"
-    style={{ backgroundImage: kind === "sunny" ? "url(/weather-banner-sunny.svg)" :
-      kind === "snow" ? "linear-gradient(160deg,#8db8e8,#b9ddff,#ecf7ff)" :
-      "linear-gradient(164deg,#7ab7ec,#9ccdf4 33%,#bfdff6 69%)", backgroundSize: "cover" }}>
-    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-      {kind === "cloudy" && <>
-        <Icon name="cloud-a" className="weather-cloud absolute -top-[32%] left-[63.54%] h-[105px] w-[239px]" />
-        <Icon name="cloud-b" className="weather-cloud absolute top-[40.7%] left-[45.55%] h-[79px] w-[179px]" />
-        <Icon name="cloud-c" className="weather-cloud absolute top-[52.6%] left-[6.78%] h-[95px] w-[215px]" />
-        <Icon name="cloud-shade" className="absolute -bottom-16 -left-14 h-[191px] w-[331px]" />
-      </>}
-      {kind === "rain" && <Icon name="rainfall" className="absolute inset-0 bg-cover" />}
-      {kind === "snow" && Array.from({ length: 34 }, (_, i) =>
-        <span key={i} className="weather-snow absolute" style={{ left: (i * 13.7) % 100 + "%", animationDelay: -i * .83 + "s" }}>
-          <Icon name={"flake-" + i % 7} className="size-[18px] bg-auto" />
-        </span>)}
+  const temperature = data?.temperature_2m;
+  const warmth = temperature == null ? "mild" : temperature < 0 ? "frozen" : temperature <= 7 ? "cold"
+    : temperature >= 30 ? "hot" : "mild";
+
+  return <div className="student-scene" data-weather={kind} data-warmth={warmth}>
+    <div className="scene-sky" aria-hidden="true">
+      <span className="scene-sun" />
+      <span className="scene-cloud scene-cloud-first" />
+      <span className="scene-cloud scene-cloud-second" />
+      {(kind === "rain" || kind === "snow") && Array.from({ length: 18 }, (_, index) =>
+        <span key={index} className="scene-particle" style={{
+          left: ((index * 37) % 103) + "%",
+          animationDelay: -index * .43 + "s",
+          animationDuration: (kind === "rain" ? .85 + index % 5 * .16 : 8 + index % 7) + "s",
+        }} />,
+      )}
     </div>
-    <div className="relative font-bold [text-shadow:0_1px_4px_#3272a555]">
-      <p className="text-[15px]">현재 대여 가능</p>
-      <p className="text-5xl leading-[1.2]">{rental.availableCount}<span className="ml-2 text-2xl font-semibold opacity-70">/ {rental.totalCount}</span></p>
-      <div className="mt-1 flex items-center gap-3 text-sm font-medium">
-        {data ? <>
-          {kind === "sunny" ? <CloudSun size={16} /> : <Icon name={kind} className="size-4" />}
-          현재 날씨 {weatherLabels[kind]} <span>·</span>
-          <Icon name="thermometer" className="h-4 w-2" />{data.temperature_2m}°C
-        </> : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}
-      </div>
+    <div className="student-scene-inner">
+      {navigation}
+      <p className="sr-only" role="status">{data ? `현재 날씨 ${weatherLabels[kind]}, ${temperature}°C`
+        : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}</p>
+      {children}
     </div>
-  </section>;
+  </div>;
 }

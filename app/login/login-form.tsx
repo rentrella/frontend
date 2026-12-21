@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AuthPage, Field } from "../auth/AuthShell";
 import { api, errorMessage } from "../lib/api";
 import { Notice } from "../ui";
+import { notifyNextPage } from "../Toast";
 
 export default function LoginForm({ hasSession }: { hasSession: boolean }) {
   const [email, setEmail] = useState("");
@@ -33,6 +34,7 @@ export default function LoginForm({ hasSession }: { hasSession: boolean }) {
           const result = await api<{ role: string }>("auth/login", "POST", {
             email: email.trim().toLowerCase(), password, remember,
           });
+          notifyNextPage("로그인했어요.");
           window.location.replace(result.role === "ADMIN" ? "/admin" : "/main");
         } catch (err) {
           setError(errorMessage(err));

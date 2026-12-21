@@ -58,10 +58,15 @@ export async function api<T = void>(
     const message = payload?.msg || payload?.message || "요청을 처리하지 못했습니다.";
     if (response.status === 401 && (path === "auth/signup" || path === "auth/password/reset")) {
       const action = path === "auth/signup" ? "회원가입" : "비밀번호 변경";
-      throw new ApiError(`${action} 처리 중 서버에서 인증 오류가 발생했습니다(401). 계속되면 관리자에게 문의해 주세요.`, 401);
+      throw new ApiError(`${action} 인증을 완료하지 못했어요. 인증코드를 다시 확인해 주세요.`, 401);
     }
-    throw new ApiError(response.status === 403 ? "이 기능을 이용할 권한이 없습니다." :
-      translations[message] ?? message, response.status);
+    const generic = /^서버 요청 실패\s*\(\d+\)$/.test(message) || !message ||
+      (!translations[message] && /^[\x20-\x7e]+$/.test(message));
+    const friendly = generic
+      ? (response.status === 409 ? "현재 상태가 변경되어 처리할 수 없어요. 화면을 새로고침해 주세요."
+        : response.status >= 500 ? "서버에 문제가 발생했어요. 잠시 후 다시 시도해 주세요."
+        : "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.") : translations[message] ?? message;
+    throw new ApiError(response.status === 403 ? "이 기능을 이용할 권한이 없어요." : friendly, response.status);
   }
   return payload as T;
 }

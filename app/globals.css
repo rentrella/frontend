@@ -37,6 +37,22 @@ input[type="checkbox"]:checked { appearance: auto; accent-color: #2089df; }
 input[type="checkbox"]:focus-visible { outline: 2px solid #2089df; }
 body:has(dialog[open]) { overflow: hidden; }
 
+.toast-stack[popover] {
+  position: fixed; inset: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
+  margin: 0; padding: 0; border: 0; background: transparent; color: #374151;
+  width: min(380px, calc(100vw - 32px)); max-width: none; overflow: visible;
+}
+.toast-stack:popover-open { display: grid; gap: 8px; }
+.toast-item { display: flex; align-items: flex-start; gap: 10px; padding: 14px; background: white;
+  border: 1px solid #d9e1ec; border-radius: 14px; box-shadow: 0 5px 18px #263b5926;
+  font-size: 14px; font-weight: 600; line-height: 1.45; animation: toast-in .2s ease-out; }
+.toast-item > svg { flex: none; color: #15803d; }
+.toast-item[data-error="true"] > svg { color: #b91c1c; }
+.toast-item span { flex: 1; overflow-wrap: anywhere; }
+.toast-item button { display: grid; place-items: center; padding: 2px; color: #6b7280; border-radius: 6px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast-item { animation: none; } }
+
 @layer components {
   .panel { @apply rounded-xl bg-white shadow-[0_4px_4px_#d9e1ec]; }
   .primary, .secondary, .danger {

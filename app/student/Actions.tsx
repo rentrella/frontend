@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, errorMessage } from "../lib/api";
-import { device, lockReasons, lossCategories, type LossCategory, type Profile, type Slot } from "../lib/models";
+import { device, lockReasons, lossCategories, type LossCategory, type Slot } from "../lib/models";
 import { Dialog, Notice } from "../ui";
+import { notifyNextPage } from "../Toast";
+import { moleName, MolePortrait } from "./Umbrellas";
 
 export type Action =
-  | { type: "inquiry" | "notifications" | "logout" }
+  | { type: "inquiry" | "logout" }
   | { type: "rent" | "return" | "loss"; id: number }
   | { type: "issue"; slots: Slot[] };
 
 const titles = {
-  inquiry: "문의하기", notifications: "알림 설정", logout: "로그아웃 하기",
+  inquiry: "문의하기", logout: "로그아웃 하기",
   rent: "우산 대여", return: "우산 반납", loss: "분실 신고", issue: "고장·빈 칸 신고",
 };
 
@@ -25,6 +27,7 @@ export function LogoutDialog({ close }: { close: () => void }) {
         setBusy(true);
         try {
           await api("auth/logout", "POST");
+          notifyNextPage("로그아웃했어요.");
           window.location.replace("/login");
         } catch (err) {
           setError(errorMessage(err));
@@ -35,10 +38,10 @@ export function LogoutDialog({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-export default function Actions({ action, profile, close, submit, busy, failure }: {
-  action: Action; profile: Profile; close: () => void;
+export default function Actions({ action, close, submit, busy, failure, inquiryActions, mole = false }: {
+  action: Action; close: () => void;
   submit: (path: string, method: "POST" | "PATCH", body: unknown, success: string) => Promise<void>;
-  busy: boolean; failure: string;
+  busy: boolean; failure: string; inquiryActions?: ReactNode; mole?: boolean;
 }) {
   const [content, setContent] = useState("");
   const [slot, setSlot] = useState(() => action.type === "issue" ? action.slots[0].deviceId : 0);
@@ -46,40 +49,32 @@ export default function Actions({ action, profile, close, submit, busy, failure 
   const [category, setCategory] = useState<LossCategory>("UMBRELLA");
   const { type } = action;
   if (type === "logout") return <LogoutDialog close={close} />;
-  return <Dialog wide={type === "inquiry" || type === "issue"} title={titles[type]} onClose={close} busy={busy}>
-    {type === "notifications" && <>
-      <p className="caption mb-4">Rentrella 사이트를 이용하면서<br />서비스 소식과 우산 대여 및 반납 관련 알림을 받습니다.</p>
-      <div className="grid grid-cols-2 gap-2">
-        {[true, false].map(enabled => (
-          <button key={String(enabled)} className="secondary" disabled={busy} aria-pressed={profile.notificationsEnabled === enabled}
-            onClick={() => submit("profile/notifications", "PATCH", { enabled }, "알림 설정을 저장했습니다.")}>
-            알림 {enabled ? "허용" : "거부"}
-            <span className={`size-5 rounded-full border-2 p-[3px] bg-clip-content ${profile.notificationsEnabled === enabled ?
-              "border-[#5daeea] bg-[#5daeea]" : "border-[#9aa8bc]"}`} />
-          </button>
-        ))}
-      </div>
-    </>}
-    {(type === "rent" || type === "return") && <>
-      <p className="mb-5">{device(action.id)}을 {type === "rent" ? "대여" : "반납"}하시겠어요?</p>
-      <div className="grid grid-cols-2 gap-2">
-        <button className="secondary" disabled={busy} onClick={close}>취소</button>
-        <button className="primary" disabled={busy} onClick={() =>
+  const rentalAction = action.type === "rent" || action.type === "return" ? action : null;
+  return <Dialog wide={type === "inquiry" || type === "issue"} appearance={rentalAction && mole ? "scroll" : undefined}
+    title={rentalAction && mole ? `${moleName(rentalAction.id)}의 우산을 ${type === "rent" ? "빌리겠습니까?" : "돌려주시겠습니까?"}` : titles[type]}
+    onClose={close} busy={busy}>
+    {inquiryActions}
+    {rentalAction && <div className={mole ? "mole-scroll-content" : undefined}>
+      {!mole && <p className="mb-4">{device(rentalAction.id)}을 {type === "rent" ? "대여" : "반납"}하시겠어요?</p>}
+      <div className={mole ? "mole-scroll-actions" : "grid grid-cols-2 gap-2"}>
+        <button type="button" className={mole ? undefined : "secondary"} disabled={busy} onClick={close}>취소</button>
+        <button type="button" className={mole ? undefined : type === "rent" ? "primary rental-confirm" : "primary"} disabled={busy} onClick={() =>
           submit(type === "rent" ? "umbrella/rental" : "umbrella/return", "POST",
-            { deviceId: action.id }, titles[type] + " 요청을 접수했습니다. 우산 칸을 확인해 주세요.")}>
+            { deviceId: rentalAction.id }, `${titles[type]} 요청을 접수했어요. 우산 칸을 확인해 주세요.`)}>
           {busy ? "처리 중…" : type === "rent" ? "대여하기" : "반납하기"}
         </button>
       </div>
-    </>}
+      {mole && <MolePortrait id={rentalAction.id} />}
+    </div>}
     {(type === "inquiry" || type === "loss" || type === "issue") && (
       <form className="space-y-4" onSubmit={event => {
         event.preventDefault();
-        if (type === "inquiry") void submit("inquiry", "POST", { content: content.trim() }, "문의를 접수했습니다. 마이페이지에서 답변을 확인할 수 있어요.");
+        if (type === "inquiry") void submit("inquiry", "POST", { content: content.trim() }, "문의를 접수했어요. 마이페이지에서 답변을 확인할 수 있어요.");
         if (type === "loss") void submit("umbrella/loss-reports", "POST",
-          { rentalId: action.id, category, description: content.trim() }, "분실 신고를 접수했습니다.");
+          { rentalId: action.id, category, description: content.trim() }, "분실 신고를 접수했어요.");
         if (type === "issue") void submit("inquiry", "POST",
           { content: `[고장·빈 칸 신고] ${device(slot)} · ${lockReasons[reason]}\n${content.trim()}`.trim() },
-          "관리자에게 신고했습니다. 마이페이지의 문의 내역에서 답변을 확인할 수 있어요.");
+          "고장·빈 칸 신고를 접수했어요. 마이페이지에서 답변을 확인할 수 있어요.");
       }}>
         {type === "inquiry" && <p className="caption">우산 대여, 반납, 서비스 이용 중 궁금한 내용을 남겨주세요.</p>}
         {type === "loss" && <label className="block text-sm font-medium">분실 유형
@@ -111,6 +106,6 @@ export default function Actions({ action, profile, close, submit, busy, failure 
         </button>
       </form>
     )}
-    {failure && <div className="mt-4"><Notice error>{failure}</Notice></div>}
+    {failure && <Notice error>{failure}</Notice>}
   </Dialog>;
 }

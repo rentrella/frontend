@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Dialog, Notice } from "../ui";
 import { AuthPage, Field } from "./AuthShell";
+import { notify } from "../Toast";
 
 export default function PasswordForm({ signup = false }: { signup?: boolean }) {
   const [email, setEmail] = useState("");
@@ -34,6 +35,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
       await api(signup ? "auth/email/signup-code" : "auth/email/password-reset-code", "POST", { email: normalized });
       setCode("");
       setSentTo(normalized);
+      notify("인증코드를 이메일로 보냈어요. 받은 편지함을 확인해 주세요.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -59,6 +61,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
             email: normalized, verificationCode: code, ...(signup ? { password } : { newPassword: password }),
           });
           setComplete(true);
+          notify(signup ? "회원가입이 완료됐어요." : "비밀번호가 변경됐어요.");
         } catch (err) {
           setError(errorMessage(err));
         } finally {

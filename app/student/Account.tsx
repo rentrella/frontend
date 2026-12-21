@@ -1,59 +1,142 @@
 import Link from "next/link";
-import { useState } from "react";
+import { Bell, LockKeyhole, LogOut } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, Icon, Notice } from "../ui";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, lossCategories, lossStatus, type Alarm, type Inquiry, type LossReport, type Profile } from "../lib/models";
+import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, type Alarm, type Inquiry, type LossReport, type Profile, type Rental } from "../lib/models";
 import { UmbrellaIcon } from "./Umbrellas";
+import { notify } from "../Toast";
+import LossReportButton from "./LossReportButton";
 import type { OpenAction } from "./Dashboard";
 
-export default function Account({ profile, open, alerts, setAlerts }: {
-  profile: Profile; open: OpenAction; alerts: boolean; setAlerts: (value: boolean) => void;
+import "./account.css";
+
+const sections = ["계정 정보 및 설정", "알림 내역", "문의·신고 내역"] as const;
+
+export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy }: {
+  profile: Profile; rental: Rental; open: OpenAction; clearMessage: () => void;
+  setNotifications: (enabled: boolean) => void; notificationsBusy: boolean;
 }) {
-  const [history, setHistory] = useState(false);
+  const [section, setSection] = useState<(typeof sections)[number]>(sections[0]);
+  const alerts = useResource(loadAlerts, 60000);
+  const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
+  const current = useRef({ section, unread });
+  current.current = { section, unread };
+  const marking = useRef(false);
+  const markViewed = useCallback(() => {
+    if (!current.current.unread.length || marking.current) return;
+    marking.current = true;
+    void api("alarm/read", "PATCH").then(() => alerts.reload())
+      .catch(() => notify("알림을 읽음으로 저장하지 못했어요. 다시 확인해 주세요.", true))
+      .finally(() => { marking.current = false; });
+  }, [alerts.reload]);
+  useEffect(() => () => {
+    if (current.current.section === sections[1]) markViewed();
+  }, [markViewed]);
+
+  function selectSection(label: (typeof sections)[number]) {
+    if (section === sections[1] && label !== section) markViewed();
+    setSection(label);
+    clearMessage();
+  }
   const student = [profile.grade && profile.grade + "학년", profile.classNumber && profile.classNumber + "반",
     profile.number && profile.number + "번"].filter(Boolean).join(" ");
-  return <>
-    <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#d9e1ec] p-1">
-      {["계정 정보 및 설정", "알림 내역"].map((label, i) =>
-        <button key={label} aria-pressed={alerts === !!i} onClick={() => setAlerts(!!i)}
-          className="rounded-lg py-2.5 text-xs font-bold aria-pressed:bg-white aria-pressed:shadow-md">{label}</button>)}
+  const fields = [
+    ["이름", profile.name],
+    ["이메일", profile.email],
+    ["학년 · 반 · 번호", student || "—"],
+    ["역할", profile.role === "ADMIN" ? "관리자" : "일반 학생"],
+    ["총 대여 횟수", profile.rentalCount + "회"],
+    ["가입일자", profile.registeredAt ? koreanDate(asDate(profile.registeredAt)) : "—"],
+  ];
+
+  return <div className="account-layout">
+    <aside className="account-sidebar">
+      <AccountRental rental={rental} open={open} />
+      <div className="account-card account-profile">
+        <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>
+        <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>
+      </div>
+      <div className="account-card account-shortcuts">
+        <button type="button" role="switch" aria-label="알림 받기" aria-checked={profile.notificationsEnabled}
+          disabled={notificationsBusy} onClick={() => setNotifications(!profile.notificationsEnabled)}>
+          <Bell className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 알림 받기
+          <span className="account-toggle" data-enabled={profile.notificationsEnabled} aria-hidden="true" />
+        </button>
+        <Link href="/reset-password"><LockKeyhole className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 비밀번호 변경 <span aria-hidden="true">›</span></Link>
+        <button type="button" className="account-logout" onClick={() => open({ type: "logout" })}>
+          <LogOut className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 로그아웃
+        </button>
+        {profile.role === "ADMIN" && <Link href="/admin">관리자 페이지 <span aria-hidden="true">›</span></Link>}
+      </div>
+    </aside>
+    <div className="account-sections">
+      <nav className="account-tabs" aria-label="마이페이지 메뉴">
+        {sections.map(label => <button type="button" key={label} aria-pressed={section === label}
+          onClick={() => selectSection(label)}>{label}
+          {label === sections[1] && unread.length > 0 && <span className="account-unread-dot" aria-hidden="true" />}
+        </button>)}
+      </nav>
+      <div className="account-section-body" data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
+        role="region" aria-label={section + " 내용"}>
+      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} /> : section === sections[2] ? <History /> :
+        <section className="account-card account-information">
+          <h2>인증된 계정 정보</h2>
+          <p>학교 계정으로 인증된 정보예요.</p>
+          <dl className="account-fields">
+            {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          <section className="account-theme" aria-labelledby="theme-heading">
+            <h3 id="theme-heading">화면 테마</h3>
+            <div><Link href="/main" className="outline-action">기본 테마</Link><Link href="/main/mole" className="outline-action">두더지 테마</Link></div>
+          </section>
+        </section>}
+      </div>
     </div>
-    {alerts ? <Alerts /> :
-      <section className="panel px-4 py-6">
-        <h2 className="mb-12 text-2xl font-bold">계정 정보 및 설정</h2>
-        <h3 className="mb-2 font-bold">인증된 계정 정보</h3>
-        <div className="space-y-3 rounded-xl bg-[#f7fbff] px-4 py-3 text-sm text-[#374151]">
-          <p className="font-bold">이름 · {profile.name}</p>
-          {student && <p>{student}</p>}
-          <p>역할 · {profile.role === "ADMIN" ? "관리자" : "일반 학생"}</p>
-          <hr className="mx-2 my-5 border-[#d9e1ec]" />
-          <p>이메일 · {profile.email}</p>
-          <p>비밀번호 · ••••••••</p>
-          <hr className="mx-2 my-5 border-[#d9e1ec]" />
-          <button onClick={() => setHistory(true)} className="action-link">내 문의 및 분실 신고 내역</button>
-        </div>
-        <div className="mx-1 my-7 grid grid-cols-3 divide-x divide-[#eef3f9] border-y border-[#eef3f9] py-7 text-center sm:mx-6">
-          <div className="grid gap-2"><b className="text-2xl">{profile.rentalCount}</b><span className="text-xs">총 대여 횟수</span></div>
-          <div className="grid gap-2"><b className="text-2xl text-[#298fdb]">{profile.notificationsEnabled ? "허용" : "거부"}</b><span className="text-xs">알림 수신</span></div>
-          <div className="grid gap-2"><b className="text-2xl">{profile.hasRental ? "대여 중" : "없음"}</b><span className="text-xs">현재 대여</span></div>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          {(["inquiry", "notifications"] as const).map(type =>
-            <button key={type} className="secondary min-h-[72px] flex-col bg-[#f7fbff] px-1 text-xs shadow-sm sm:flex-row sm:gap-4 sm:text-sm"
-              onClick={() => open({ type })}>
-              <Icon name={type === "inquiry" ? "inquiry" : "bell"} className="size-[18px] bg-auto" />
-              {type === "inquiry" ? "문의하기" : "알림 설정"}
-            </button>)}
-          <Link className="secondary min-h-[72px] flex-col bg-[#f7fbff] px-1 text-xs shadow-sm sm:flex-row sm:gap-4 sm:text-sm" href="/reset-password">
-            <Icon name="password" className="size-[18px]" />비밀번호 변경
-          </Link>
-        </div>
-        <button className="mt-6 mb-3 min-h-[52px] w-full rounded-xl border border-red-300 font-semibold text-red-600 shadow-sm sm:mx-[4%] sm:w-[92%]"
-          onClick={() => open({ type: "logout" })}>로그아웃</button>
-      </section>}
-    {history && <History close={() => setHistory(false)} />}
-  </>;
+  </div>;
+}
+
+const rentalBadges = { AVAILABLE: "준비됨", RENTING: "대여중", OVERDUE: "연체됨", UNAVAILABLE: "대여불가" };
+
+function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!rental.dueAt) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, [rental.dueAt]);
+  const { status, rentalId, deviceId } = rental;
+  const late = status === "OVERDUE";
+  const active = rental.hasRental && deviceId != null;
+  const unavailable = status === "UNAVAILABLE";
+  const remaining = rental.dueAt ? asDate(rental.dueAt).getTime() - now : null;
+  const headline = active ? device(deviceId) + (late ? " 연체 중" : " 대여 중")
+    : unavailable ? "지금은 대여할 수 없어요" : "우산 대여가 가능해요!";
+  const description = active ? late ? "반납 기한이 지났어요. 우산을 반납해 주세요." : "남은 대여 기간에 맞춰 반납해 주세요."
+    : unavailable ? "아래 사유를 확인해 주세요." : "대여하면 반납까지 남은 기간을 알려드릴게요.";
+  return <section className="account-card account-rental" data-status={status}>
+    <div className="account-rental-top">
+      <h2>우산 대여 상태</h2>
+      <span className="account-badge">{rentalBadges[status]}</span>
+      {active && rentalId != null && <LossReportButton rentalId={rentalId} onReport={id => open({ type: "loss", id })} />}
+    </div>
+    <div className="account-rental-summary">
+      <UmbrellaIcon status={status} large />
+      <div><h3>{headline}</h3><p>{description}</p></div>
+    </div>
+    <dl className="account-fields">
+      {active ? <>
+        <div><dt>반납 기한</dt><dd>{rental.dueAt ? dateTime(rental.dueAt) : "—"}</dd></div>
+        {remaining != null && <div><dt>{late || remaining <= 0 ? "연체 시간" : "남은 기간"}</dt>
+          <dd className="account-remaining">{duration(Math.abs(remaining))}</dd></div>}
+      </> : unavailable ? <div><dt>대여 불가 사유</dt><dd>{rental.unavailableReason || (rental.locked ? "계정의 대여가 제한되었어요." : "대여 가능한 우산이 없어요.")}</dd></div> : <>
+        <div><dt>대여 가능 우산</dt><dd>{rental.availableCount}개</dd></div>
+        <div><dt>전체 우산</dt><dd>{rental.totalCount}개</dd></div>
+      </>}
+    </dl>
+    {active && <button type="button" className="primary account-return" onClick={() => open({ type: "return", id: deviceId })}>반납하기</button>}
+  </section>;
 }
 
 async function loadHistory() {
@@ -61,9 +144,10 @@ async function loadHistory() {
   return { inquiries, reports };
 }
 
-function History({ close }: { close: () => void }) {
+function History() {
   const { data, error } = useResource(loadHistory);
-  return <Dialog wide title="내 문의 및 분실 신고 내역" onClose={close}>
+  return <section className="account-card account-information">
+    <h2>문의·신고 내역</h2>
     <Notice error>{error}</Notice>
     {!data && !error && <p>내역을 불러오는 중입니다…</p>}
     {data && <div className="space-y-3 text-sm whitespace-pre-wrap">
@@ -80,25 +164,25 @@ function History({ close }: { close: () => void }) {
         {item.resolvedAt && <p className="caption">처리 완료 · {dateTime(item.resolvedAt)}</p>}
       </article>)}
     </div>}
-  </Dialog>;
+  </section>;
 }
 
 function loadAlerts() { return api<Alarm[]>("alarm"); }
 
-function Alerts() {
-  const { data, error, reload } = useResource(loadAlerts, 60000);
+function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload: () => Promise<void> }) {
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const unread = data?.filter(item => !item.read).length ?? 0;
 
-  async function change(id?: number, remove = false) {
+  async function removeRead() {
     if (busy) return;
     setConfirm(false);
     setBusy(true);
     setFailure("");
     try {
-      await api(id ? `alarm/${id}/read` : "alarm/read", remove ? "DELETE" : "PATCH");
+      await api("alarm/read", "DELETE");
+      notify("읽은 알림을 삭제했어요.");
       await reload();
     } catch (err) { setFailure(errorMessage(err)); }
     finally { setBusy(false); }
@@ -113,7 +197,6 @@ function Alerts() {
         <p className="text-xl font-semibold">전체 알림 {data.length}개</p>
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-2 text-sm font-bold text-[#208ee9]">미확인 {unread}개</span>
-          <button disabled={busy || !unread} className="outline-action" onClick={() => change()}>알림 전체 읽기</button>
           <button disabled={busy || data.length === unread} className="outline-action" onClick={() => setConfirm(true)}>읽은 알림 전체 삭제</button>
         </div>
       </div>
@@ -123,8 +206,7 @@ function Alerts() {
         const returned = item.type === "RETURNED";
         const inquiry = item.type.startsWith("INQUIRY");
         const end = item.returnedAt || item.dueAt;
-        return <button key={item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "opacity-65" : "shadow-sm"}`}
-          disabled={busy || item.read} onClick={() => change(item.id)}>
+        return <article key={item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "opacity-65" : "shadow-sm"}`}>
           {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
             <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-[#313131]">
               <Icon name={inquiry ? "answer" : "notice"} className="size-[18px]" />
@@ -140,14 +222,14 @@ function Alerts() {
             {end && item.rentedAt && <strong className="text-sm">대여 기간 {duration(asDate(end).getTime() - asDate(item.rentedAt).getTime())}</strong>}
             <span className="whitespace-pre-wrap">{item.message}</span>
           </span>
-        </button>;
+        </article>;
       })}
     </>}
     {confirm && <Dialog title="읽은 알림 전체 삭제" onClose={() => setConfirm(false)}>
       <p>읽은 알림을 모두 삭제할까요? 삭제한 알림은 복구할 수 없습니다.</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button className="secondary" onClick={() => setConfirm(false)}>취소</button>
-        <button className="danger" onClick={() => change(undefined, true)}>삭제</button>
+        <button className="danger" onClick={removeRead}>삭제</button>
       </div>
     </Dialog>}
   </section>;
