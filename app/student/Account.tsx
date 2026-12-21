@@ -13,30 +13,49 @@ import type { OpenAction } from "./Dashboard";
 import "./account.css";
 
 const sections = ["계정 정보 및 설정", "알림 내역", "문의·신고 내역"] as const;
+export type AccountTab = "profile" | "alerts" | "history";
+const tabNames = { profile: sections[0], alerts: sections[1], history: sections[2] };
 
-export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy }: {
+export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy, tab = "profile" }: {
   profile: Profile; rental: Rental; open: OpenAction; clearMessage: () => void;
-  setNotifications: (enabled: boolean) => void; notificationsBusy: boolean;
+  setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
 }) {
-  const [section, setSection] = useState<(typeof sections)[number]>(sections[0]);
+  const [section, setSection] = useState<(typeof sections)[number]>(tabNames[tab]);
   const alerts = useResource(loadAlerts, 60000);
+  const reloadAlerts = alerts.reload;
   const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
   const current = useRef({ section, unread });
-  current.current = { section, unread };
+  useEffect(() => {
+    current.current = { section, unread: alerts.data?.filter(item => !item.read).map(item => item.id) ?? [] };
+  }, [section, alerts.data]);
   const marking = useRef(false);
   const markViewed = useCallback(() => {
     if (!current.current.unread.length || marking.current) return;
     marking.current = true;
-    void api("alarm/read", "PATCH").then(() => alerts.reload())
+    void api("alarm/read", "PATCH").then(() => reloadAlerts())
       .catch(() => notify("알림을 읽음으로 저장하지 못했어요. 다시 확인해 주세요.", true))
       .finally(() => { marking.current = false; });
-  }, [alerts.reload]);
+  }, [reloadAlerts]);
   useEffect(() => () => {
     if (current.current.section === sections[1]) markViewed();
+  }, [markViewed]);
+  useEffect(() => {
+    const onPop = () => {
+      const value = new URLSearchParams(window.location.search).get("tab");
+      const next = value === "alerts" || value === "history" ? tabNames[value] : sections[0];
+      if (current.current.section === sections[1] && next !== sections[1]) markViewed();
+      setSection(next);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, [markViewed]);
 
   function selectSection(label: (typeof sections)[number]) {
     if (section === sections[1] && label !== section) markViewed();
+    if (label !== section) {
+      const next = label === sections[1] ? "/mypage?tab=alerts" : label === sections[2] ? "/mypage?tab=history" : "/mypage";
+      window.history.pushState(null, "", next);
+    }
     setSection(label);
     clearMessage();
   }

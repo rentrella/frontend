@@ -15,6 +15,7 @@ type StandardHomeProps = {
   availableIds?: Set<Availability["deviceIds"][number]>;
   open: OpenAction;
   disabled: boolean;
+  returning?: boolean;
   navigation: ReactNode;
 };
 
@@ -34,7 +35,7 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
   return Math.round(12 + (maximum - 12) * intensity);
 }
 
-export default function StandardHome({ rental, slots, availableIds, open, disabled, navigation }: StandardHomeProps) {
+export default function StandardHome({ rental, slots, availableIds, open, disabled, returning, navigation }: StandardHomeProps) {
   const { data: weather, error } = useResource(loadWeather, 600000);
   const localPreview = useSyncExternalStore(subscribeToHost, isLocalPreview, noPreview);
   const [weatherOverride, setWeatherOverride] = useState<WeatherKind | null>(null);
@@ -151,7 +152,7 @@ export default function StandardHome({ rental, slots, availableIds, open, disabl
           </dl>
           {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled} onClick={() => {
             if (rental.deviceId != null) open({ type: "return", id: rental.deviceId });
-          }}>반납하기</button>}
+          }}>{returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
           {canRent && hasAvailableSlot && <button type="button" className="primary standard-rental-lend" onClick={() => setScreen(1)}>
             우산 대여하기
           </button>}

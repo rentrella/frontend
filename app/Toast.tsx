@@ -32,7 +32,7 @@ export default function ToastHost() {
     const receive = (event: Event) => {
       const item = (event as CustomEvent<ToastMessage>).detail;
       setTarget(document.querySelector<HTMLElement>("dialog[open]") ?? document.body);
-      setMessages(items => [...items.slice(-2), item]);
+      setMessages(items => [...items.filter(existing => existing.text !== item.text || existing.error !== item.error).slice(-2), item]);
       pending.set(item.id, window.setTimeout(() => dismiss(item.id), item.error ? 6000 : 4000));
     };
     window.addEventListener("rentrella-toast", receive);

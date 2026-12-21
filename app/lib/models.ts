@@ -49,7 +49,7 @@ export type Inquiry = {
   answer: string | null; answeredAt: string | null;
 };
 
-export const lossCategories = { UMBRELLA: "우산", KEY: "키" };
+export const lossCategories = { UMBRELLA: "우산", KEY: "열쇠" };
 export type LossCategory = keyof typeof lossCategories;
 
 export type LossReport = {

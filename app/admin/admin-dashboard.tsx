@@ -13,7 +13,7 @@ import { OperationDialog, type Late, type Operation, type RentalEvent, type Rent
 
 const tabs = ["대시보드", "대여 학생", "잠금 제어", "로그 확인", "문의 관리", "분실 신고"] as const;
 type Tab = typeof tabs[number];
-const card = "rounded-[28px] bg-white p-6";
+const card = "rounded-[24px] bg-white p-5 shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:rounded-[28px] xl:px-8 xl:py-7";
 const action = "rounded-full bg-[#def3ff] px-4 py-2 text-sm font-bold text-[#087db9] disabled:opacity-50";
 
 async function loadAdmin() {
@@ -29,23 +29,16 @@ async function loadAdmin() {
 type Data = NonNullable<Awaited<ReturnType<typeof loadAdmin>>>;
 type Open = (op: Operation) => void;
 
-function AdminArt({ name }: { name: string }) {
-  const art: Record<string, string[]> = {
-    brand: ["app", "canopy", "handle"], banner: ["tile", "umbrella", "grip"],
-    warning: ["warning", "line", "point"], lock: ["lock", "shackle"], locked: ["locked", "loop"],
-  };
-  const dimensions: Record<string, string> = {
-    app: "size-[47px]", canopy: "top-[13px] h-[11px] w-[26px]", handle: "top-[12px] ml-2 h-7 w-3",
-    tile: "h-[92px] w-[90px]", umbrella: "top-7 h-[23px] w-[52px]", grip: "top-6 ml-4 h-[54px] w-[21px]",
-    warning: "size-8", line: "top-2 h-3 w-[2px]", point: "top-[22px] size-1",
-    lock: "bottom-0 h-[23px] w-[24px]", shackle: "top-0 size-[15px]",
-    locked: "bottom-0 h-[19px] w-6", loop: "top-0 size-[15px]", active: "h-[13px] w-[26px]",
-    dot: "size-[19px]", students: "h-5 w-6", events: "h-5 w-[23px]", chat: "h-[31px] w-[25px]",
-  };
-  return <span className={`relative grid shrink-0 place-items-center ${name === "brand" ? "size-12" : name === "banner" ? "size-[92px]" : "size-8"}`}>
-    {(art[name] ?? [name]).map(part => <Icon key={part} name={"admin-" + part}
-      className={`absolute ${dimensions[part] ?? "size-8 bg-auto"}`} />)}
-  </span>;
+const menuIcons = ["admin-dot", "admin-students", "lock", "admin-events", "chat"];
+
+function MessagePreview({ item, open }: { item?: Late; open: Open }) {
+  const text = item ? "우산 반납 시간이 지났습니다. 확인 후 반납해주세요." : "우산 반납 기한을 확인해 주세요.";
+  return <section className="mt-3 ml-auto flex w-full max-w-[220px] flex-col items-start gap-2.5 rounded-3xl bg-[#f0f9ff] px-6 py-[18px]">
+    <h3 className="text-[13px] font-bold text-[#1e88e5]">메시지 미리보기</h3>
+    <p className="text-xs leading-[1.7]">{item && (item.studentNumber ?? "사용자 " + item.userId) + " 학생, "}{text}</p>
+    <button className="rounded-full bg-[#bae6fd] px-6 py-1 text-[11px] font-bold text-[#1e88e5]"
+      onClick={() => open({ type: "message", userId: item?.userId, text })}>작성</button>
+  </section>;
 }
 
 export default function AdminDashboard() {
@@ -66,105 +59,131 @@ export default function AdminDashboard() {
   const pending = inquiries.filter(row => !row.completed);
   const locked = slots.filter(row => row.status === "LOCKED");
   const stats = [
-    ["현재 대여중", active.length, "명", "active", "대여 학생"],
-    ["미반납 기간 초과", overdue.length, "건", "warning", "대여 학생"],
-    ["새 문의", pending.length, "개", "inquiries", "문의 관리"],
-    ["잠긴 우산 칸", locked.length, "개", "locked", "잠금 제어"],
+    ["현재 대여중", active.length, "명", "renting", "대여 학생"],
+    ["미반납 기간 초과", overdue.length, "건", "error", "대여 학생"],
+    ["새 문의", pending.length, "개", "chat", "문의 관리"],
+    ["잠긴 우산 칸", locked.length, "개", "lock", "잠금 제어"],
   ] as const;
+  const allLocked = slots.length > 0 && locked.length === slots.length;
   const dashboard = tab === "대시보드";
   function navigate(next: Tab) { setTab(next); setMessage(""); setSearch(""); }
   const open: Open = op => { setMessage(""); setOperation(op); };
 
-  return <main className="mx-auto grid min-h-screen w-full max-w-[1440px] grid-cols-1 content-start gap-6 bg-[#f7fbfe] p-4 text-[#111a31] lg:grid-cols-[222px_minmax(0,1fr)] lg:p-[26px] xl:grid-cols-[262px_minmax(0,1fr)] xl:gap-[34px] xl:pr-[46px]">
-    <aside className="flex min-w-0 flex-col gap-6 rounded-[32px] bg-gradient-to-b from-white to-[#eff9ff] p-5 lg:sticky lg:top-6 lg:h-[calc(100dvh-52px)] lg:overflow-auto xl:p-6">
-      <Link href="/main" className="flex items-center gap-3 lg:mt-3 lg:mb-5">
-        <AdminArt name="brand" />
-        <div><b className="text-[22px]">Rentrella</b><p className="text-xs text-[#6380a3]">관리자 콘솔</p></div>
+  return <main className="mx-auto grid min-h-screen w-full max-w-[1440px] grid-cols-1 content-start gap-6 bg-gradient-to-br from-[#f7fbff] to-[#eef6fd] p-4 text-[#111827] lg:grid-cols-[222px_minmax(0,1fr)] lg:px-6 lg:py-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8 xl:pr-10">
+    <aside className="flex min-w-0 flex-col gap-6 rounded-[32px] bg-gradient-to-b from-[#f0f9ff] to-white p-5 lg:self-start lg:sticky lg:top-6 lg:max-h-[calc(100dvh-52px)] lg:min-h-[min(1164px,calc(100dvh-52px))] lg:overflow-auto xl:px-6 xl:py-9">
+      <Link href="/main" className="flex items-center gap-3 lg:mb-4">
+        <Icon name="admin-app" className="size-12" />
+        <div><b className="text-xl leading-[29px]">Rentrella</b><p className="text-xs text-[#6380a3]">관리자 콘솔</p></div>
       </Link>
       <nav className="grid grid-cols-3 gap-1 sm:grid-cols-6 lg:flex lg:flex-col lg:gap-3">
-        {tabs.map((item, index) => <button key={item} className="flex shrink-0 flex-col items-center gap-1 rounded-[16px] py-2 text-xs font-semibold text-[#536b8d] aria-[current=page]:bg-[#e0f3ff] aria-[current=page]:text-[#088ccf] lg:min-h-[54px] lg:flex-row lg:gap-3 lg:rounded-[20px] lg:px-3 lg:text-sm"
+        {tabs.map((item, index) => <button key={item} className="flex shrink-0 flex-col items-center gap-1 rounded-[16px] py-2 text-xs font-semibold text-[#536b8d] aria-[current=page]:bg-[#e0f3ff] aria-[current=page]:text-[#088ccf] lg:min-h-[49px] lg:flex-row lg:gap-3 lg:px-[18px] lg:text-[15px] lg:font-medium lg:text-[#111827]"
           aria-current={tab === item ? "page" : undefined} onClick={() => navigate(item)}>
-          {index < 5 ? <AdminArt name={["dot", "students", "lock", "events", "chat"][index]} /> :
-            <span className="grid size-8 place-items-center text-[#8ba0bc]"><FileSearch size={24} /></span>}{item}
+          <span className={`grid size-6 place-items-center ${tab !== item ? "lg:hidden" : ""}`}>
+            {index < 5 ? <Icon name={tab === item ? "admin-dot" : menuIcons[index]} className="size-[19px]" /> :
+              <FileSearch size={20} />}</span>{item}
         </button>)}
       </nav>
       <div className="mt-auto flex flex-wrap gap-4 text-sm">
         <Link className="action-link" href="/main">학생 화면</Link>
         <button onClick={() => setLogout(true)}>로그아웃</button>
       </div>
-      <button className="hidden rounded-[24px] bg-[#e0f3ff] px-6 py-4 text-left lg:block" onClick={() => navigate("대여 학생")}>
-        <b className="block text-sm text-[#0479b5]">미반납 주의</b>
-        <strong className="text-3xl">{overdue.length}건</strong>
-        <p className="mt-1 text-xs text-[#526784]">연체 확인 및 반납 알림</p>
+      <button className="hidden rounded-[20px] bg-[#e0f2fe] px-6 py-5 text-left lg:block" onClick={() => navigate("대여 학생")}>
+        <b className="mb-1 block text-[13px] text-[#1e88e5]">오늘 미반납 주의</b>
+        <strong className="text-[26px] leading-[37px]">{overdue.length}건</strong>
+        <p className="mt-1 text-xs text-[#526784]">연체 확인 + 수동 메시지 가능</p>
       </button>
     </aside>
-    <div className="min-w-0 space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="min-w-0 space-y-6 xl:space-y-7">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-[#7b95b8]">{koreanDate(new Date())} · 관리자</p>
-          <h1 className="mt-1 text-2xl font-bold sm:text-[32px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
-          <p className="mt-1 text-[15px] font-semibold text-[#647b9e]">대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다.</p>
+          <p className="text-sm text-[#6b7280]">{koreanDate(new Date())} · 관리자</p>
+          <h1 className="mt-1.5 text-2xl font-bold sm:text-[36px] sm:leading-[52px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
+          <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다.</p>
         </div>
-        <button className="flex items-center gap-3 rounded-[20px] bg-[#eff4f9] px-6 py-4 text-sm font-bold" onClick={reload}>
-          <Icon name="admin-sync" className="h-[22px] w-5" />{error ? "다시 시도" : "30초마다 동기화 · 새로고침"}
+        <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="30초마다 동기화 · 지금 새로고침" onClick={reload}>
+          <Icon name="admin-sync" className="size-5" />{error ? "다시 시도" : "30초마다 동기화"}
         </button>
       </header>
       <Notice error>{error}</Notice><Notice>{message}</Notice>
-      {(dashboard || tab === "잠금 제어") && <div className="grid gap-6 xl:grid-cols-[1fr_268px]">
-        <section className="relative flex min-h-[178px] items-center justify-between overflow-hidden rounded-[32px] bg-[#50c4fb] px-7 py-6 text-white xl:px-10">
-          <Icon name="admin-banner" className="absolute inset-0 bg-cover" />
-          <div className="relative space-y-2">
-            <p className="text-sm font-bold">보안 관리 · 대여 현황 통합</p>
-            <h2 className="text-2xl font-bold xl:text-[30px]">필요한 제어를 빠르게 실행하세요</h2>
-            <p className="text-sm font-semibold">전체 잠금, 학생 지정 잠금, 미반납 메시지를 처리할 수 있습니다.</p>
+      {(dashboard || tab === "잠금 제어") && <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_324px]">
+        <section className="flex min-h-[175px] items-center justify-between gap-4 rounded-[32px] bg-linear-135 from-[#38bdf8] to-[#5daeea] px-7 py-6 text-white xl:px-10">
+          <div className="space-y-2.5 text-[15px] leading-[21px]">
+            <p className="font-bold">보안 관리 · 대여 현황 통합</p>
+            <h2 className="text-2xl leading-[1.2] font-bold xl:text-[34px]">필요한 제어를 빠르게 실행하세요</h2>
+            <p className="font-semibold">전체 잠금, 학생 지정 잠금, 미반납 메시지를 관리자 권한으로 처리할 수 있습니다.</p>
           </div>
-          <div className="hidden md:block"><AdminArt name="banner" /></div>
+          <span className="hidden size-[92px] shrink-0 place-items-center rounded-3xl bg-white/35 md:grid"><Icon name="renting" className="size-[52px]" /></span>
         </section>
         <section className={card}>
-          <h2 className="text-lg font-bold">전체 잠금 상태</h2>
-          <p className="caption mt-1">총 {slots.length}칸 중 {locked.length}칸 잠김</p>
-          <div className="mt-5 flex flex-wrap gap-2">
+          <h2 className="text-xl font-bold">전체 잠금 상태</h2>
+          <p className="mt-2 text-[13px] leading-[19px] text-[#4b5563]">모든 대여함 하드웨어 제어</p>
+          {dashboard ? <button className="mt-3 flex items-center gap-4 text-sm font-bold text-[#1e88e5]"
+            role="switch" aria-label="전체 잠금" aria-checked={allLocked} disabled={!slots.length}
+            onClick={() => open({ type: "all", locked: !allLocked })}>
+            <span className={`flex h-11 w-[110px] rounded-full px-3 py-1 ${allLocked ? "justify-end bg-[#1e88e5]" : "bg-[#e0f3ff]"}`}>
+              <span className={`size-9 rounded-full shadow-sm ${allLocked ? "bg-white" : "bg-[#42bafa]"}`} />
+            </span>
+            {!slots.length ? "등록된 칸 없음" : allLocked ? "잠김" : locked.length ? `일부 잠김 (${locked.length}칸)` : "해제됨"}
+          </button> : <div className="mt-5 flex flex-wrap gap-2">
             <button className={action} disabled={!slots.length} onClick={() => open({ type: "all", locked: true })}>전체 잠금</button>
             <button className={action} disabled={!slots.length} onClick={() => open({ type: "all", locked: false })}>전체 해제</button>
-          </div>
+          </div>}
         </section>
       </div>}
       {dashboard && <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-6">
-        {stats.map(([label, count, unit, icon, dest]) => <button key={icon} className="flex items-center justify-between gap-1 rounded-[28px] bg-white p-4 text-left xl:min-h-[124px] xl:px-6"
+        {stats.map(([label, count, unit, icon, dest]) => <button key={icon} className="flex items-start justify-between gap-1 rounded-3xl bg-white p-4 text-left shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:min-h-[127px]"
           onClick={() => navigate(dest)}>
-          <span><span className="block text-xs font-semibold text-[#738bad] sm:text-sm">{label}</span>
-            <strong className="mr-2 text-3xl sm:text-4xl">{count}</strong><span className="text-xs">{unit}</span></span>
-          <span className={`hidden size-12 shrink-0 place-items-center rounded-2xl sm:grid ${icon === "warning" ? "bg-amber-100" : "bg-[#e0f3ff]"}`}><AdminArt name={icon} /></span>
+          <span><span className="block text-xs text-[#6b7280] sm:text-[13px] sm:leading-[19px]">{label}</span>
+            <strong className="mt-2 mr-1 inline-block text-3xl sm:text-4xl sm:leading-[52px]">{count}</strong><span className="text-xs">{unit}</span></span>
+          <span className={`hidden size-12 shrink-0 place-items-center rounded-[14px] sm:grid ${icon === "error" ? "bg-[#fef3c7]" : icon === "renting" ? "bg-[#bae6fd]" : icon === "lock" ? "bg-[#eef3f9]" : "bg-[#e0f2fe]"}`}><Icon name={icon} className="size-6" /></span>
         </button>)}
       </section>}
-      {(dashboard || tab === "대여 학생") && <div className={dashboard ? "grid gap-6 xl:grid-cols-[minmax(0,1fr)_268px]" : "space-y-6"}>
+      {(dashboard || tab === "대여 학생") && <div className={dashboard ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_324px]" : "space-y-6"}>
         <section className={card + " min-w-0"}>
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-bold">대여 학생 목록 및 대여 기간</h2>
-            {dashboard ? <button className={action} onClick={() => navigate("대여 학생")}>전체 보기</button> :
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="text-xl font-bold">대여 학생 목록 및 대여 기간</h2>
+              <p className="mt-2 text-[13px] leading-[19px] text-[#4b5563]">대여 학생, 사물함 번호, 기간, 상태를 바로 확인합니다.</p></div>
+            {dashboard ? <button className={action + " min-w-[115px] py-2.5"} onClick={() => navigate("대여 학생")}>전체 보기</button> :
               <button className={action} onClick={() => open({ type: "sync" })}>학생 정보 동기화</button>}
           </div>
           {!dashboard && <input className="control mb-4" placeholder="학번, 사용자 ID, 칸 번호 검색" aria-label="대여 기록 검색" value={search} onChange={e => setSearch(e.target.value)} />}
           <Rentals data={data} rows={dashboard ? active.slice(0, 3) : rentals.filter(row =>
             [row.studentNumber, row.userId, row.deviceId].some(k => k != null && String(k).includes(search.trim())))} open={open} compact={dashboard} />
+          {dashboard && <MessagePreview item={overdue[0]} open={open} />}
         </section>
-        <section className={card + " space-y-4"}>
+        <section className={card}>
           <h2 className="text-xl font-bold">보안 관리</h2>
-          <p className="caption">하드웨어 수동 조절</p>
-          <div className="flex flex-wrap gap-3">
-            <button className={action} onClick={() => navigate("잠금 제어")}>우산 칸 잠금·열기</button>
-            <button className={action} onClick={() => open({ type: "ban" })}>학생 지정 잠금</button>
-            <button className={action} onClick={() => open({ type: "message" })}>수동 메시지</button>
+          <p className="mt-2 mb-3 text-[13px] text-[#4b5563]">하드웨어 수동 조절</p>
+          <div className="grid gap-3 text-left text-sm font-semibold">
+            <button className="flex items-center justify-between rounded-[18px] bg-[#f7fbff] px-5 py-4" onClick={() => navigate("잠금 제어")}>
+              우산 칸 잠금·열기<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">관리</span>
+            </button>
+            <button className="flex items-center justify-between rounded-[18px] bg-[#f7fbff] px-5 py-4" onClick={() => open({ type: "ban" })}>
+              학생 지정 잠금<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">설정</span>
+            </button>
+            <button className="rounded-[18px] bg-[#fff4ec] px-5 py-4 text-left text-orange-700" onClick={() => navigate("분실 신고")}>
+              미처리 분실 신고
+              <span className="mt-1.5 block text-xs">{reports.filter(r => r.status !== "RESOLVED").length}건 · 처리 내역 확인</span>
+            </button>
           </div>
-          <p className="rounded-2xl bg-orange-50 p-4 text-sm font-bold text-orange-700">미처리 분실 신고 {reports.filter(r => r.status !== "RESOLVED").length}건</p>
         </section>
       </div>}
-      {dashboard && <section className="grid gap-6 md:grid-cols-3">
-        {([["로그 확인", "대여·반납 기록 " + events.length + "건"], ["문의 관리", "답변 대기 " + pending.length + "건"],
-          ["수동 메시지 전송", "지정 학생에게 알림 보내기"]] as const).map(([name, info]) =>
-          <button key={name} className={card + " text-left"} onClick={() => name === "수동 메시지 전송" ? open({ type: "message" }) : navigate(name)}>
-            <strong className="text-lg">{name}</strong><span className="caption mt-2 block">{info}</span>
-          </button>)}
+      {dashboard && <section className="grid gap-6 md:grid-cols-3 xl:grid-cols-[1.13fr_1fr_1fr]">
+        <button className={card + " text-left"} onClick={() => navigate("로그 확인")}>
+          <strong className="text-xl">로그 확인</strong>
+          <span className="mt-2 block text-[13px]">대여·반납 기록 {events.length}건</span>
+          <span className="mt-3 block text-xs text-[#8493a8]">대여함 이용 기록을 시간순으로 추적</span>
+        </button>
+        <button className={card + " flex items-start justify-between gap-3 text-left"} onClick={() => navigate("문의 관리")}>
+          <span className="min-w-0"><strong className="text-xl">문의 확인</strong>
+            <span className="mt-2 block truncate text-[13px]">{pending.length ? "“" + pending[0].content.slice(0, 12) + "”" + (pending.length > 1 ? " 외 " + (pending.length - 1) + "건" : "") : "답변 대기 문의 없음"}</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-[#e0f2fe] px-5 py-2.5 text-[13px] font-semibold text-[#1e88e5]">응답</span>
+        </button>
+        <button className={card + " flex items-start justify-between gap-3 text-left"} onClick={() => open({ type: "message" })}>
+          <span><strong className="text-xl">수동 메시지 전송</strong><span className="mt-2 block text-[13px]">지정 학생에게 반납 요청 발송</span></span>
+          <span className="shrink-0 rounded-full bg-[#38bdf8] px-5 py-4 text-[13px] font-bold text-white">전송</span>
+        </button>
       </section>}
       {tab === "잠금 제어" && <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {slots.map(slot => <article key={slot.deviceId} className={card + " space-y-3"}>
@@ -239,19 +258,19 @@ function Rentals({ data, rows, open, compact }: { data: Data; rows: RentalLog[];
   if (!rows.length) return <p className="caption py-12 text-center">표시할 대여 기록이 없습니다.</p>;
   const late = new Map(data.overdue.map(item => [item.rentalId, item]));
   return <div className="overflow-auto">
-    <table className="w-full text-left text-sm max-md:block">
+    <table className={`w-full text-left text-[13px] max-md:block ${compact ? "md:min-w-[600px] md:[&_td]:p-5 md:[&_th]:px-5" : ""}`}>
       <thead className="bg-[#f7f9fc] text-xs whitespace-nowrap text-[#637ba0] max-md:sr-only">
-          <tr>{["학생", "대여함", "대여 시작", "반납 예정 / 완료", "상태", ...(compact ? [] : ["관리"])].map(name =>
-          <th key={name} className="p-3">{name}</th>)}</tr>
+          <tr>{["학생", "대여함", "대여 시작", compact ? "반납 예정" : "반납 예정 / 완료", "상태", ...(compact ? [] : ["관리"])].map(name =>
+          <th key={name} className="p-3 font-medium">{name}</th>)}</tr>
       </thead>
       <tbody className="max-md:block">{rows.map(row => {
         const item = late.get(row.id);
         const due = new Date(asDate(row.rentedAt).getTime() + 7 * 86400000).toISOString();
         return <tr className="border-b border-[#edf2f8] last:border-none max-md:grid max-md:grid-cols-2 max-md:gap-y-3 max-md:py-4" key={row.id}>
-          <td className="font-semibold md:px-3 md:py-5">{row.studentNumber ?? "학번 미등록"}<small className="block text-[#637ba0]">ID {row.userId}</small></td>
+          <td className="font-semibold md:px-3 md:py-5">{row.studentNumber ?? "학번 미등록"}{!compact && <small className="block text-[#637ba0]">ID {row.userId}</small>}</td>
           <td className="max-md:text-right md:p-3"><span className="md:hidden">우산 </span>#{row.deviceId}</td>
-          <td className="md:p-3"><span className="caption block md:hidden">대여 시작</span>{dateTime(row.rentedAt).slice(5)}</td>
-          <td className="max-md:text-right md:p-3"><span className="caption block md:hidden">{row.returnedAt ? "반납 완료" : "반납 예정"}</span>{dateTime(row.returnedAt ?? due).slice(5)}</td>
+          <td className="md:p-3"><span className="caption block md:hidden">대여 시작</span>{dateTime(row.rentedAt).slice(5).replace("-", ".")}</td>
+          <td className="max-md:text-right md:p-3"><span className="caption block md:hidden">{row.returnedAt ? "반납 완료" : "반납 예정"}</span>{dateTime(row.returnedAt ?? item?.overdueSince ?? due).slice(5).replace("-", ".")}</td>
           <td className="max-md:col-span-2 md:p-3">
             <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${item ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
               {row.returnedAt ? "반납 완료" : item ? duration(item.overdueMinutes * 60000) + " 연체" : "정상"}

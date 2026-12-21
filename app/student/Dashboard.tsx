@@ -7,7 +7,7 @@ import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { type Availability, type Profile, type Rental, type Slot } from "../lib/models";
 import { UmbrellaList, WeatherScene } from "./Umbrellas";
-import Account from "./Account";
+import Account, { type AccountTab } from "./Account";
 import StandardHome from "./StandardHome";
 import Actions, { type Action } from "./Actions";
 import "./student-scene.css";
@@ -29,7 +29,7 @@ async function loadMain() {
 
 export type OpenAction = (action: Action) => void;
 
-export default function Dashboard({ account = false, mole = false }: { account?: boolean; mole?: boolean }) {
+export default function Dashboard({ account = false, mole = false, tab = "profile" }: { account?: boolean; mole?: boolean; tab?: AccountTab }) {
   const { data, error, reload } = useResource<{
     profile: Profile; rental: Rental; slots?: Slot[]; availableIds?: Set<number>;
   }>(
@@ -37,6 +37,7 @@ export default function Dashboard({ account = false, mole = false }: { account?:
   const [action, setAction] = useState<Action | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [failure, setFailure] = useState("");
 
@@ -49,6 +50,7 @@ export default function Dashboard({ account = false, mole = false }: { account?:
   async function submit(path: string, method: "POST" | "PATCH", body: unknown, success: string) {
     if (busy) return;
     setBusy(true);
+    setReturning(path === "umbrella/return");
     setMessage("");
     setFailure("");
     try {
@@ -62,6 +64,7 @@ export default function Dashboard({ account = false, mole = false }: { account?:
         ? "현재 상태가 변경되어 요청을 처리할 수 없어요. 화면을 새로고침한 뒤 확인해 주세요." : detail);
     } finally {
       setBusy(false);
+      setReturning(false);
     }
   }
 
@@ -87,13 +90,13 @@ export default function Dashboard({ account = false, mole = false }: { account?:
     {data && <>
       {message && <Notice>{message}</Notice>}
       {account && !action && failure && <Notice error>{failure}</Notice>}
-      {account ? <Account profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
+      {account ? <Account tab={tab} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
         notificationsBusy={busy} setNotifications={enabled => {
           void submit("profile/notifications", "PATCH", { enabled }, enabled ? "알림을 켰어요." : "알림을 껐어요.");
         }} /> :
         mole ? <UmbrellaList rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
           open={open} disabled={busy || !!error} /> :
-          <StandardHome navigation={standardNavigation} rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
+          <StandardHome navigation={standardNavigation} returning={returning} rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
             open={open} disabled={busy || !!error} />}
 
       {action && <Actions key={action.type} action={action}

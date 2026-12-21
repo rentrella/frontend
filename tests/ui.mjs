@@ -46,11 +46,11 @@ export async function checkUI(origin, webRoutes) {
     await link("회원가입").click();
     await page.getByRole("heading", { name: "회원가입" }).waitFor();
     await page.getByLabel("이메일", { exact: true }).fill("s00000@gsm.hs.kr");
-    await button("인증코드 발송").click();
-    await page.getByLabel("인증코드", { exact: true }).waitFor();
+    await button("인증번호 받기").click();
+    await page.getByLabel("인증번호", { exact: true }).waitFor();
     await snapshot("signup");
     const fillPassword = async () => {
-      await page.getByLabel("인증코드", { exact: true }).fill("012345");
+      await page.getByLabel("인증번호", { exact: true }).fill("012345");
       await page.getByLabel("비밀번호", { exact: true }).fill("test123!");
       await page.getByLabel("비밀번호 확인", { exact: true }).fill("test123!");
     };
@@ -58,7 +58,7 @@ export async function checkUI(origin, webRoutes) {
     await button("개인정보 수집 및 이용에 동의").click();
     await modal.locator('[tabindex="0"]').press("End");
     await button("확인했습니다", modal).click();
-    const code = page.getByLabel("인증코드", { exact: true });
+    const code = page.getByLabel("인증번호", { exact: true });
     for (const [value, status, message] of [
       ["001111", 400, "인증코드가 올바르지 않거나 만료되었습니다."],
       ["401000", 401, "회원가입 인증을 완료하지 못했어요. 인증코드를 다시 확인해 주세요."],
@@ -78,10 +78,10 @@ export async function checkUI(origin, webRoutes) {
     await page.goto(origin + "/reset-password");
     await snapshot("reset");
     await page.getByLabel("이메일", { exact: true }).fill("s00000@gsm.hs.kr");
-    await button("인증코드 발송").click();
+    await button("인증번호 받기").click();
     await fillPassword();
-    await button("비밀번호 변경하기").click();
-    await page.getByText("비밀번호 변경 완료").waitFor();
+    await button("비밀번호 바꾸기").click();
+    await page.getByText("비밀번호 재설정 완료").waitFor();
     await page.goto(origin + "/login");
     await login("s00000@gsm.hs.kr");
     await page.getByRole("heading", { name: "현재 대여 가능" }).waitFor();
@@ -218,7 +218,7 @@ export async function checkUI(origin, webRoutes) {
     await snapshot("account");
     await button("문의·신고 내역").click();
     await page.getByText("[고장·빈 칸 신고] 우산 #02 · 우산 없음").waitFor();
-    await page.getByText(/키 분실 ·/).waitFor();
+    await page.getByText(/열쇠 분실 ·/).waitFor();
     await page.getByText(/우산 분실 ·/).waitFor();
     await snapshot("history");
     await button("문의하기").click();
@@ -332,8 +332,10 @@ export async function checkUI(origin, webRoutes) {
     await confirmOperation("문의 완료");
     await button("처리 완료").waitFor({ state: "hidden" });
     assert.deepEqual(errors, []);
-    assert.deepEqual(covered, new Set(webRoutes));
-    console.log("UI requested all " + covered.size + " web routes successfully.");
+    // Alerts are marked in bulk when leaving the tab.
+    assert.equal(covered.has("PATCH /alarm/:id/read"), false);
+    assert.deepEqual(covered, new Set(webRoutes.filter(route => route !== "PATCH /alarm/:id/read")));
+    console.log("UI requested " + covered.size + " web routes successfully.");
   } finally {
     await browser.close();
   }
