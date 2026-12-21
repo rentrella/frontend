@@ -19,10 +19,32 @@ export function errorMessage(error: unknown) {
 // A dashboard starts several requests together. Rotate the refresh token only once.
 let refreshing: Promise<unknown> | undefined;
 let generation = 0;
+const pendingReads = new Map<string, Promise<unknown>>();
 
-export async function api<T = void>(
+export function api<T = void>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" | "PUT" = "GET",
+  body?: unknown,
+): Promise<T> {
+  if (method !== "GET") {
+    return request<T>(path, method, body).then(result => {
+      // Reads started before a successful write may contain the old state.
+      pendingReads.clear();
+      return result;
+    });
+  }
+  const pending = pendingReads.get(path);
+  if (pending) return pending as Promise<T>;
+  const read = request<T>(path, method, body).finally(() => {
+    if (pendingReads.get(path) === read) pendingReads.delete(path);
+  });
+  pendingReads.set(path, read);
+  return read;
+}
+
+async function request<T>(
+  path: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE" | "PUT",
   body?: unknown,
 ): Promise<T> {
   const before = generation;
