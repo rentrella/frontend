@@ -5,16 +5,6 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
   color: var(--white);
 }
 
-.student-compact-header { position: relative; z-index: 6; }
-.student-compact-header > div {
-  --header-inset: clamp(16px, calc(10vw - 42px), 64px);
-  height: 64px; max-width: none;
-  padding-inline: max(var(--header-inset), env(safe-area-inset-left)) max(var(--header-inset), env(safe-area-inset-right));
-}
-.student-compact-header > div > a > span:first-child { width: 38px; height: 38px; }
-.student-compact-header > div > a > span:last-child > span { width: 116px; height: 25px; }
-.student-compact-header > div > a > span:last-child { gap: 0; font-size: 10px; }
-.student-compact-header .outline-action { min-height: 34px; padding: 5px 12px; font-size: .82rem; }
 .standard-sections {
   --scene-motion: 940ms cubic-bezier(.52, .06, .48, .94);
   --stage-height: calc(100svh - 64px);
@@ -330,10 +320,6 @@ body:has(.standard-sections, .account-page, .student-scene) .rental-confirm:not(
 .standard-inventory .standard-inventory-heading h2,
 .standard-inventory .standard-inventory-heading p { color: white; }
 @media (max-width: 639px) {
-  .student-compact-header > div { --header-inset: 16px; height: 54px; }
-  .student-compact-header > div > a > span:first-child { width: 30px; height: 30px; }
-  .student-compact-header > div > a > span:last-child > span { width: 84px; height: 19px; }
-  .student-compact-header .outline-action { min-height: 30px; padding: 4px 7px; font-size: .74rem; }
   .standard-sections { --stage-height: calc(100svh - 54px); }
 }
 .standard-inventory-heading { display: flex; flex: none; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-bottom: clamp(5px, 1.5vh, 18px); }
@@ -376,9 +362,6 @@ body:has(.standard-sections, .account-page, .student-scene) .rental-confirm:not(
   .standard-inventory-heading h2 { font-size: 1.15rem; }
 }
 @media (min-width: 851px) {
-  .student-compact-header > div {
-    height: 76px;
-  }
   .standard-sections { --stage-height: calc(100svh - 77px); }
   .standard-hero-inner { width: 79.5%; max-width: 1440px; padding: 0 0 5svh; grid-template-columns: 52.5% 47.5%; gap: 0; }
   .standard-weather p { display: flex; align-items: baseline; gap: .22em; font-size: clamp(2rem, 5.2vw, 6rem); }

@@ -27,8 +27,7 @@ export default function LoginForm({ hasSession }: { hasSession: boolean }) {
   const address = schoolEmail(email);
   const emailError = !address ? "이메일을 입력해 주세요." : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? "이메일 주소를 확인해 주세요." : "";
   return (
-    <AuthPage title="로그인" alert={emailError && (validate || error === emailError) ? "이메일이 올바르지 않습니다."
-      : (validate && !password) || error.includes("비밀번호") ? "비밀번호가 올바르지 않습니다." : ""} mobileDescription="학교 계정으로 우산을 빌리고 반납해요.">
+    <AuthPage title="로그인" mobileDescription="학교 계정으로 우산을 빌리고 반납해요.">
       <form className="flex flex-1 flex-col gap-[22px] sm:gap-6" noValidate onSubmit={async event => {
         event.preventDefault();
         setValidate(true);
@@ -51,8 +50,8 @@ export default function LoginForm({ hasSession }: { hasSession: boolean }) {
           onBlur={() => { if (email && emailError) setError(emailError); }}
           error={validate || error === emailError ? emailError : ""} />
         <Field type="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" autoComplete="current-password"
-          error={validate && !password ? "비밀번호를 입력해 주세요." : ""} value={password} onChange={v => { setPassword(v); setError(""); }} />
-        {error && error !== emailError && <Notice error>{error}</Notice>}
+          error={validate && !password ? "비밀번호를 입력해 주세요." : error.includes("비밀번호") ? error : ""} value={password} onChange={v => { setPassword(v); setError(""); }} />
+        {error && error !== emailError && !error.includes("비밀번호") && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <label className="flex cursor-pointer items-center gap-2.5 text-[15px] font-medium">
             <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />

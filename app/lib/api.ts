@@ -19,10 +19,32 @@ export function errorMessage(error: unknown) {
 // A dashboard starts several requests together. Rotate the refresh token only once.
 let refreshing: Promise<unknown> | undefined;
 let generation = 0;
+const pendingReads = new Map<string, Promise<unknown>>();
 
-export async function api<T = void>(
+export function api<T = void>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" | "PUT" = "GET",
+  body?: unknown,
+): Promise<T> {
+  if (method !== "GET") {
+    return request<T>(path, method, body).then(result => {
+      // Reads started before a successful write may contain the old state.
+      pendingReads.clear();
+      return result;
+    });
+  }
+  const pending = pendingReads.get(path);
+  if (pending) return pending as Promise<T>;
+  const read = request<T>(path, method, body).finally(() => {
+    if (pendingReads.get(path) === read) pendingReads.delete(path);
+  });
+  pendingReads.set(path, read);
+  return read;
+}
+
+async function request<T>(
+  path: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE" | "PUT",
   body?: unknown,
 ): Promise<T> {
   const before = generation;
@@ -31,7 +53,7 @@ export async function api<T = void>(
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch(() => { throw new ApiError("인터넷 연결을 확인해 주세요.", 0); });
+  }).catch(() => { throw new ApiError("네트워크가 불안정합니다. 잠시 후 다시 시도해 주세요.", 0); });
   let response = await send();
   if (response.status === 401 && !path.startsWith("auth/")) {
     try {

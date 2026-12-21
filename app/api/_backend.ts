@@ -138,6 +138,6 @@ export async function proxyBackend(
       status: response.status, headers: { "Cache-Control": "private, no-store" },
     });
   } catch {
-    return failure(502, "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    return failure(502, "네트워크가 불안정합니다. 잠시 후 다시 시도해 주세요.");
   }
 }
