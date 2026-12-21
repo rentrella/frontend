@@ -192,21 +192,15 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
 [data-screen="1"] .reference-cloud-passage i:nth-child(3) { translate: -7% -22%; }
 [data-weather="sunny"] .reference-cloud-passage { opacity: .4; }
 .standard-atmosphere { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.reference-particle { position: absolute; top: -42px; animation: weather-fall linear infinite; }
-[data-weather="rain"] .reference-particle {
-  --fall-drift: -135px; --fall-angle: 17deg;
-  width: 1.5px; height: 29px; opacity: .62; background: linear-gradient(transparent, #f0f5ff);
+.precipitation-layer {
+  position: absolute; top: calc(-1 * var(--tile-height)); right: 0; bottom: 0; left: 0;
+  background-repeat: repeat; background-size: var(--tile-width) var(--tile-height);
+  animation: precipitation-fall var(--fall-duration) linear infinite;
+  will-change: transform;
 }
-[data-weather="snow"] .reference-particle {
-  --fall-drift: 32px; --fall-angle: 0deg;
-  width: 5px; height: 5px; opacity: .88; border-radius: 50%; background: var(--snow-flake, #f1f7ff);
-}
-.reference-particle:nth-child(3n) { scale: .6; opacity: .27; }
-[data-weather="snow"] .reference-particle:nth-child(5n) {
-  --fall-drift: -53px; scale: 1.45; opacity: .76; filter: blur(.35px);
-}
-[data-weather="snow"] .reference-particle:nth-child(7n) {
-  --fall-drift: 76px; scale: 1.85; opacity: .55; filter: blur(.8px);
+@keyframes precipitation-fall {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, var(--tile-height), 0); }
 }
 .standard-stage-track { position: relative; transition: transform var(--scene-motion); }
 .standard-sections[data-screen="1"] .standard-stage-track { transform: translateY(calc(-1 * var(--stage-height))); }
@@ -222,7 +216,7 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
 .standard-sky-page header { flex: none; }
 .standard-sky-page, .standard-inventory {
   opacity: 1;
-  transition: opacity 330ms ease 500ms;
+  transition: opacity 180ms ease;
 }
 .standard-sky-page[inert], .standard-inventory[inert] {
   opacity: 0;
@@ -240,16 +234,6 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
   color: #fff;
 }
 .standard-hero-inner { position: relative; z-index: 2; }
-.standard-sections[data-screen="0"] .standard-weather {
-  animation: reference-hero-enter 520ms cubic-bezier(.2,.7,.25,1) 230ms both;
-}
-.standard-sections[data-screen="0"] .standard-rental {
-  animation: reference-hero-enter 520ms cubic-bezier(.2,.7,.25,1) 310ms both;
-}
-@keyframes reference-hero-enter {
-  from { opacity: 0; transform: translateY(15px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 .standard-hero-inner {
   height: 100%; min-height: 0;
   max-width: 1280px; margin: auto; padding: clamp(44px, 10vh, 114px) clamp(16px, 5vw, 72px) 24px;
@@ -405,7 +389,6 @@ body:has(.standard-sections) { overflow: hidden; }
   .standard-screen-dots { right: max(5px, env(safe-area-inset-right)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .standard-sections[data-screen="0"] :is(.standard-weather, .standard-rental) { animation: none; }
   .standard-stage-track, .standard-screen-dots button::before { transition: none; }
   .reference-clouds, .reference-canopy, .reference-cloud-passage { transition: none; }
   .reference-cloud-passage i { transition: none; }

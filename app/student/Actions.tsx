@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { api, errorMessage } from "../lib/api";
 import { device, lockReasons, lossCategories, type LossCategory, type Slot } from "../lib/models";
 import { Dialog, Notice } from "../ui";
-import { notifyNextPage } from "../Toast";
+import { notify } from "../Toast";
 import { moleName, MolePortrait } from "./Umbrellas";
 
 export type Action =
@@ -16,6 +17,7 @@ const titles = {
 };
 
 export function LogoutDialog({ close }: { close: () => void }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <Dialog title={titles.logout} onClose={close} busy={busy}>
@@ -27,8 +29,8 @@ export function LogoutDialog({ close }: { close: () => void }) {
         setBusy(true);
         try {
           await api("auth/logout", "POST");
-          notifyNextPage("로그아웃했어요.");
-          window.location.replace("/login");
+          notify("로그아웃했어요.");
+          router.replace("/login");
         } catch (err) {
           setError(errorMessage(err));
           setBusy(false);

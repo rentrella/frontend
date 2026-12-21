@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "./api";
 
-export function useResource<T>(load: () => Promise<T>, interval = 0) {
+export function useResource<T>(load: () => Promise<T>, interval = 0, enabled = true) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const version = useRef(0);
@@ -22,6 +22,7 @@ export function useResource<T>(load: () => Promise<T>, interval = 0) {
   }, [load]);
 
   useEffect(() => {
+    if (!enabled) return;
     let stopped = false;
     let running = false;
     let hasLoaded = false;
@@ -51,7 +52,7 @@ export function useResource<T>(load: () => Promise<T>, interval = 0) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [reload, interval, invalidate]);
+  }, [reload, interval, invalidate, enabled]);
 
   return { data, error, reload };
 }

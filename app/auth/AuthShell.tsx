@@ -32,10 +32,10 @@ export function schoolEmail(value: string) {
 }
 
 export function Field({ type = "text", label, placeholder, value, onChange, autoComplete, disabled,
-  action, suffix, error, hint, onBlur, autoFocus = false }: {
+  action, suffix, error, hint, onBlur, onFocus, autoFocus = false }: {
   label: string; placeholder: string; type?: "email" | "password" | "text";
   value: string; onChange: (value: string) => void; autoComplete: string; disabled?: boolean;
-  action?: ReactNode; suffix?: ReactNode; error?: string; hint?: ReactNode; onBlur?: () => void; autoFocus?: boolean;
+  action?: ReactNode; suffix?: ReactNode; error?: string; hint?: ReactNode; onBlur?: () => void; onFocus?: () => void; autoFocus?: boolean;
 }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
@@ -55,10 +55,9 @@ export function Field({ type = "text", label, placeholder, value, onChange, auto
             maxLength={code ? 6 : autoComplete === "new-password" ? 20 : undefined}
             onChange={event => onChange(code ? event.target.value.replace(/\D/g, "") : event.target.value)}
             aria-invalid={!!error} aria-describedby={error || hint ? id + "-help" : undefined}
-            autoFocus={autoFocus} onBlur={onBlur} autoCapitalize={email ? "none" : undefined}
-            className={`min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#9aa8bc] disabled:opacity-70 ${code ? "max-sm:placeholder:text-transparent" : ""}`}
+            autoFocus={autoFocus} onBlur={onBlur} onFocus={onFocus} autoCapitalize={email ? "none" : undefined}
+            className={`auth-input min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#9aa8bc] disabled:opacity-70 ${code ? "max-sm:placeholder:text-transparent" : ""}`}
             placeholder={placeholder + "."} />
-          {email && !value.includes("@") && <span className="text-sm text-gray-500 sm:hidden">@gsm.hs.kr</span>}
           {suffix}
           {type === "password" && (
             <button type="button" aria-label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
