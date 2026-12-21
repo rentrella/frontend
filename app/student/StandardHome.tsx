@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Sun } from "lucide-react";
+import { dateTime, device, slotMessage, type Availability, type Rental, type Slot } from "../lib/models";
+import { Icon } from "../ui";
+import { useResource } from "../lib/use-resource";
+import { UmbrellaIcon, getWeatherKind, loadWeather, weatherLabels } from "./Umbrellas";
+import type { OpenAction } from "./Dashboard";
+import CloudBank from "./CloudBank";
+import LossReportButton from "./LossReportButton";
+import "./standard-home.css";
+
+type StandardHomeProps = {
+  rental: Rental;
+  slots: Slot[];
+  availableIds?: Set<Availability["deviceIds"][number]>;
+  open: OpenAction;
+  disabled: boolean;
+  returning?: boolean;
+  navigation: ReactNode;
+};
+
+type WeatherKind = keyof typeof weatherLabels;
+const previewWeather = Object.keys(weatherLabels) as WeatherKind[];
+const subscribeToHost = () => () => {};
+const isLocalPreview = () => ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+const noPreview = () => false;
+
+function precipitationParticles(kind: WeatherKind, precipitation: number | null | undefined, preview: boolean) {
+  if (kind !== "rain" && kind !== "snow") return 0;
+  if (preview) return kind === "rain" ? 110 : 180;
+  const maximum = kind === "rain" ? 240 : 260;
+  if (typeof precipitation !== "number" || !Number.isFinite(precipitation)) return kind === "rain" ? 30 : 42;
+  if (precipitation <= 0) return 0;
+  const intensity = Math.min(1, Math.log1p(precipitation * 4) / Math.log1p(32));
+  return Math.round(12 + (maximum - 12) * intensity);
+}
+
+export default function StandardHome({ rental, slots, availableIds, open, disabled, returning, navigation }: StandardHomeProps) {
+  const { data: weather, error } = useResource(loadWeather, 600000);
+  const localPreview = useSyncExternalStore(subscribeToHost, isLocalPreview, noPreview);
+  const [weatherOverride, setWeatherOverride] = useState<WeatherKind | null>(null);
+  const kind = weatherOverride ?? (weather ? getWeatherKind(weather.weather_code) : "cloudy");
+  const particleCount = precipitationParticles(kind, weather?.precipitation, weatherOverride !== null);
+  const lockedUntilRef = useRef(0);
+  const [screen, setScreen] = useState<0 | 1>(0);
+  useEffect(() => {
+    let touchStart: number | undefined;
+
+    const move = (direction: number) => {
+      if (performance.now() < lockedUntilRef.current || document.querySelector("dialog[open]")) return false;
+      if (direction > 0 && screen === 0) setScreen(1);
+      else if (direction < 0 && screen === 1) setScreen(0);
+      else return false;
+      lockedUntilRef.current = performance.now() + 980;
+      return true;
+    };
+
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.defaultPrevented || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      move(event.deltaY);
+    };
+    const rememberTouch = (event: TouchEvent) => {
+      touchStart = event.touches.length === 1 ? event.touches[0].clientY : undefined;
+    };
+    const finishTouch = (event: TouchEvent) => {
+      if (touchStart === undefined) return;
+      const distance = touchStart - event.changedTouches[0].clientY;
+      touchStart = undefined;
+      if (Math.abs(distance) >= 32) move(distance);
+    };
+
+    window.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("touchstart", rememberTouch, { passive: true });
+    window.addEventListener("touchend", finishTouch, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", wheel);
+      window.removeEventListener("touchstart", rememberTouch);
+      window.removeEventListener("touchend", finishTouch);
+    };
+  }, [screen]);
+
+  const hasAvailableSlot = slots.some(slot => slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId));
+  const canRent = !disabled && !rental.hasRental && !rental.locked && rental.status === "AVAILABLE";
+
+  return <>{navigation}<div className="standard-sections" data-screen={screen} data-weather={kind}>
+    <div className="standard-atmosphere" aria-hidden="true">
+      {Array.from({ length: particleCount }, (_, index) =>
+        <span className="reference-particle" key={index} style={{
+          left: ((index * 37) % 101) + "%",
+          animationDelay: -index * .53 + "s",
+          animationDuration: (kind === "rain" ? .85 + index % 5 * .16 : 4.8 + index % 7) + "s",
+        }} />)}
+    </div>
+    <div className="reference-sky" aria-hidden="true">
+      <div className="reference-sun" />
+      {kind !== "snow" && <div className="reference-clouds"><i /><i /><i /><i /><i /></div>}
+      <div className="reference-canopy"><i /><i /><i /></div>
+      {(kind === "rain" || kind === "cloudy") && <CloudBank visible={screen === 1} />}
+      {kind !== "snow" && <div className="reference-cloud-passage"><i /><i /><i /></div>}
+    </div>
+    <div className="standard-stage-track">
+    <div className="standard-sky-page" inert={screen !== 0}>
+    <section className="standard-hero" aria-label="날씨와 우산 대여 상태">
+      <div className="standard-hero-inner">
+        <div className="standard-weather">
+          <h1>현재 대여 가능</h1>
+          <p><strong>{rental.availableCount}</strong><span>/ {rental.totalCount}</span></p>
+          <div className="standard-weather-details">
+            {weatherOverride || weather ? <>
+              <span>
+                {kind === "sunny" ? <Sun className="standard-weather-symbol" aria-hidden="true" />
+                  : kind === "cloudy" ? <span className="standard-weather-symbol standard-cloud-symbol" aria-hidden="true">
+                    <i /><i />
+                  </span> : <Icon name={kind} className="standard-weather-symbol" />}
+                {weatherOverride ? "테스트 날씨" : "현재 날씨"}: {weatherLabels[kind]}
+              </span>
+              {weather && <>
+                <span aria-hidden="true" className="standard-weather-separator">·</span>
+                <span aria-label={`실제 기온 ${weather.temperature_2m}도`}>
+                  <Icon name="thermometer" className="standard-weather-thermometer" />
+                  {weather.temperature_2m}°C
+                </span>
+              </>}
+            </> : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}
+          </div>
+        </div>
+        <div className="standard-rental" data-status={rental.status}>
+          <div className="standard-rental-top">
+            <span className="standard-rental-badge">{{ AVAILABLE: "준비됨", RENTING: "대여 중", OVERDUE: "연체됨", UNAVAILABLE: "대여 불가" }[rental.status]}</span>
+            {rental.hasRental && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
+              onReport={id => open({ type: "loss", id })} />}
+          </div>
+          <div className="standard-rental-summary">
+            <UmbrellaIcon status={rental.status} large />
+            <div>
+              <h2>{rental.hasRental && rental.deviceId != null
+                ? `${device(rental.deviceId)} ${rental.status === "OVERDUE" ? "연체 중" : "대여 중"}`
+                : rental.status === "AVAILABLE" ? "우산 대여가 가능해요!" : "현재 우산을 대여할 수 없어요."}</h2>
+              <p>{rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
+            </div>
+          </div>
+          <dl className="standard-rental-details">
+            {rental.hasRental ? <>
+              <div><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
+              <div><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
+            </> : <>
+              <div><dt>대여 가능 우산</dt><dd>{rental.availableCount}개</dd></div>
+              <div><dt>전체 우산</dt><dd>{rental.totalCount}개</dd></div>
+            </>}
+          </dl>
+          {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled} onClick={() => {
+            if (rental.deviceId != null) open({ type: "return", id: rental.deviceId });
+          }}>{returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
+          {canRent && hasAvailableSlot && <button type="button" className="primary standard-rental-lend" onClick={() => setScreen(1)}>
+            우산 대여하기
+          </button>}
+        </div>
+
+      </div>
+    </section>
+    <button className="standard-inventory-jump" type="button" onClick={() => setScreen(1)}>
+      우산 목록 보기 <span aria-hidden="true">⌄</span>
+    </button>
+    </div>
+    <section className="standard-inventory" inert={screen !== 1}>
+
+      <div className="standard-inventory-heading">
+        <h2>우산 목록</h2>
+        <p>총 {rental.totalCount}개 중 {rental.availableCount}개 가능</p>
+      </div>
+      {!slots.length && <p className="caption">등록된 우산이 없습니다.</p>}
+      <div className="standard-card-grid" role="group" aria-label="우산 칸 목록">
+        {slots.map(slot => {
+          const mine = rental.hasRental && rental.deviceId === slot.deviceId;
+          const ready = canRent && slot.status === "AVAILABLE" && !!availableIds?.has(slot.deviceId);
+          const otherRental = slot.status === "RENTED" && !mine;
+          const late = slot.rentalStatus === "OVERDUE" || (Boolean(mine) && rental.status === "OVERDUE");
+          const badge = late && mine ? "연체됨" : mine ? "대여중" : ready ? "준비됨" : "대여불가";
+          const icon = late ? "OVERDUE" : mine || otherRental ? "RENTING" : ready ? "AVAILABLE" : "UNAVAILABLE";
+          const name = device(slot.deviceId);
+
+          return <article className="standard-slot" key={slot.deviceId} data-status={icon}>
+            <div className="standard-slot-top"><UmbrellaIcon status={icon} /><div className="standard-slot-indicators">
+              <span className="standard-slot-badge">{badge}</span>
+              {mine && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
+                onReport={id => open({ type: "loss", id })} />}
+            </div></div>
+            <h3>{name}</h3>
+            <p>{slot.status === "AVAILABLE" && !ready ? "현재 우산 대여가 가능하지 않아요." : slotMessage(slot)}</p>
+            <button className="primary" type="button" disabled={disabled || !mine && !ready}
+              aria-label={name + (mine ? " 반납하기" : " 대여하기")}
+              onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{mine ? "반납하기" : "대여하기"}</button>
+          </article>;
+        })}
+      </div>
+    </section>
+    </div>
+    <nav className="standard-screen-dots" aria-label="학생 메인 화면 전환">
+      <button type="button" aria-label="대여 현황" aria-current={screen === 0 ? "page" : undefined} onClick={() => setScreen(0)} />
+      <button type="button" aria-label="우산 목록 보기" aria-current={screen === 1 ? "page" : undefined} onClick={() => setScreen(1)} />
+    </nav>
+    {localPreview && <div className="standard-weather-preview" role="group" aria-label="테스트 날씨">
+      <button type="button" aria-pressed={weatherOverride === null} onClick={() => setWeatherOverride(null)}>실제</button>
+      {previewWeather.map(value => <button type="button" key={value} aria-pressed={weatherOverride === value}
+        onClick={() => setWeatherOverride(value)}>{weatherLabels[value]}</button>)}
+    </div>}
+
+  </div></>;
+}

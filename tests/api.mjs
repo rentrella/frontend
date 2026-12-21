@@ -102,7 +102,7 @@ const backend = createServer(async (req, res) => {
     slots[body.deviceId-1].status = deviceId ? "RENTED" : "AVAILABLE";
     return send({ status: "success", msg: "명령 접수됨" });
   }
-  if (path === "/weather") return send({ weather_code: 3, temperature_2m: 22 });
+  if (path === "/weather") return send({ weather_code: 3, temperature_2m: 22, precipitation: 0 });
   if (path === "/inquiry") {
     const item = { id: inquiries.length + 3, userId: 1, createdAt: rentedAt, content: body.content, completed: false };
     inquiries.push(item);

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Dialog, Notice } from "../ui";
 import { AuthPage, Field, schoolEmail } from "./AuthShell";
+import { notify } from "../Toast";
 
 const codeMinutes = Number(process.env.NEXT_PUBLIC_EMAIL_CODE_VALIDITY_MINUTES) || 3;
 
@@ -66,6 +67,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
       setCode("");
       setSentTo(normalized);
       setSentAt(Date.now());
+      notify("인증코드를 이메일로 보냈어요. 받은 편지함을 확인해 주세요.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -92,6 +94,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
             email: normalized, verificationCode: code, ...(signup ? { password } : { newPassword: password }),
           });
           setComplete(true);
+          notify(signup ? "회원가입이 완료됐어요." : "비밀번호가 변경됐어요.");
         } catch (err) {
           setError(errorMessage(err));
         } finally {
