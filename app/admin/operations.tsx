@@ -15,7 +15,8 @@ export type RentalEvent = { logId: number; userId: number; deviceId: number; sta
 
 export type Operation =
   | { type: "sync" }
-  | { type: "message" | "ban"; userId?: number }
+  | { type: "message"; userId?: number; text?: string }
+  | { type: "ban"; userId?: number }
   | { type: "all"; locked: boolean }
   | { type: "open" | "lock"; slot: Slot }
   | { type: "review" | "remind"; item: Late }
@@ -112,7 +113,7 @@ export function OperationDialog({ operation: op, close, done }: {
       {type === "lock" && noteLabel && <p className="caption">메모는 학생 화면에 잠금 안내로 표시됩니다.</p>}
       {noteLabel && <label className="block">{noteLabel}
         <textarea name="note" className="control mt-2 min-h-28" required={!optional}
-          defaultValue={type === "answer" ? op.item.answer ?? "" : type === "review" ? op.item.reviewNote ?? "" :
+          defaultValue={type === "message" ? op.text : type === "answer" ? op.item.answer ?? "" : type === "review" ? op.item.reviewNote ?? "" :
             type === "loss" ? op.item.resolutionNote ?? "" : ""}
           maxLength={type === "answer" ? 2000 : type === "lock" ? 255 : 1000} />
       </label>}
