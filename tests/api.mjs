@@ -11,7 +11,8 @@ const routes = (await readFile(new URL("./backend-routes.txt", import.meta.url),
 const covered = new Set();
 
 const preview = process.argv.includes("--preview");
-const origin = "http://127.0.0.1:3349";
+const port = process.env.TEST_PORT || "3349";
+const origin = "http://127.0.0.1:" + port;
 const email = "s00000@gsm.hs.kr";
 const password = "test123!";
 const exp = Math.floor(Date.now()/1000) + 3600;
@@ -160,7 +161,7 @@ const backend = createServer(async (req, res) => {
 });
 backend.listen(0, "127.0.0.1");
 await once(backend, "listening");
-const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3349"], {
+const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", port], {
   env: { ...process.env, API_BASE_URL: "http://127.0.0.1:" + backend.address().port },
   stdio: ["ignore", "pipe", "inherit"], windowsHide: true,
 });

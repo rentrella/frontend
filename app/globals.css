@@ -63,6 +63,42 @@ input[type="checkbox"]:checked {
 input[type="checkbox"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 body:has(dialog[open]) { overflow: hidden; }
 
+/* Keep the input box stable when a browser fills or focuses it. */
+.auth-input {
+  width: 0; height: 32px; min-height: 32px; padding: 0; border: 0;
+  font: inherit; font-size: 16px; line-height: 24px;
+}
+.auth-input:-webkit-autofill {
+  -webkit-text-fill-color: var(--foreground);
+  box-shadow: 0 0 0 1000px white inset;
+}
+
+.navigation-loading-header {
+  height: 76px; display: flex; align-items: center; gap: 12px;
+  padding-inline: clamp(16px, 5vw, 64px); background: white;
+  border-bottom: 1px solid #d9e1ec;
+}
+.navigation-loading-logo, .navigation-loading-wordmark {
+  display: block; background: center / contain no-repeat;
+}
+.navigation-loading-logo { width: 38px; height: 38px; background-image: url(/design/main-logo.svg); }
+.navigation-loading-wordmark { width: 116px; height: 25px; background-image: url(/design/wordmark.svg); }
+.navigation-loading-form, .navigation-loading-account {
+  display: grid; gap: 22px; margin: 32px auto; padding: 32px;
+  width: min(560px, calc(100% - 32px)); background: white; border-radius: 12px;
+}
+.navigation-loading-account { width: min(1100px, calc(100% - 32px)); }
+.navigation-loading-form i, .navigation-loading-account i {
+  display: block; height: 52px; border-radius: 12px; background: #eef2f7;
+}
+.navigation-loading-form i:first-child, .navigation-loading-account i:first-child { width: 45%; height: 30px; }
+@media (max-width: 639px) {
+  .navigation-loading-header { height: 54px; padding-inline: 16px; }
+  .navigation-loading-logo { width: 30px; height: 30px; }
+  .navigation-loading-wordmark { width: 84px; height: 19px; }
+  .navigation-loading-form { margin-top: 0; width: 100%; padding: 28px 20px; border-radius: 0; }
+}
+
 .toast-stack[popover] {
   position: fixed; inset: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
   margin: 0; padding: 0; border: 0; background: transparent; color: #374151;

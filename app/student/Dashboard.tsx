@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { type Availability, type Profile, type Rental, type Slot } from "../lib/models";
 import { UmbrellaList, WeatherScene } from "./Umbrellas";
-import Account, { type AccountTab } from "./Account";
+import type { AccountTab } from "./Account";
 import StandardHome from "./StandardHome";
-import Actions, { type Action } from "./Actions";
+import type { Action } from "./Actions";
 import "./student-scene.css";
+
+const Account = dynamic(() => import("./Account"), { loading: () => <p className="caption" role="status">계정 정보를 준비하고 있어요.</p> });
+const Actions = dynamic(() => import("./Actions"));
 
 async function loadStudent() {
   const [profile, rental] = await Promise.all([api<Profile>("profile"), api<Rental>("umbrella/me")]);
@@ -18,12 +22,13 @@ async function loadStudent() {
 }
 
 async function loadMain() {
-  const [student, slots, availability] = await Promise.all([
-    loadStudent(), api<Slot[]>("umbrella/slots"), api<Availability>("umbrella"),
-  ]);
+  return { rental: await api<Rental>("umbrella/me") };
+}
+
+async function loadSlots() {
+  const [slots, availability] = await Promise.all([api<Slot[]>("umbrella/slots"), api<Availability>("umbrella")]);
   return {
-    ...student, slots, availableIds: new Set(availability.deviceIds),
-    rental: { ...student.rental, availableCount: availability.count },
+    slots, availableIds: new Set(availability.deviceIds), availableCount: availability.count,
   };
 }
 
@@ -31,9 +36,12 @@ export type OpenAction = (action: Action) => void;
 
 export default function Dashboard({ account = false, mole = false, tab = "profile" }: { account?: boolean; mole?: boolean; tab?: AccountTab }) {
   const { data, error, reload } = useResource<{
-    profile: Profile; rental: Rental; slots?: Slot[]; availableIds?: Set<number>;
+    profile?: Profile; rental: Rental;
   }>(
     account ? loadStudent : loadMain, 60000);
+  const slots = useResource(loadSlots, 60000, !account);
+  const rental = data && !account && slots.data
+    ? { ...data.rental, availableCount: slots.data.availableCount } : data?.rental;
   const [action, setAction] = useState<Action | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,7 +64,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
       await api(path, method, body);
       setMessage(success);
       setAction(null);
-      await reload();
+      await Promise.all([reload(), ...(!account ? [slots.reload()] : [])]);
     } catch (err) {
       const detail = errorMessage(err);
       setFailure(err instanceof Error && "status" in err && err.status === 409
@@ -76,33 +84,41 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
       </nav>
     </Header>;
 
+  const actionDialog = action && <Actions key={action.type} action={action}
+    close={() => setAction(null)} submit={submit} busy={busy} failure={failure} mole={mole}
+    inquiryActions={!account && action.type === "inquiry" && data?.rental.hasRental ? <div className="mb-4 flex flex-wrap gap-2">
+      {data.rental.rentalId != null && <button type="button" className="outline-action"
+        onClick={() => { if (data.rental.rentalId != null) open({ type: "loss", id: data.rental.rentalId }); }}>분실 신고</button>}
+    </div> : undefined} />;
+
+  if (!account && !mole) return <main>
+    <Notice error>{error}</Notice><Notice error>{slots.error}</Notice>
+    {message && <Notice>{message}</Notice>}
+    <StandardHome navigation={standardNavigation} returning={returning} rental={rental}
+      slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
+      slotsLoading={!slots.data && !slots.error} open={open} disabled={busy || !data || !!error || !!slots.error} />
+    {actionDialog}
+  </main>;
+
   const content = <>
     <Notice error>{error}</Notice>
+    {!account && <Notice error>{slots.error}</Notice>}
 
     {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
     {data && <>
       {message && <Notice>{message}</Notice>}
       {account && !action && failure && <Notice error>{failure}</Notice>}
-      {account ? <Account tab={tab} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
+      {account && data.profile ? <Account tab={tab} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
         notificationsBusy={busy} setNotifications={enabled => {
           void submit("profile/notifications", "PATCH", { enabled }, enabled ? "알림을 켰어요." : "알림을 껐어요.");
         }} /> :
-        mole ? <UmbrellaList rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
-          open={open} disabled={busy || !!error} /> :
-          <StandardHome navigation={standardNavigation} returning={returning} rental={data.rental} slots={data.slots ?? []} availableIds={data.availableIds}
-            open={open} disabled={busy || !!error} />}
+        mole ? <UmbrellaList rental={rental!} slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
+          open={open} disabled={busy || !!error || !!slots.error} /> : null}
 
-      {action && <Actions key={action.type} action={action}
-        close={() => setAction(null)} submit={submit} busy={busy} failure={failure} mole={mole}
-        inquiryActions={!account && action.type === "inquiry" && data.rental.hasRental ? <div className="mb-4 flex flex-wrap gap-2">
-          {data.rental.hasRental && data.rental.rentalId != null && <button type="button" className="outline-action"
-            onClick={() => { if (data.rental.rentalId != null) open({ type: "loss", id: data.rental.rentalId }); }}>분실 신고</button>}
-        </div> : undefined} />}
+      {actionDialog}
     </>}
   </>;
 
-
-  if (!account && !mole) return <main>{!data && standardNavigation}{content}</main>;
 
   if (!account) return <main>
     <WeatherScene navigation={
