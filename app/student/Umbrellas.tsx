@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { CircleAlert, CloudSun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Icon } from "../ui";
 import { api } from "../lib/api";
@@ -8,27 +7,19 @@ import { asDate, dateTime, device, duration, slotMessage, type Rental, type Slot
 import type { OpenAction } from "./Dashboard";
 
 const styles = {
-  AVAILABLE: ["ready", "준비됨", "bg-[#5daeea]", "bg-[#ebf8ff] text-[#1678bf]"],
+  AVAILABLE: ["ready", "준비됨", "bg-[#5daeea]", "bg-[#eaf8ff] text-[#1e88e5]"],
   UNAVAILABLE: ["unavailable", "대여불가", "bg-[#9aa8bc]", "bg-[#d9e1ec] text-[#535f70]"],
-  OVERDUE: ["overdue", "연체됨", "bg-[#dc2626]", "bg-red-100 text-red-600"],
-  RENTING: ["renting", "대여중", "bg-[#13a052]", "bg-green-100 text-green-700"],
+  OVERDUE: ["overdue", "연체됨", "bg-[#dc2626]", "bg-[#fee2e2] text-[#dc2626]"],
+  RENTING: ["renting", "대여중", "bg-[#16a34a]", "bg-[#dcfce7] text-[#16a34a]"],
 };
 
 type Mode = "main" | "account" | "banner";
 export function UmbrellaIcon({ status, size = "slot" }: { status: Rental["status"]; size?: Mode | "slot" | "alert" }) {
-  const large = size === "main";
   const box = { main: "size-[60px] rounded-[14px]", account: "size-12 rounded-xl", banner: "size-[42px] rounded-xl",
-    slot: "size-[26px] rounded-lg sm:size-7", alert: "size-10 rounded-lg" }[size];
+    slot: "size-[26px] rounded-md sm:size-7", alert: "size-10 rounded-lg" }[size];
   const glyph = { main: "size-10", account: "size-7", banner: "size-6", slot: "size-3.5 sm:size-4", alert: "size-5" }[size];
   return <span className={`grid shrink-0 place-items-center ${box} ${size === "banner" ? "bg-white/20" : styles[status][2]}`}>
-    <span className={`relative block ${glyph}`}>
-      <Icon name={styles[status][0] + (large ? "-lg" : "")} className="absolute inset-0" />
-      {status === "AVAILABLE" && <>
-        <Icon name={large ? "drop-lg" : "drop"} className="absolute top-[48%] left-1/4 h-[12%] w-[6%]" />
-        <Icon name={large ? "drop-lg" : "drop"} className="absolute top-2/3 left-0 h-[12%] w-[6%]" />
-        <Icon name={large ? "last-drop-lg" : "last-drop"} className="absolute top-[83%] left-1/4 size-[6%]" />
-      </>}
-    </span>
+    <Icon name={styles[status][0]} className={`${glyph} ${status === "RENTING" ? "rotate-[28deg] scale-[.88]" : ""}`} />
   </span>;
 }
 
@@ -38,9 +29,9 @@ function Badge({ status, large = false }: { status: Rental["status"]; large?: bo
   </span>;
 }
 
-type StatusProps = { rental: Rental; open: OpenAction; disabled?: boolean; mode?: Mode };
+type StatusProps = { rental: Rental; open: OpenAction; disabled?: boolean; returning?: boolean; mode?: Mode };
 
-export function RentalStatus({ rental, open, disabled, mode = "main" }: StatusProps) {
+export function RentalStatus({ rental, open, disabled, returning, mode = "main" }: StatusProps) {
   const { hasRental, deviceId, rentalId, dueAt, status, locked, lockAvailableAt } = rental;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -66,12 +57,12 @@ export function RentalStatus({ rental, open, disabled, mode = "main" }: StatusPr
   ] : unavailable ? [["대여 불가 사유", reason]] :
     [["대여 가능 우산", rental.availableCount + "개"], ["전체 우산", rental.totalCount + "개"]];
   const report = hasRental && rentalId != null && <button aria-label="분실 신고" disabled={disabled}
-    className={banner ? "grid size-7 place-items-center rounded-full bg-white text-gray-800" : "outline-action min-h-7 px-2 py-1 text-xs"}
-    onClick={() => open({ type: "loss", id: rentalId })}>{banner ? <CircleAlert size={16} /> : "분실 신고"}</button>;
-  const buttonClass = `flex w-full items-center justify-center rounded-xl text-base font-bold shadow-[0_1px_4px_#d9e1ec] disabled:opacity-60 ${compact || banner ? "min-h-11" : "min-h-[51px]"}`;
+    title="분실 신고" className={`grid place-items-center rounded-full border border-[#d9e1ec] bg-white shadow-[0_1px_3px_#1e3c6414] ${banner ? "size-7" : "size-[34px]"}`}
+    onClick={() => open({ type: "loss", id: rentalId })}><Icon name="report" className="size-3.5" /></button>;
+  const buttonClass = `flex w-full items-center justify-center rounded-xl text-base font-bold shadow-[0_1px_4px_#d9e1ec] disabled:bg-[#d9e1ec] disabled:text-[#74849b] ${compact || banner ? "min-h-11" : "min-h-[51px]"}`;
   const action = hasRental && deviceId != null ?
     <button className={`${buttonClass} ${banner ? "bg-white text-green-700" : styles[status][2] + " text-white"}`}
-      disabled={disabled} onClick={() => open({ type: "return", id: deviceId })}>반납하기</button>
+      disabled={disabled} onClick={() => open({ type: "return", id: deviceId })}>{returning ? "반납 요청 확인 중…" : "반납하기"}</button>
     : !unavailable && <Link href={compact ? "/main#umbrellas" : "#umbrellas"} className={buttonClass + " bg-[#5daeea] text-white"}>우산 대여하기</Link>;
 
   if (banner) return <section className="relative mt-auto md:hidden">
@@ -91,24 +82,24 @@ export function RentalStatus({ rental, open, disabled, mode = "main" }: StatusPr
   </section>;
 
   return <section className={compact ? "panel px-6 pt-5 pb-2 max-sm:pb-5" : "flex flex-1 flex-col gap-1 px-1 py-5"}>
-    <div className="flex min-h-10 flex-wrap items-start justify-between gap-2">
-      <h2 className={compact ? "font-bold" : "text-xl font-bold"}>{compact ? "우산 대여 상태" : "현재 상태"}</h2>
+    <div className={`flex flex-wrap items-center justify-between gap-2 ${compact ? "pb-3.5" : "pb-3"}`}>
+      <h2 className={compact ? "text-[15px] font-bold" : "text-xl leading-[1.2] font-bold"}>{compact ? "우산 대여 상태" : "현재 상태"}</h2>
       <div className="flex items-center gap-2"><Badge status={status} large={!compact} />{report}</div>
     </div>
-    <div className={`flex items-center gap-3 pb-4 ${compact ? "" : "min-h-[72px]"}`}>
+    <div className={`flex items-center ${compact ? "gap-3.5 pb-4" : "min-h-[72px] gap-3 pb-3"}`}>
       <UmbrellaIcon status={status} size={mode} />
       <div>
         <h3 className={`font-bold leading-[1.3] ${compact ? "text-lg" : "text-[26px]"}`}>{title}</h3>
         <p className={`mt-0.5 text-[#6b7280] ${compact ? "text-[13px]" : "text-sm"}`}>{description}</p>
       </div>
     </div>
-    <dl className={compact ? "" : "grid gap-1"}>
-      {details.map(([key,value]) => <div key={key} className={`info-line ${compact ? "min-h-[45px]" : "min-h-[51px] text-sm"}`}>
+    <dl className={compact ? "" : hasRental ? "grid lg:grid-cols-2" : "grid gap-1"}>
+      {details.map(([key,value]) => <div key={key} className={`info-line ${compact ? "min-h-[45px]" : "min-h-[50px] text-sm"} ${unavailable ? "flex-col items-start gap-1.5" : ""} ${!compact && hasRental ? "lg:first:border-r lg:first:border-[#e3eaf3] lg:first:pr-6 lg:nth-2:pl-6 lg:last:col-span-full" : ""}`}>
         <dt className="shrink-0">{key}</dt>
-        <dd className={`${compact ? "" : "text-[15px]"} ${late && key !== "대여 시작" ? "text-red-600" : ""}`}>{value}</dd>
+        <dd className={`${compact ? "" : "text-[15px]"} ${unavailable || (late && key !== "대여 시작") ? "text-[#dc2626]" : key === "남은 기간" ? "text-[#16a34a]" : ""}`}>{value}</dd>
       </div>)}
     </dl>
-    {action && <div className={compact ? (hasRental ? "mt-4 mb-2" : "mt-5 sm:hidden") : "mt-auto pt-2"}>{action}</div>}
+    {action && <div className={compact ? "mt-4 mb-2 sm:hidden" : "mt-auto pt-2"}>{action}</div>}
   </section>;
 }
 
@@ -121,10 +112,10 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
   }, []);
   return <section id="umbrellas" className="mt-4 scroll-mt-5 px-4 md:mt-10 md:px-0">
     <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-      <h2 className="text-xl font-bold sm:text-2xl">우산 목록</h2>
-      <span className="text-xs font-medium text-[#6b7280] sm:text-sm">총 {rental.totalCount}개 중 {rental.availableCount}개 가능</span>
+      <h2 className="text-xl font-bold text-[#374151] sm:text-2xl sm:leading-[35px]">우산 목록</h2>
+      <span className="text-xs sm:text-sm">총 {rental.totalCount}개 중 {rental.availableCount}개 가능</span>
     </div>
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
       {slots.map(slot => {
         const mine = rental.hasRental && rental.deviceId === slot.deviceId;
         const available = slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId)
@@ -135,15 +126,17 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
         let description = slotMessage(slot);
         if (mine) {
           description = status === "OVERDUE" ? "반납 기한이 지났습니다." : "내가 대여 중입니다.";
-        } else if (slot.status === "AVAILABLE" && !available) {
+        } else if (available) {
+          description = "현재 우산 대여가 가능해요.";
+        } else if (slot.status === "AVAILABLE") {
           description = rental.hasRental ? "한 번에 한 개만 대여할 수 있어요." : "현재 대여할 수 없어요.";
         }
         return <article key={slot.deviceId} className="flex min-h-[151px] flex-col gap-1.5 rounded-xl bg-white p-3 shadow-[0_4px_4px_#d9e1ec] sm:min-h-[190px] sm:gap-2 sm:rounded-2xl sm:p-[18px]">
           <div className="flex items-start justify-between">
-            <UmbrellaIcon status={icon} /><Badge status={status} />
+            <span className={status === "UNAVAILABLE" ? "opacity-60" : ""}><UmbrellaIcon status={icon} /></span><Badge status={status} />
           </div>
-          <h3 className="text-base leading-[1.2] font-bold sm:text-2xl">{device(slot.deviceId)}</h3>
-          <p className="min-h-[33px] flex-1 text-xs leading-[1.4] text-[#74849b] sm:min-h-[30px] sm:text-[15px]">{description}</p>
+          <h3 className={`text-base leading-[1.2] font-bold sm:text-2xl ${status === "UNAVAILABLE" ? "text-[#6b7280]" : ""}`}>{device(slot.deviceId)}</h3>
+          <p className="min-h-[33px] flex-1 text-xs leading-[1.4] text-[#8493a8] sm:min-h-[30px] sm:text-[15px] sm:leading-normal">{description}</p>
           <button className={`min-h-8 rounded-lg px-2 text-xs font-bold text-white shadow-[0_1px_4px_#d9e1ec] disabled:bg-[#d9e1ec] disabled:text-[#74849b] disabled:shadow-none sm:min-h-[43px] sm:text-base ${styles[status][2]}`}
             disabled={disabled || (!mine && !available)}
             onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>
@@ -171,32 +164,27 @@ function getWeatherKind(code: number) {
 }
 function loadWeather() { return api<{ weather_code: number; temperature_2m: number }>("weather"); }
 
-export function WeatherBanner({ rental, open, disabled }: StatusProps) {
+export function WeatherBanner({ rental, open, disabled, returning }: StatusProps) {
   const { data, error } = useResource(loadWeather, 600000);
   const kind = data ? getWeatherKind(data.weather_code) : "cloudy";
   return <section aria-label="대여 현황과 날씨"
     className="weather flex min-h-[304px] flex-col justify-between gap-4 px-6 pt-7 pb-12 md:min-h-[140px] md:justify-center md:rounded-lg md:px-[18px] md:py-4"
     style={{ backgroundImage: `url(/weather-banner-${kind}.svg)` }}>
-    {kind === "rain" && <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-[#2e52844d]">
-      <Icon name="cloud-b" className="absolute -top-5 right-[18%] h-[72px] w-[155px] opacity-25" />
-      <Icon name="cloud-a" className="absolute top-9 right-3 h-[56px] w-[118px] opacity-20" />
-      <Icon name="rainfall" className="absolute inset-0 bg-cover opacity-60" />
-    </div>}
-    <div className="flex flex-wrap items-center justify-between gap-2 [text-shadow:0_1px_3px_#193f6d55] md:block">
+    <div className="flex flex-wrap items-center justify-between gap-2 max-md:[text-shadow:0_1px_3px_#193f6d55] md:block">
       <div>
-        <p className="text-sm font-bold md:text-[15px]">현재 대여 가능</p>
+        <p className="text-sm font-medium md:mb-0.5 md:text-[15px]">현재 대여 가능</p>
         <p className="text-[34px] leading-[1.1] font-bold md:text-5xl md:leading-[1.1]">{rental.availableCount}
-          <span className="ml-2 text-xl font-semibold opacity-75 md:text-2xl">/ {rental.totalCount}</span>
+          <span className="ml-2 text-xl font-bold opacity-70 md:ml-1.5 md:text-2xl">/ {rental.totalCount}</span>
         </p>
       </div>
-      <div className="mt-1 flex items-center gap-1.5 text-xs font-medium sm:gap-3 sm:text-sm">
+      <div className="mt-1 flex items-center gap-1.5 text-xs font-medium sm:gap-3 md:mt-0.5 md:text-[13px] md:font-normal">
         {data ? <>
-          {kind === "sunny" ? <CloudSun size={16} /> : <Icon name={kind} className="size-4" />}
+          <Icon name={kind} className="size-4" />
           현재 날씨: {weatherLabels[kind]} <span>•</span>
-          <Icon name="thermometer" className="h-4 w-2" />{data.temperature_2m}°C
+          <Icon name="thermometer" className="size-4" />{data.temperature_2m}°C
         </> : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}
       </div>
     </div>
-    <RentalStatus rental={rental} mode="banner" open={open} disabled={disabled} />
+    <RentalStatus rental={rental} mode="banner" returning={returning} open={open} disabled={disabled} />
   </section>;
 }

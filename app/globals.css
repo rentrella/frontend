@@ -35,7 +35,7 @@ input[type="checkbox"] {
   flex: none;
   appearance: none;
   background: white;
-  border: 1.5px solid #c5d0de;
+  border: 1.5px solid #b5c0cf;
   border-radius: 6px;
 }
 input[type="checkbox"]:checked {
@@ -59,7 +59,7 @@ body:has(dialog[open]) { overflow: hidden; }
   }
   .info-line dd { @apply text-right text-sm font-semibold text-foreground; }
   .primary.auth-submit { @apply min-h-[54px] w-full text-[17px]; }
-  .auth-footer { @apply flex flex-wrap items-center justify-center gap-x-5 text-[13px] text-[#8493a8]; }
+  .auth-footer { @apply flex flex-wrap items-center justify-center gap-x-5 text-[13px] text-[#9aa8bc]; }
   .auth-bottom { @apply mt-auto grid gap-6; }
   @media (width < 640px) {
     .auth-form input { scroll-margin-bottom: 145px; }
@@ -78,29 +78,48 @@ body:has(dialog[open]) { overflow: hidden; }
   .secondary { @apply bg-[#eef3f9] text-[#374151]; }
   .danger { @apply bg-red-600 text-white; }
   .primary:disabled, .secondary:disabled, .danger:disabled {
-    background: #e9edf3;
+    background: #e5ebf2;
     box-shadow: none;
-    color: #77889f;
+    color: #8a97a8;
   }
   .outline-action {
     @apply inline-flex min-h-[34px] items-center justify-center gap-2 rounded-full border border-[#d9e1ec] bg-white px-4 py-1.5 text-sm font-semibold text-[#374151] hover:bg-sky-50 disabled:opacity-50;
   }
-  .action-link { @apply font-bold text-[#1e88e5] hover:underline; }
+  .action-link { @apply font-bold text-[#1e88e5] underline underline-offset-[3px]; }
   .control {
     @apply w-full rounded-xl border border-[#d9e1ec] bg-white px-4 py-3 text-sm font-medium outline-[#359aed] placeholder:text-[#8194b0];
   }
   .caption { @apply text-sm font-medium leading-relaxed text-[#71849f]; }
+  .logout-icon { filter: invert(25%) sepia(95%) saturate(5000%) hue-rotate(352deg) brightness(90%) contrast(92%); }
+  .student-dialog, .terms-dialog { margin: auto; max-height: 90dvh; }
+  @media (min-width: 640px) and (min-height: 890px) {
+    .student-dialog {
+      margin-top: 300px;
+      max-height: calc(100dvh - 324px);
+    }
+    .terms-dialog {
+      margin-top: 240px;
+      max-height: calc(100dvh - 264px);
+    }
+  }
   .weather {
     @apply relative isolate overflow-hidden text-white;
     background: #3f6fa8 center / cover no-repeat;
   }
-  .weather::before {
-    content: "";
-    @apply pointer-events-none absolute inset-0 -z-10;
-    background: linear-gradient(105deg, #12366255, transparent 65%);
+  .dialog-actions {
+    @apply grid grid-cols-2 gap-2.5;
   }
+  .dialog-actions > button {
+    @apply min-h-[49px] rounded-lg px-2 py-3 text-base leading-[1.2] shadow-[0_1px_4px_#d9e1ec];
+  }
+  .dialog-actions > .secondary { @apply font-semibold; }
+  .dialog-actions > .danger:enabled { background: #dc2626; }
   @media (width < 768px) {
-    .weather::before { background: linear-gradient(180deg, #102e5b4a, #102e5b18 30%, #102e5b8c 85%, #eef2f7); }
+    .weather::before {
+      content: "";
+      @apply pointer-events-none absolute inset-0 -z-10;
+      background: linear-gradient(180deg, #102e5b4a, #102e5b18 30%, #102e5b8c 85%, #eef2f7);
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
