@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Dialog, Notice } from "../ui";
 import { AuthPage, Field, schoolEmail } from "./AuthShell";
@@ -18,7 +18,7 @@ function Countdown({ sentAt }: { sentAt: number }) {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [sentAt]);
-  return <span className="text-[13px] font-semibold text-red-600 tabular-nums" role="timer">
+  return <span className="text-[13px] font-semibold text-[#dc2626] tabular-nums" role="timer">
     {String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}
   </span>;
 }
@@ -44,13 +44,18 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
     /\d/.test(password), /[^a-z0-9]/i.test(password)].filter(Boolean).length;
   const strength = score === 4 ? (password.length >= 8 ? 3 : 2) : 1;
   const descriptions = ["", "영문, 숫자, 특수문자를 모두 넣어 주세요.", "조금 더 길게 만들면 안전해져요.", "좋아요! 안전한 비밀번호예요."];
-  const colors = ["", "#dc2626", "#c16b12", "#169452"];
+  const colors = ["", "#dc2626", "#c2410c", "#169452"];
   const canSubmit = sent && code.length === 6 && score === 4 && password === confirmation && (!signup || agreed);
   const title = signup ? "회원가입" : "비밀번호 재설정";
   const invalidCode = error.includes("인증코드");
   const emailMessage = emailBlurred && email && !validEmail
-    ? signup ? "이메일은 sXXXXX@gsm.hs.kr 형식으로 입력해 주세요." : "이메일 주소를 확인해 주세요."
+    ? signup ? '이메일은 "sXXXXX@gsm.hs.kr" 형식을 따라야 합니다.' : "이메일 주소를 확인해 주세요."
     : error.includes("이메일") ? error : "";
+
+  const passwordError = password && passwordBlurred && score !== 4 ? "비밀번호는 6~20자, 영문·숫자·특수문자를 포함해 주세요." : "";
+  const mismatch = !!confirmation && password !== confirmation;
+  const alert = emailMessage ? "이메일이 올바르지 않습니다." : invalidCode ? "인증번호가 올바르지 않습니다."
+    : passwordError || mismatch ? "비밀번호가 올바르지 않습니다." : "";
 
   async function sendCode() {
     if (!validEmail || busy) return;
@@ -75,7 +80,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
   }
 
   return (
-    <AuthPage title={title} description={signup ? undefined : "학교 이메일로 인증하고 새 비밀번호를 설정해요."}
+    <AuthPage title={title} alert={alert} description={signup ? undefined : "학교 이메일로 인증하고 새 비밀번호를 설정해요."}
       mobileDescription={signup ? "학교 이메일로 1분이면 가입할 수 있어요." : undefined}>
       <form noValidate className="flex flex-1 flex-col gap-[22px] sm:gap-6" onSubmit={async event => {
         event.preventDefault();
@@ -97,32 +102,32 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
           setEmail(value); setCode(""); setSentTo(""); setError(""); setEmailBlurred(false);
         }} type="email" autoComplete="email" disabled={!!busy} placeholder="이메일을 입력해 주세요" autoFocus
           onBlur={() => setEmailBlurred(true)} error={emailMessage}
-          hint={sent && <span className="text-green-700" role="status">✓ 인증번호를 보냈어요. 메일을 확인해 주세요.</span>} />
-        <Field label="인증번호" placeholder="숫자 6자리" autoComplete="one-time-code"
+          hint={sent && <span className="text-[#16a34a]" role="status">✓ 인증번호를 보냈어요. 메일을 확인해 주세요.</span>} />
+        <Field label="인증번호" placeholder="인증번호 6자리를 입력해 주세요" autoComplete="one-time-code"
           value={code} onChange={v => { setCode(v); setError(""); }} disabled={!sent || !!busy}
           suffix={sent && <Countdown key={sentAt} sentAt={sentAt} />}
-          error={invalidCode ? error : ""} hint={sent && code.length !== 6 ? "가장 최근에 받은 번호를 입력해 주세요. 메일이 안 왔다면 스팸함을 확인해 주세요." : undefined}
-          action={<button type="button" className="secondary h-[52px] shrink-0 px-3 text-sm text-[#1e88e5] shadow-none sm:px-4"
+          error={invalidCode ? error : ""} hint={sent && code.length !== 6 ? "메일이 안 왔다면 스팸함을 확인해 주세요." : undefined}
+          action={<button type="button" className="secondary h-[52px] shrink-0 px-3 text-sm enabled:text-[#1e88e5] shadow-none sm:px-4 sm:text-[15px]"
             disabled={!validEmail || !!busy} onClick={sendCode}>
             {busy === "send" ? "발송 중…" : sent ? "재발송" : "인증번호 받기"}
           </button>} />
         <div>
           <Field type="password" label="비밀번호" value={password} onChange={v => { setPassword(v); setPasswordBlurred(false); }}
-            onBlur={() => setPasswordBlurred(true)} error={password && passwordBlurred && score !== 4 ? "비밀번호는 6~20자, 영문·숫자·특수문자를 포함해 주세요." : ""}
+            onBlur={() => setPasswordBlurred(true)} error={passwordError}
             autoComplete="new-password" placeholder="비밀번호를 입력해 주세요" />
-          <div className="mt-3 grid grid-cols-3 gap-1" aria-hidden>
-            {[1, 2, 3].map(i => <span key={i} className="h-1 rounded-full bg-[#e5eaf0]"
+          <div className="mt-5 grid grid-cols-3 gap-1" aria-hidden>
+            {[1, 2, 3].map(i => <span key={i} className="h-1 rounded-full bg-[#e5ebf2]"
               style={{ backgroundColor: i <= strength ? colors[strength] : undefined }} />)}
           </div>
           <p className="mt-1.5 text-[13px] text-[#6b7280]">
             <strong className="mr-2" style={{ color: colors[strength] }}>{["", "약해요", "보통이에요", "안전해요"][strength]}</strong>
-            {password ? descriptions[strength] : "6~20자, 영문·숫자·특수문자를 포함해 주세요."}
+            {password ? descriptions[strength] : "특수문자를 넣으면 더 안전해져요."}
           </p>
         </div>
         <Field type="password" label="비밀번호 확인" value={confirmation} onChange={setConfirmation}
-          error={confirmation && password !== confirmation ? "비밀번호가 일치하지 않습니다." : ""}
+          error={mismatch ? "비밀번호가 일치하지 않습니다." : ""}
           autoComplete="new-password" placeholder="비밀번호를 다시 입력해 주세요" />
-        {signup && <div className="flex items-center gap-2.5 text-[15px] font-medium max-sm:rounded-xl max-sm:border max-sm:border-gray-200 max-sm:p-4">
+        {signup && <div className="flex items-center gap-2.5 text-[15px] leading-[21px] font-medium max-sm:rounded-xl max-sm:border max-sm:border-gray-200 max-sm:p-4">
           <input aria-label="개인정보 수집 및 이용에 동의" type="checkbox" checked={agreed}
             onChange={() => agreed ? setAgreed(false) : setPrivacy(true)} />
           <button type="button" className="text-left hover:underline" onClick={() => setPrivacy(true)}>개인정보 수집 및 이용에 동의</button>
@@ -145,54 +150,62 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
 
 function Privacy({ onClose, onAgree }: { onClose: () => void; onAgree: () => void }) {
   const [read, setRead] = useState(false);
+  const terms = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = terms.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      if (element.clientHeight > 0 && element.clientHeight >= element.scrollHeight) setRead(true);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return <Dialog wide title="개인정보 수집 및 이용 동의" onClose={onClose}>
-    <p className="caption mb-3">내용을 끝까지 확인해야 동의 버튼을 누를 수 있습니다.</p>
-      <div className="max-h-[45dvh] overflow-y-auto rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600"
-      tabIndex={0} ref={element => {
-        if (element && element.clientHeight >= element.scrollHeight) setRead(true);
-      }} onScroll={event => {
+    <p className="mb-5 text-sm text-[#9aa8bc]">내용을 끝까지 확인해야 동의 버튼을 누를 수 있습니다.</p>
+    <div className="h-[309px] max-h-[45dvh] overflow-y-auto border-t border-[#eef3f9] px-3 py-3.5 text-sm leading-[1.6] text-gray-700"
+      tabIndex={0} ref={terms} onScroll={event => {
         const element = event.currentTarget;
         if (element.scrollTop + element.clientHeight >= element.scrollHeight - 8) setRead(true);
       }}>
-      <p className="font-black text-[#111728]">1. 수집하는 개인정보 항목</p>
+      <p className="text-[15px] leading-[21px] font-bold text-[#111827]">1. 수집하는 개인정보 항목</p>
       <p className="mt-2">
         Rentrella는 회원가입 및 우산 대여 서비스 제공을 위해 학교 이메일,
         비밀번호, 서비스 이용 기록, 우산 대여 및 반납 기록을 수집합니다.
       </p>
 
-      <p className="mt-6 font-black text-[#111728]">2. 개인정보 수집 목적</p>
+      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">2. 개인정보 수집 목적</p>
       <p className="mt-2">
         수집된 정보는 회원 식별, 학교 구성원 확인, 우산 대여 가능 여부 확인,
         반납 관리, 연체 상태 안내, 문의 응대 목적으로만 사용됩니다.
       </p>
 
-      <p className="mt-6 font-black text-[#111728]">3. 보관 및 이용 기간</p>
+      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">3. 보관 및 이용 기간</p>
       <p className="mt-2">
         회원 정보는 서비스 이용 기간 동안 보관되며, 회원 탈퇴 또는 서비스
         이용 종료 요청 시 지체 없이 삭제됩니다. 단, 대여 및 반납 기록은
         분쟁 방지와 운영 기록 확인을 위해 필요한 기간 동안 보관될 수 있습니다.
       </p>
 
-      <p className="mt-6 font-black text-[#111728]">4. 동의 거부 권리</p>
+      <p className="mt-6 text-[15px] leading-[21px] font-bold text-[#111827]">4. 동의 거부 권리</p>
       <p className="mt-2">
         사용자는 개인정보 수집 및 이용에 동의하지 않을 수 있습니다. 다만,
         필수 정보 수집에 동의하지 않을 경우 Rentrella 회원가입 및 우산 대여
         서비스를 이용할 수 없습니다.
       </p>
 
-      <p className="mt-6 font-black text-[#111728]">5. 개인정보 보호</p>
+      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">5. 개인정보 보호</p>
       <p className="mt-2">
         Rentrella는 수집된 개인정보가 외부에 임의로 공개되지 않도록 관리하며,
         서비스 운영 목적 외의 용도로 사용하지 않습니다. 개인정보 접근은 서비스
         운영에 필요한 범위로 제한됩니다.
       </p>
 
-      <p className="mt-6 font-black text-[#111728]">6. 문의</p>
+      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">6. 문의</p>
       <p className="mt-2">
         개인정보 처리와 관련된 문의는 서비스 내 문의하기 기능을 통해 접수할 수
         있습니다. 접수된 문의는 확인 후 필요한 안내를 제공합니다.
       </p>
     </div>
-    <button className="primary mt-4 w-full" disabled={!read} onClick={onAgree}>확인했습니다</button>
+    <button className="primary mt-5 min-h-[54px] w-full text-[17px]" disabled={!read} onClick={onAgree}>확인했습니다</button>
   </Dialog>;
 }
