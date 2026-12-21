@@ -16,14 +16,14 @@ export function Header({ children, logo = "logo", href = "/", compact = false, b
   return (
     <header className={`border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec] ${compact ? "student-compact-header" : ""}`}>
       <div className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-[119px] sm:px-10 lg:px-20">
-        {back && <Link href={back} className="inline-flex min-h-11 items-center gap-2 font-bold sm:hidden" aria-label="뒤로 가기"><ChevronLeft size={24} /></Link>}
-        <Link href={href} aria-label="Rentrella 우산 대여 서비스" className={`items-end gap-2 sm:gap-3 ${back ? "hidden sm:flex" : "flex"}`}>
+        <Link href={href} aria-label="Rentrella 우산 대여 서비스" className={`items-end gap-2 sm:gap-3 ${back && !compact ? "hidden sm:flex" : "flex"}`}>
           <Icon name={logo} className="size-10 sm:size-16" />
           <span className="flex flex-col gap-1 text-[10px] font-bold text-[#6b7280] sm:text-[15px]">
             <Icon name="wordmark" className="h-[26px] w-[110px] sm:h-[44px] sm:w-[188px]" />
             우산 대여 서비스
           </span>
         </Link>
+        {back && <Link href={back} className="ml-auto inline-flex min-h-11 items-center gap-2 font-bold sm:hidden" aria-label="뒤로 가기"><ChevronLeft size={24} /></Link>}
         {children}
       </div>
     </header>

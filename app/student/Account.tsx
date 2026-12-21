@@ -21,6 +21,18 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
   setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
 }) {
   const [section, setSection] = useState<(typeof sections)[number]>(tabNames[tab]);
+  const indicatorMark = useRef<HTMLElement>(null);
+  const previousSection = useRef(section);
+  useEffect(() => {
+    if (previousSection.current === section) return;
+    previousSection.current = section;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = indicatorMark.current?.animate(
+      [{ transform: "scaleX(1)" }, { transform: "scaleX(.55)" }, { transform: "scaleX(1)" }],
+      { duration: 550, easing: "ease-in-out" },
+    );
+    return () => animation?.cancel();
+  }, [section]);
   const alerts = useResource(loadAlerts, 60000);
   const reloadAlerts = alerts.reload;
   const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
@@ -83,7 +95,7 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
           <Bell className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 알림 받기
           <span className="account-toggle" data-enabled={profile.notificationsEnabled} aria-hidden="true" />
         </button>
-        <Link href="/reset-password"><LockKeyhole className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 비밀번호 변경 <span aria-hidden="true">›</span></Link>
+        <Link href="/reset-password?from=settings"><LockKeyhole className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 비밀번호 변경 <span aria-hidden="true">›</span></Link>
         <button type="button" className="account-logout" onClick={() => open({ type: "logout" })}>
           <LogOut className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 로그아웃
         </button>
@@ -91,7 +103,8 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
       </div>
     </aside>
     <div className="account-sections">
-      <nav className="account-tabs" aria-label="마이페이지 메뉴">
+      <nav className="account-tabs" data-active={sections.indexOf(section)} aria-label="마이페이지 메뉴">
+        <span className="account-tab-indicator" aria-hidden="true"><i ref={indicatorMark} /></span>
         {sections.map(label => <button type="button" key={label} aria-pressed={section === label}
           onClick={() => selectSection(label)}>{label}
           {label === sections[1] && unread.length > 0 && <span className="account-unread-dot" aria-hidden="true" />}
@@ -225,7 +238,7 @@ function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload
         const returned = item.type === "RETURNED";
         const inquiry = item.type.startsWith("INQUIRY");
         const end = item.returnedAt || item.dueAt;
-        return <article key={item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "opacity-65" : "shadow-sm"}`}>
+        return <article key={item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "" : "shadow-sm"}`}>
           {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
             <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-[#313131]">
               <Icon name={inquiry ? "answer" : "notice"} className="size-[18px]" />
@@ -233,6 +246,7 @@ function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload
           <span className="grid min-w-0 flex-1 gap-2">
             <span className="flex flex-wrap justify-between gap-2">
               <strong className="text-xl">{item.deviceId ? device(item.deviceId) : inquiry ? "문의 안내" : "서비스 안내"}</strong>
+              <span className="text-xs text-slate-600">{item.read ? "읽음" : "안 읽음"}</span>
               {(overdue || returned) && <span className={`rounded-full px-3 py-1 text-xs ${overdue ? "bg-red-100 text-red-600" : "bg-green-100 text-green-700"}`}>{overdue ? "연체됨" : "반납 완료"}</span>}
             </span>
             <span className="text-xs text-[#71849f]">{dateTime(item.rentedAt || item.createdAt)}
