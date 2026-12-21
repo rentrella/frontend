@@ -7,11 +7,9 @@ export function useResource<T>(load: () => Promise<T>, interval = 0) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const version = useRef(0);
-  const lastAttempt = useRef(0);
   const invalidate = useCallback(() => { version.current++; }, []);
   const reload = useCallback(async () => {
     const request = ++version.current;
-    lastAttempt.current = Date.now();
     try {
       const result = await load();
       if (version.current === request) {
@@ -25,23 +23,24 @@ export function useResource<T>(load: () => Promise<T>, interval = 0) {
 
   useEffect(() => {
     let stopped = false;
+    let running = false;
+    let hasLoaded = false;
     let timer: number | undefined;
     const schedule = () => {
       window.clearTimeout(timer);
       if (!stopped && interval && !document.hidden) {
-        timer = window.setTimeout(run, Math.max(0, interval - (Date.now() - lastAttempt.current)));
+        timer = window.setTimeout(run, interval);
       }
     };
     const run = async () => {
-      if (stopped || document.hidden) return;
-      await reload();
-      schedule();
+      if (stopped || document.hidden || running) return;
+      running = true;
+      try { await reload(); } finally { hasLoaded = true; running = false; schedule(); }
     };
     const onVisibility = () => {
       window.clearTimeout(timer);
       if (!document.hidden) {
-        if (!lastAttempt.current || interval && Date.now() - lastAttempt.current >= interval) void run();
-        else schedule();
+        if (interval || !hasLoaded) void run();
       }
     };
     timer = window.setTimeout(() => { void run(); }, 0);
@@ -49,7 +48,6 @@ export function useResource<T>(load: () => Promise<T>, interval = 0) {
     return () => {
       stopped = true;
       invalidate();
-      lastAttempt.current = 0;
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
