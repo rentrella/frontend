@@ -38,7 +38,6 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [returning, setReturning] = useState(false);
-  const [retrying, setRetrying] = useState(false);
   const [failure, setFailure] = useState("");
 
   const open: OpenAction = next => {
@@ -78,13 +77,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     </Header>;
 
   const content = <>
-    {error && <div className="student-error-toast">
-      <Notice error>{error}</Notice>
-      <button type="button" className="outline-action" disabled={retrying} onClick={async () => {
-        setRetrying(true);
-        try { await reload(); } finally { setRetrying(false); }
-      }}>{retrying ? "다시 연결 중…" : "다시 시도"}</button>
-    </div>}
+    <Notice error>{error}</Notice>
 
     {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
     {data && <>
@@ -101,9 +94,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
       {action && <Actions key={action.type} action={action}
         close={() => setAction(null)} submit={submit} busy={busy} failure={failure} mole={mole}
-        inquiryActions={!account && action.type === "inquiry" ? <div className="mb-4 flex flex-wrap gap-2">
-          {!!data.slots?.length && <button type="button" className="outline-action" disabled={busy || !!error}
-            onClick={() => open({ type: "issue", slots: data.slots ?? [] })}>고장·빈 칸 신고</button>}
+        inquiryActions={!account && action.type === "inquiry" && data.rental.hasRental ? <div className="mb-4 flex flex-wrap gap-2">
           {data.rental.hasRental && data.rental.rentalId != null && <button type="button" className="outline-action"
             onClick={() => { if (data.rental.rentalId != null) open({ type: "loss", id: data.rental.rentalId }); }}>분실 신고</button>}
         </div> : undefined} />}
