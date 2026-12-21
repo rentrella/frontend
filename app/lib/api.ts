@@ -53,7 +53,7 @@ async function request<T>(
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch(() => { throw new ApiError("인터넷 연결을 확인해 주세요.", 0); });
+  }).catch(() => { throw new ApiError("네트워크가 불안정합니다. 잠시 후 다시 시도해 주세요.", 0); });
   let response = await send();
   if (response.status === 401 && !path.startsWith("auth/")) {
     try {

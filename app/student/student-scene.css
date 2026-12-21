@@ -428,7 +428,3 @@ dialog.mole-scroll h2 { font-size: clamp(1.2rem, 4.5vw, 1.55rem); letter-spacing
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-canopy { opacity: 1; transform: none; }
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-body::after { z-index: 2; bottom: 32%; right: 8%; rotate: -12deg; }
 
-.student-error-toast {
-  display: flex; justify-content: center; padding: 8px;
-}
-.student-error-toast > button { flex: none; white-space: nowrap; }

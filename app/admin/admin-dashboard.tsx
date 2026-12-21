@@ -50,7 +50,6 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState("");
   if (!data) return <main className="m-auto space-y-4 p-6 text-center">
     <Notice error={!!error || data === null}>{error || (data === null ? "관리자만 이용할 수 있습니다." : "관리자 정보를 불러오는 중입니다…")}</Notice>
-    {error && <button className="outline-action" onClick={reload}>다시 시도</button>}
     <Link className="action-link block" href="/main">우산 대여 화면으로</Link>
   </main>;
 
@@ -101,7 +100,7 @@ export default function AdminDashboard() {
           <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다.</p>
         </div>
         <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="30초마다 동기화 · 지금 새로고침" onClick={reload}>
-          <Icon name="admin-sync" className="size-5" />{error ? "다시 시도" : "30초마다 동기화"}
+          <Icon name="admin-sync" className="size-5" />30초마다 동기화
         </button>
       </header>
       <Notice error>{error}</Notice><Notice>{message}</Notice>
@@ -230,7 +229,7 @@ function LossReports({ reports, open }: { reports: LossReport[]; open: Open }) {
     category,
     rows: category ? await api<LossReport[]>(`admin/umbrella/loss-reports?category=${category}`) : reports,
   }), [category, reports]);
-  const { data, error, reload } = useResource(load);
+  const { data, error } = useResource(load);
   const rows = data?.category === category ? data.rows : undefined;
   return <section className="space-y-3">
     <label className="flex items-center gap-3 text-sm font-semibold">분실 유형
@@ -239,7 +238,7 @@ function LossReports({ reports, open }: { reports: LossReport[]; open: Open }) {
         {Object.entries(lossCategories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
-    {error && <Notice error>{error} <button className="action-link" onClick={reload}>다시 시도</button></Notice>}
+    <Notice error>{error}</Notice>
     {!rows && !error && <p>신고 내역을 불러오는 중입니다…</p>}
     {rows?.map(item => <article key={item.id} className={card + " space-y-3 break-words"}>
       <p className="caption">사용자 {item.userId} · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
