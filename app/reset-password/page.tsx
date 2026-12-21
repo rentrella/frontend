@@ -1,6 +1,7 @@
-import PasswordForm from "../auth/PasswordForm";
+import { Suspense } from "react";
+import ResetPassword from "./reset-password";
+import NavigationLoading from "../navigation-loading";
 
-export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
-  const { from } = await searchParams;
-  return <PasswordForm fromSettings={from === "settings"} />;
+export default function ResetPasswordPage() {
+  return <Suspense fallback={<NavigationLoading />}><ResetPassword /></Suspense>;
 }

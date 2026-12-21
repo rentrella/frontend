@@ -7,15 +7,17 @@ import { UmbrellaIcon, getWeatherKind, loadWeather, weatherLabels } from "./Umbr
 import type { OpenAction } from "./Dashboard";
 import CloudBank from "./CloudBank";
 import LossReportButton from "./LossReportButton";
+import Precipitation from "./Precipitation";
 import "./standard-home.css";
 
 type StandardHomeProps = {
-  rental: Rental;
+  rental?: Rental;
   slots: Slot[];
   availableIds?: Set<Availability["deviceIds"][number]>;
   open: OpenAction;
   disabled: boolean;
   returning?: boolean;
+  slotsLoading?: boolean;
   navigation: ReactNode;
 };
 
@@ -24,6 +26,11 @@ const previewWeather = Object.keys(weatherLabels) as WeatherKind[];
 const subscribeToHost = () => () => {};
 const isLocalPreview = () => ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 const noPreview = () => false;
+const emptyRental: Rental = {
+  hasRental: false, rentalId: null, deviceId: null, status: "UNAVAILABLE",
+  rentedAt: null, dueAt: null, locked: false, lockAvailableAt: null,
+  unavailableReason: null, totalCount: 0, availableCount: 0,
+};
 
 function precipitationParticles(kind: WeatherKind, precipitation: number | null | undefined, preview: boolean) {
   if (kind !== "rain" && kind !== "snow") return 0;
@@ -35,7 +42,8 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
   return Math.round(12 + (maximum - 12) * intensity);
 }
 
-export default function StandardHome({ rental, slots, availableIds, open, disabled, returning, navigation }: StandardHomeProps) {
+export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading }: StandardHomeProps) {
+  const rental = loadedRental ?? emptyRental;
   const { data: weather, error } = useResource(loadWeather, 600000);
   const localPreview = useSyncExternalStore(subscribeToHost, isLocalPreview, noPreview);
   const [weatherOverride, setWeatherOverride] = useState<WeatherKind | null>(null);
@@ -85,14 +93,7 @@ export default function StandardHome({ rental, slots, availableIds, open, disabl
   const canRent = !disabled && !rental.hasRental && !rental.locked && rental.status === "AVAILABLE";
 
   return <>{navigation}<div className="standard-sections" data-screen={screen} data-weather={kind}>
-    <div className="standard-atmosphere" aria-hidden="true">
-      {Array.from({ length: particleCount }, (_, index) =>
-        <span className="reference-particle" key={index} style={{
-          left: ((index * 37) % 101) + "%",
-          animationDelay: -index * .53 + "s",
-          animationDuration: (kind === "rain" ? .85 + index % 5 * .16 : 4.8 + index % 7) + "s",
-        }} />)}
-    </div>
+    <Precipitation kind={kind} count={particleCount} />
     <div className="reference-sky" aria-hidden="true">
       <div className="reference-sun" />
       {kind !== "snow" && <div className="reference-clouds"><i /><i /><i /><i /><i /></div>}
@@ -106,7 +107,7 @@ export default function StandardHome({ rental, slots, availableIds, open, disabl
       <div className="standard-hero-inner">
         <div className="standard-weather">
           <h1>현재 대여 가능</h1>
-          <p><strong>{rental.availableCount}</strong><span>/ {rental.totalCount}</span></p>
+          <p><strong>{loadedRental ? rental.availableCount : "–"}</strong><span>/ {loadedRental ? rental.totalCount : "–"}</span></p>
           <div className="standard-weather-details">
             {weatherOverride || weather ? <>
               <span>
@@ -128,17 +129,17 @@ export default function StandardHome({ rental, slots, availableIds, open, disabl
         </div>
         <div className="standard-rental" data-status={rental.status}>
           <div className="standard-rental-top">
-            <span className="standard-rental-badge">{{ AVAILABLE: "준비됨", RENTING: "대여 중", OVERDUE: "연체됨", UNAVAILABLE: "대여 불가" }[rental.status]}</span>
+            <span className="standard-rental-badge">{!loadedRental ? "확인 중" : { AVAILABLE: "준비됨", RENTING: "대여 중", OVERDUE: "연체됨", UNAVAILABLE: "대여 불가" }[rental.status]}</span>
             {rental.hasRental && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
               onReport={id => open({ type: "loss", id })} />}
           </div>
           <div className="standard-rental-summary">
             <UmbrellaIcon status={rental.status} large />
             <div>
-              <h2>{rental.hasRental && rental.deviceId != null
+              <h2>{!loadedRental ? "대여 상태를 확인하고 있어요." : rental.hasRental && rental.deviceId != null
                 ? `${device(rental.deviceId)} ${rental.status === "OVERDUE" ? "연체 중" : "대여 중"}`
                 : rental.status === "AVAILABLE" ? "우산 대여가 가능해요!" : "현재 우산을 대여할 수 없어요."}</h2>
-              <p>{rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
+              <p>{!loadedRental ? "잠시만 기다려 주세요." : rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
             </div>
           </div>
           <dl className="standard-rental-details">
@@ -146,8 +147,8 @@ export default function StandardHome({ rental, slots, availableIds, open, disabl
               <div><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
               <div><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
             </> : <>
-              <div><dt>대여 가능 우산</dt><dd>{rental.availableCount}개</dd></div>
-              <div><dt>전체 우산</dt><dd>{rental.totalCount}개</dd></div>
+              <div><dt>대여 가능 우산</dt><dd>{loadedRental ? rental.availableCount + "개" : "–"}</dd></div>
+              <div><dt>전체 우산</dt><dd>{loadedRental ? rental.totalCount + "개" : "–"}</dd></div>
             </>}
           </dl>
           {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled} onClick={() => {
@@ -168,9 +169,10 @@ export default function StandardHome({ rental, slots, availableIds, open, disabl
 
       <div className="standard-inventory-heading">
         <h2>우산 목록</h2>
-        <p>총 {rental.totalCount}개 중 {rental.availableCount}개 가능</p>
+        <p>{loadedRental ? `총 ${rental.totalCount}개 중 ${rental.availableCount}개 가능` : "대여 상태 확인 중"}</p>
       </div>
-      {!slots.length && <p className="caption">등록된 우산이 없습니다.</p>}
+      {slotsLoading ? <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p> :
+        !slots.length && <p className="caption">등록된 우산이 없습니다.</p>}
       <div className="standard-card-grid" role="group" aria-label="우산 칸 목록">
         {slots.map(slot => {
           const mine = rental.hasRental && rental.deviceId === slot.deviceId;

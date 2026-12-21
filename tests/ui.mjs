@@ -43,6 +43,20 @@ export async function checkUI(origin, webRoutes) {
 
     await page.goto(origin);
     await snapshot("login");
+    let documentNavigations = 0;
+    page.on("request", request => { if (request.resourceType() === "document") documentNavigations++; });
+    const emailInput = page.getByLabel("이메일", { exact: true });
+    const fieldBox = () => emailInput.locator("..").boundingBox();
+    const initialField = await fieldBox();
+    await emailInput.fill("s00000@gsm.hs.kr");
+    await emailInput.blur();
+    const filledField = await fieldBox();
+    await emailInput.focus();
+    const focusedField = await fieldBox();
+    for (const box of [filledField, focusedField]) {
+      assert.equal(box.width, initialField.width, "자동입력 후 입력창 너비가 바뀌면 안 됩니다.");
+      assert.equal(box.height, initialField.height, "자동입력 후 입력창 높이가 바뀌면 안 됩니다.");
+    }
     await link("회원가입").click();
     await page.getByRole("heading", { name: "회원가입" }).waitFor();
     await page.getByLabel("이메일", { exact: true }).fill("s00000@gsm.hs.kr");
@@ -83,8 +97,25 @@ export async function checkUI(origin, webRoutes) {
     await button("비밀번호 바꾸기").click();
     await page.getByText("비밀번호 재설정 완료").waitFor();
     await page.goto(origin + "/login");
+    const documentsBeforeLogin = documentNavigations;
+    let releaseSlots;
+    const holdSlots = new Promise(resolve => { releaseSlots = resolve; });
+    let releaseRental;
+    const holdRental = new Promise(resolve => { releaseRental = resolve; });
+    await page.route("**/api/umbrella/slots", async route => { await holdSlots; await route.continue(); });
+    await page.route("**/api/umbrella/me", async route => { await holdRental; await route.continue(); });
     await login("s00000@gsm.hs.kr");
-    await page.getByRole("heading", { name: "현재 대여 가능" }).waitFor();
+    try {
+      await page.getByRole("heading", { name: "현재 대여 가능" }).waitFor();
+      await page.getByText("대여 상태를 확인하고 있어요.").waitFor();
+      assert.equal(documentNavigations, documentsBeforeLogin, "로그인 이동은 클라이언트 라우팅을 사용해야 합니다.");
+      releaseRental();
+      await page.locator(".standard-weather strong").filter({ hasText: "10" }).waitFor();
+    } finally {
+      releaseRental();
+      releaseSlots();
+    }
+    await page.unrouteAll({ behavior: "wait" });
     await page.getByRole("heading", { name: "우산 목록" }).waitFor();
     await snapshot("standard-main");
     const inventory = page.locator(".standard-inventory");
@@ -108,10 +139,12 @@ export async function checkUI(origin, webRoutes) {
     for (const [label, kind] of [["맑음", "sunny"], ["흐림", "cloudy"], ["비", "rain"], ["눈", "snow"]]) {
       await button(label, weatherPreview).click();
       assert.equal(await page.locator(".standard-sections").getAttribute("data-weather"), kind);
-      const particles = page.locator(".reference-particle");
-      assert.equal(await particles.count(), kind === "rain" ? 110 : kind === "snow" ? 180 : 0);
+      const particles = page.locator(".standard-atmosphere");
+      assert.equal(await particles.count(), kind === "rain" || kind === "snow" ? 1 : 0);
       if (kind === "rain" || kind === "snow") {
-        assert.equal(await particles.first().evaluate(el => getComputedStyle(el).animationName), "weather-fall");
+        assert.equal(await particles.getAttribute("data-particles"), kind === "rain" ? "110" : "180");
+        assert.equal(await particles.locator(".precipitation-layer").count(), 1);
+        assert.equal(await particles.locator(".precipitation-layer").first().evaluate(el => getComputedStyle(el).animationName), "precipitation-fall");
       }
       if (kind === "snow") {
         assert.equal(await page.locator(".reference-clouds, .reference-cloud-passage, .student-cloud-bank").count(), 0);
@@ -145,7 +178,8 @@ export async function checkUI(origin, webRoutes) {
         await page.reload();
         const scene = page.locator(`.standard-sections[data-weather="${kind}"]`);
         await scene.waitFor();
-        counts.push(await scene.locator(".reference-particle").count());
+        const atmosphere = scene.locator(".standard-atmosphere");
+        counts.push(await atmosphere.count() ? Number(await atmosphere.getAttribute("data-particles")) : 0);
       }
       assert.equal(counts[0], 0);
       assert.ok(counts[1] > 0 && counts[2] > counts[1], `${kind} density must increase with precipitation`);
@@ -347,6 +381,7 @@ export async function checkUI(origin, webRoutes) {
     assert.deepEqual(errors, []);
     // Alerts are marked in bulk when leaving the tab.
     assert.equal(covered.has("PATCH /alarm/:id/read"), false);
+    assert.equal(covered.delete("GET /session"), true, "프론트 세션 확인 경로를 사용해야 합니다.");
     assert.deepEqual(covered, new Set(webRoutes.filter(route => route !== "PATCH /alarm/:id/read")));
     console.log("UI requested " + covered.size + " web routes successfully.");
   } finally {

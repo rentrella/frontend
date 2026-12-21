@@ -1,28 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { AuthPage, Field, schoolEmail } from "../auth/AuthShell";
 import { api, errorMessage } from "../lib/api";
 import { Notice } from "../ui";
-import { notifyNextPage } from "../Toast";
+import { notify } from "../Toast";
 
-export default function LoginForm({ hasSession }: { hasSession: boolean }) {
+export default function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
   const [validate, setValidate] = useState(false);
-  const [busy, setBusy] = useState(hasSession);
+  const [busy, setBusy] = useState(false);
+  const prefetched = useRef(false);
+  function warmHome() {
+    if (prefetched.current) return;
+    prefetched.current = true;
+    router.prefetch("/main");
+  }
   useEffect(() => {
-    if (hasSession) {
-      let active = true;
-      api<{ role: string }>("profile").then(profile => {
-        if (active) window.location.replace(profile.role === "ADMIN" ? "/admin" : "/main");
-      }).catch(() => { if (active) setBusy(false); });
-      return () => { active = false; };
-    }
-  }, [hasSession]);
+    let active = true;
+    void fetch("/api/session", { cache: "no-store" }).then(response => response.json())
+      .then(async (session: { hasSession: boolean }) => {
+        if (!active || !session.hasSession) return;
+        const profile = await api<{ role: string }>("profile");
+        if (active) router.replace(profile.role === "ADMIN" ? "/admin" : "/main");
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [router]);
 
   const address = schoolEmail(email);
   const emailError = !address ? "이메일을 입력해 주세요." : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? "이메일 주소를 확인해 주세요." : "";
@@ -32,25 +41,26 @@ export default function LoginForm({ hasSession }: { hasSession: boolean }) {
         event.preventDefault();
         setValidate(true);
         if (busy || emailError || !password) return;
+        warmHome();
         setBusy(true);
         setError("");
         try {
           const result = await api<{ role: string }>("auth/login", "POST", {
             email: address, password, remember,
           });
-          notifyNextPage("로그인했어요.");
-          window.location.replace(result.role === "ADMIN" ? "/admin" : "/main");
+          notify("로그인했어요.");
+          router.replace(result.role === "ADMIN" ? "/admin" : "/main");
         } catch (err) {
           setError(errorMessage(err));
           setBusy(false);
         }
       }}>
         <Field type="email" label="이메일" placeholder="이메일을 입력해 주세요" autoComplete="username"
-          value={email} onChange={v => { setEmail(v); setError(""); }} autoFocus
+          value={email} onChange={v => { setEmail(v); setError(""); }} onFocus={warmHome}
           onBlur={() => { if (email && emailError) setError(emailError); }}
           error={validate || error === emailError ? emailError : ""} />
         <Field type="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" autoComplete="current-password"
-          error={validate && !password ? "비밀번호를 입력해 주세요." : error.includes("비밀번호") ? error : ""} value={password} onChange={v => { setPassword(v); setError(""); }} />
+          error={validate && !password ? "비밀번호를 입력해 주세요." : error.includes("비밀번호") ? error : ""} value={password} onChange={v => { setPassword(v); setError(""); }} onFocus={warmHome} />
         {error && error !== emailError && !error.includes("비밀번호") && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <label className="flex cursor-pointer items-center gap-2.5 text-[15px] font-medium">
