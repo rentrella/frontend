@@ -4,19 +4,14 @@ import { useId, useState, type ReactNode } from "react";
 import { Eye } from "lucide-react";
 import { Header, Icon } from "../ui";
 
-export function AuthPage({ children, title, alert, description = "Rentrella 계정으로 우산 대여 서비스를 이용하세요.", mobileDescription }: {
-  title: string; alert?: string; description?: string; mobileDescription?: string; children: ReactNode;
+export function AuthPage({ children, title, description = "Rentrella 계정으로 우산 대여 서비스를 이용하세요.", mobileDescription, backHref }: {
+  title: string; description?: string; mobileDescription?: string; backHref?: string; children: ReactNode;
 }) {
   return (
     <div className="flex min-h-dvh flex-1 flex-col max-sm:bg-white">
-      <Header back={title === "로그인" ? undefined : "/login"}>
-        {alert && <div role="alert" className="flex items-center gap-3 rounded-[10px] bg-white p-3 pr-5 text-sm font-semibold shadow-[0_8px_24px_#dc262629,0_1px_3px_#1e3c641a] max-sm:gap-1.5 max-sm:p-1 max-sm:text-xs">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-red-100 max-sm:size-6"><Icon name="error" className="size-5 max-sm:size-4" /></span>
-          {alert}
-        </div>}
-      </Header>
-      <main className="flex flex-1 justify-center sm:items-start sm:px-4 sm:py-16">
-        <section className="auth-form flex w-full max-w-[800px] flex-col gap-[22px] bg-white px-5 pt-7 sm:gap-6 sm:rounded-xl sm:px-[60px] sm:py-12 sm:shadow-[0_8px_24px_#1e3c641f,0_1px_3px_#1e3c6414]">
+      <Header compact logo="main-logo" back={backHref ?? (title === "로그인" ? undefined : "/login")} />
+      <main className="flex flex-1 justify-center sm:items-start sm:px-4 sm:py-8">
+        <section className="auth-form flex w-full max-w-[560px] flex-col gap-[22px] bg-white px-5 pt-7 sm:gap-6 sm:rounded-xl sm:px-8 sm:py-8 sm:shadow-[0_8px_24px_#1e3c641f,0_1px_3px_#1e3c6414]">
           <div>
             <h1 className="text-[28px] leading-[1.2] font-bold sm:text-[32px]">{title}</h1>
             <p className="mt-2 text-[15px] leading-[1.5] text-[#6b7280] sm:mt-3 sm:text-[#9aa8bc]">

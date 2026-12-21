@@ -171,11 +171,10 @@ export async function checkUI(origin, webRoutes) {
     assert.equal(refreshCount, 1, "concurrent requests must share one refresh");
     testingExpiry = false;
     await button("문의하기").click();
-    await button("고장·빈 칸 신고", modal).click();
-    await modal.getByLabel("우산 칸").selectOption("2");
-    await modal.getByLabel("신고 사유").selectOption("NO_UMBRELLA");
-    await button("신고하기", modal).click();
-    await page.getByText(/고장·빈 칸 신고를 접수했어요/).waitFor();
+    assert.equal(await modal.getByRole("button", { name: "고장·빈 칸 신고" }).count(), 0);
+    await modal.getByLabel("문의 내용").fill("이용 방법 문의 테스트");
+    await button("문의 제출하기", modal).click();
+    await page.getByText(/문의를 접수했어요/).waitFor();
     const readyHole = page.getByRole("button", { name: "두더지 01 대여하기", exact: true });
     await readyHole.hover();
     await page.locator(".worm-pointer").waitFor();
@@ -217,7 +216,7 @@ export async function checkUI(origin, webRoutes) {
     await page.setViewportSize({ width: 1440, height: 1024 });
     await snapshot("account");
     await button("문의·신고 내역").click();
-    await page.getByText("[고장·빈 칸 신고] 우산 #02 · 우산 없음").waitFor();
+    await page.getByText("이용 방법 문의 테스트").waitFor();
     await page.getByText(/열쇠 분실 ·/).waitFor();
     await page.getByText(/우산 분실 ·/).waitFor();
     await snapshot("history");
@@ -233,18 +232,32 @@ export async function checkUI(origin, webRoutes) {
       assert.equal(await modal.count(), 0);
     }
     await button("알림 내역").click();
+    await page.waitForFunction(() => {
+      const tabs = document.querySelector(".account-tabs");
+      return tabs?.getAttribute("data-active") === "1" &&
+        new DOMMatrix(getComputedStyle(tabs.querySelector(".account-tab-indicator")).transform).m41 > 0;
+    });
+    assert.equal(await page.locator(".account-tab-indicator").evaluate(el => getComputedStyle(el).transitionProperty), "transform");
     await page.getByText("미확인 2개").waitFor();
     await snapshot("alerts");
     await button("계정 정보 및 설정").click();
+    await page.waitForFunction(() => document.querySelector(".account-tabs")?.getAttribute("data-active") === "0");
     await page.locator(".account-unread-dot").waitFor({ state: "hidden" });
     await button("알림 내역").click();
     await page.getByText("미확인 0개").waitFor();
+    assert.equal(await page.getByText("읽음", { exact: true }).count(), 2, "읽은 알림은 목록에 남아야 합니다.");
     await page.setViewportSize({ width: 375, height: 812 });
     await snapshot("mobile-alerts");
     await button("읽은 알림 전체 삭제").click();
     await button("삭제", modal).click();
     await page.getByText("아직 받은 알림이 없어요.").waitFor();
     await button("계정 정보 및 설정").click();
+      await link("비밀번호 변경").click();
+      await page.getByRole("heading", { name: "비밀번호 변경" }).waitFor();
+      assert.equal(await link("설정으로 돌아가기").getAttribute("href"), "/mypage");
+      assert.equal(await link("로그인으로 돌아가기").count(), 0);
+      await link("설정으로 돌아가기").click();
+      await page.getByText("인증된 계정 정보").waitFor();
     await link("두더지 테마").click();
     await page.waitForURL("**/main/mole");
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();

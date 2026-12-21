@@ -24,7 +24,7 @@ function Countdown({ sentAt }: { sentAt: number }) {
   </span>;
 }
 
-export default function PasswordForm({ signup = false }: { signup?: boolean }) {
+export default function PasswordForm({ signup = false, fromSettings = false }: { signup?: boolean; fromSettings?: boolean }) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [code, setCode] = useState("");
@@ -47,7 +47,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
   const descriptions = ["", "영문, 숫자, 특수문자를 모두 넣어 주세요.", "조금 더 길게 만들면 안전해져요.", "좋아요! 안전한 비밀번호예요."];
   const colors = ["", "#dc2626", "#c2410c", "#169452"];
   const canSubmit = sent && code.length === 6 && score === 4 && password === confirmation && (!signup || agreed);
-  const title = signup ? "회원가입" : "비밀번호 재설정";
+  const title = signup ? "회원가입" : fromSettings ? "비밀번호 변경" : "비밀번호 재설정";
   const invalidCode = error.includes("인증코드");
   const emailMessage = emailBlurred && email && !validEmail
     ? signup ? '이메일은 "sXXXXX@gsm.hs.kr" 형식을 따라야 합니다.' : "이메일 주소를 확인해 주세요."
@@ -55,8 +55,6 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
 
   const passwordError = password && passwordBlurred && score !== 4 ? "비밀번호는 6~20자, 영문·숫자·특수문자를 포함해 주세요." : "";
   const mismatch = !!confirmation && password !== confirmation;
-  const alert = emailMessage ? "이메일이 올바르지 않습니다." : invalidCode ? "인증번호가 올바르지 않습니다."
-    : passwordError || mismatch ? "비밀번호가 올바르지 않습니다." : "";
 
   async function sendCode() {
     if (!validEmail || busy) return;
@@ -82,7 +80,7 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
   }
 
   return (
-    <AuthPage title={title} alert={alert} description={signup ? undefined : "학교 이메일로 인증하고 새 비밀번호를 설정해요."}
+    <AuthPage title={title} backHref={fromSettings ? "/mypage" : undefined} description={signup ? undefined : "학교 이메일로 인증하고 새 비밀번호를 설정해요."}
       mobileDescription={signup ? "학교 이메일로 1분이면 가입할 수 있어요." : undefined}>
       <form noValidate className="flex flex-1 flex-col gap-[22px] sm:gap-6" onSubmit={async event => {
         event.preventDefault();
@@ -141,8 +139,8 @@ export default function PasswordForm({ signup = false }: { signup?: boolean }) {
             {busy === "submit" ? "처리 중…" : signup ? "회원가입 하기" : "비밀번호 바꾸기"}
           </button>
           <p className="auth-footer">
-            {signup ? "이미 계정이 있나요?" : "비밀번호가 기억나셨나요?"}
-            <Link href="/login" className="action-link">{signup ? "로그인" : "로그인으로 돌아가기"}</Link>
+            {!fromSettings && (signup ? "이미 계정이 있나요?" : "비밀번호가 기억나셨나요?")}
+            <Link href={fromSettings ? "/mypage" : "/login"} className="action-link">{fromSettings ? "설정으로 돌아가기" : signup ? "로그인" : "로그인으로 돌아가기"}</Link>
           </p>
         </div>
       </form>

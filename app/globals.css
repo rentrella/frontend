@@ -22,6 +22,24 @@ body {
   overflow-wrap: anywhere;
 }
 
+.student-compact-header { position: relative; z-index: 6; }
+.student-compact-header > div {
+  --header-inset: clamp(16px, calc(10vw - 42px), 64px);
+  height: 64px; max-width: none;
+  padding-inline: max(var(--header-inset), env(safe-area-inset-left)) max(var(--header-inset), env(safe-area-inset-right));
+}
+.student-compact-header > div > a[aria-label="Rentrella 우산 대여 서비스"] > span:first-child { width: 38px; height: 38px; }
+.student-compact-header > div > a[aria-label="Rentrella 우산 대여 서비스"] > span:last-child > span { width: 116px; height: 25px; }
+.student-compact-header > div > a[aria-label="Rentrella 우산 대여 서비스"] > span:last-child { gap: 0; font-size: 10px; }
+.student-compact-header .outline-action { min-height: 34px; padding: 5px 12px; font-size: .82rem; }
+@media (min-width: 851px) { .student-compact-header > div { height: 76px; } }
+@media (max-width: 639px) {
+  .student-compact-header > div { --header-inset: 16px; height: 54px; }
+  .student-compact-header > div > a[aria-label="Rentrella 우산 대여 서비스"] > span:first-child { width: 30px; height: 30px; }
+  .student-compact-header > div > a[aria-label="Rentrella 우산 대여 서비스"] > span:last-child > span { width: 84px; height: 19px; }
+  .student-compact-header .outline-action { min-height: 30px; padding: 4px 7px; font-size: .74rem; }
+}
+
 a, button:not(:disabled), input[type="checkbox"], input[type="radio"], summary {
   cursor: pointer;
 }
