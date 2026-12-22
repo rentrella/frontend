@@ -154,9 +154,11 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.match(homeHtml, /우산 대여가 가능해요!/, "첫 HTML에 대여 상태가 포함되어야 합니다.");
     await snapshot("standard-main");
     const cloud = page.locator(".reference-clouds i").first();
+    const stageTrack = page.locator(".standard-stage-track");
     assert.equal(await cloud.evaluate(el => getComputedStyle(el).animationName), "cloud-drift");
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await cloud.evaluate(el => getComputedStyle(el).animationName), "none");
+    assert.equal(await stageTrack.evaluate(el => getComputedStyle(el).transitionDuration), "0s");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const inventory = page.locator(".standard-inventory");
     const header = page.locator(".student-compact-header");
@@ -173,6 +175,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.mouse.move(450, 350);
     await page.mouse.wheel(0, 32);
     await page.waitForFunction(() => document.querySelector(".standard-sections").dataset.screen === "1");
+    await page.waitForFunction(() => document.querySelector(".standard-stage-track").getAnimations()
+      .some(animation => animation.transitionProperty === "transform"));
     await page.waitForFunction(() => Math.abs(document.querySelector(".standard-inventory").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
     await page.waitForFunction(() => document.querySelector(".standard-inventory").getBoundingClientRect().bottom >= innerHeight - 2);
     assert.equal(await header.evaluate(el => el.getBoundingClientRect().top), headerTop);
@@ -202,6 +206,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.equal(await page.locator(".standard-sections").getAttribute("data-screen"), "1");
     assert.ok(await inventory.evaluate(el => el.scrollHeight <= el.clientHeight + 1));
     await button("대여 현황", dots).click();
+    await page.waitForFunction(() => document.querySelector(".standard-stage-track").getAnimations()
+      .some(animation => animation.transitionProperty === "transform"));
     await page.waitForFunction(() => Math.abs(document.querySelector(".standard-sky-page").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
     const inventoryJump = page.locator(".standard-inventory-jump");
     assert.equal(await inventoryJump.locator("svg[aria-hidden='true']").count(), 1);
@@ -225,6 +231,16 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.equal(await button("대여하기", modal).evaluate(element => getComputedStyle(element).backgroundColor), rentColor);
     await button("취소", modal).click();
     assert.equal(await inventory.getByRole("button", { name: "고장·빈 칸 신고" }).count(), 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await inventory.evaluate(target => {
+      const start = new Touch({ identifier: 1, target, clientX: 190, clientY: 260 });
+      const end = new Touch({ identifier: 1, target, clientX: 190, clientY: 400 });
+      target.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [start] }));
+      target.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [end] }));
+    });
+    await page.waitForFunction(() => document.querySelector(".standard-sections").dataset.screen === "0" &&
+      document.querySelector(".standard-stage-track").getAnimations().some(animation => animation.transitionProperty === "transform"));
+    await page.setViewportSize({ width: 1440, height: 1024 });
     let weatherReading = { weather_code: 61, temperature_2m: 12, precipitation: 0 };
     const weatherPath = "**/api/weather";
     await page.route(weatherPath, route => route.fulfill({ json: weatherReading }));
@@ -295,9 +311,16 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.locator(".worm-pointer").waitFor({ state: "hidden" });
     assert.equal(await page.locator(".station-grid").getAttribute("data-worm-active"), null);
     await snapshot("renting");
+    await button("문의하기").click();
+    await modal.getByRole("heading", { name: "문의하기" }).waitFor();
+    assert.equal(await button("분실 신고", modal).count(), 0);
+    await button("닫기", modal).click();
+    const moleSlot = page.locator(".station-slot-wrap").filter({
+      has: page.getByRole("button", { name: "두더지 01 반납하기", exact: true }),
+    });
+    assert.equal(await page.getByRole("group", { name: "우산 칸 목록" }).getByRole("button", { name: "분실 신고", exact: true }).count(), 1);
     for (const [category, description] of [["UMBRELLA", "우산 분실"], ["KEY", "열쇠 분실"]]) {
-      await button("문의하기").click();
-      await button("분실 신고", modal).click();
+      await button("분실 신고", moleSlot).click();
       assert.equal(await modal.locator("textarea").count(), 0);
       assert.equal(await button("분실 신고하기", modal).isDisabled(), true);
       await modal.getByRole("radio", { name: description }).check();
@@ -564,6 +587,20 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("처리 완료").click();
     await confirmOperation("문의 완료");
     await button("처리 완료").waitFor({ state: "hidden" });
+    await link("내 우산 대여·반납").click();
+    await page.waitForURL("**/main");
+    await button("우산 대여하기").click();
+    await button("우산 #01 대여하기").click();
+    await button("대여하기", modal).click();
+    await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
+    await link("마이페이지로 이동").click();
+    await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
+    await button("반납하기").click();
+    await button("반납하기", modal).click();
+    await page.getByRole("heading", { name: "우산 대여가 가능해요!" }).waitFor();
+    await link("관리자 페이지").click();
+    await page.waitForURL("**/admin");
+    await page.getByRole("heading", { name: "우산 대여 관리자 페이지" }).waitFor();
     await page.evaluate(async () => {
       const login = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "s00000@gsm.hs.kr", password: "test123!" }) });
