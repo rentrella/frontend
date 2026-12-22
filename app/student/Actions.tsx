@@ -4,6 +4,7 @@ import { api, errorMessage } from "../lib/api";
 import { device, lockReasons, lossCategories, type LossCategory, type Slot } from "../lib/models";
 import { Dialog, Notice } from "../ui";
 import { notify } from "../Toast";
+import { loadPushConfig, unregisterWebPush } from "../lib/web-push";
 import { moleName, MolePortrait } from "./Umbrellas";
 
 export type Action =
@@ -28,6 +29,8 @@ export function LogoutDialog({ close }: { close: () => void }) {
       <button className="primary" disabled={busy} onClick={async () => {
         setBusy(true);
         try {
+          // Remove this browser's registration while the session is still valid.
+          await loadPushConfig().then(unregisterWebPush).catch(() => {});
           await api("auth/logout", "POST");
           notify("로그아웃했어요.");
           router.replace("/login");

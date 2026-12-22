@@ -10,6 +10,7 @@ import { type Availability, type Profile, type Rental, type Slot } from "../lib/
 import { UmbrellaList, WeatherScene } from "./Umbrellas";
 import type { AccountTab } from "./Account";
 import StandardHome from "./StandardHome";
+import WebPush from "./WebPush";
 import type { Action } from "./Actions";
 import "./student-scene.css";
 
@@ -91,7 +92,9 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
         onClick={() => { if (data.rental.rentalId != null) open({ type: "loss", id: data.rental.rentalId }); }}>분실 신고</button>}
     </div> : undefined} />;
 
+  const push = <WebPush enabled={data?.profile?.notificationsEnabled} />;
   if (!account && !mole) return <main>
+    {push}
     <Notice error>{error}</Notice><Notice error>{slots.error}</Notice>
     {message && <Notice>{message}</Notice>}
     <StandardHome navigation={standardNavigation} returning={returning} rental={rental}
@@ -110,6 +113,10 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
       {account && !action && failure && <Notice error>{failure}</Notice>}
       {account && data.profile ? <Account tab={tab} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
         notificationsBusy={busy} setNotifications={enabled => {
+          if (enabled) {
+            sessionStorage.removeItem("rentrella-push-dismissed");
+            window.dispatchEvent(new Event("rentrella-enable-web-push"));
+          }
           void submit("profile/notifications", "PATCH", { enabled }, enabled ? "알림을 켰어요." : "알림을 껐어요.");
         }} /> :
         mole ? <UmbrellaList rental={rental!} slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
@@ -137,6 +144,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   </main>;
 
   return <>
+    {push}
     {standardNavigation}
     <main className="account-page">
       {content}
