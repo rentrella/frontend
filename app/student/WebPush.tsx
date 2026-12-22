@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Alarm } from "../lib/models";
 import { readResource } from "../lib/resource-cache";
 import { loadProfile, studentAge } from "./student-data";
 import { loadPushConfig, pushSupported, registerWebPush, unregisterWebPush, type PushConfig } from "../lib/web-push";
 import { notify } from "../Toast";
 import { Dialog } from "../ui";
 
-export default function WebPush({ enabled }: { enabled?: boolean }) {
+export default function WebPush({ enabled, alarms, refresh }: {
+  enabled?: boolean; alarms?: Alarm[]; refresh: () => Promise<void>;
+}) {
   const [settings, setSettings] = useState<PushConfig>();
   const [preference, setPreference] = useState<boolean>();
   const [permission, setPermission] = useState<NotificationPermission>();
   const [dismissed, setDismissed] = useState(true);
+  const observed = useRef<Set<number> | null>(null);
 
   useEffect(() => {
     const reopen = () => {
@@ -26,22 +30,36 @@ export default function WebPush({ enabled }: { enabled?: boolean }) {
   }, []);
 
   useEffect(() => {
+    if (enabled !== undefined) return;
     let active = true;
-    if (!pushSupported()) return;
-    void loadPushConfig().then(async config => {
-      if (!active || !config) return;
-      setPermission(Notification.permission);
-      setDismissed(sessionStorage.getItem("rentrella-push-dismissed") === "1");
-      setSettings(config);
-      if (enabled === undefined) {
-        const profile = await readResource(loadProfile, studentAge);
-        if (active) setPreference(profile.notificationsEnabled);
-      }
+    void readResource(loadProfile, studentAge).then(profile => {
+      if (active) setPreference(profile.notificationsEnabled);
     }).catch(() => {});
     return () => { active = false; };
   }, [enabled]);
 
+  useEffect(() => {
+    let active = true;
+    if (!pushSupported()) return;
+    void loadPushConfig().then(config => {
+      if (!active || !config) return;
+      setPermission(Notification.permission);
+      setDismissed(sessionStorage.getItem("rentrella-push-dismissed") === "1");
+      setSettings(config);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const allowed = enabled ?? preference;
+  useEffect(() => {
+    if (!alarms || document.hidden || allowed === undefined) return;
+    const seen = observed.current;
+    observed.current = new Set(alarms.map(item => item.id));
+    if (!allowed || !seen) return;
+    const incoming = alarms.filter(item => !item.read && !seen.has(item.id));
+    if (incoming.length === 1) notify(incoming[0].message);
+    else if (incoming.length > 1) notify(`새 알림 ${incoming.length}개가 도착했어요.`);
+  }, [alarms, allowed]);
   useEffect(() => {
     if (!settings || allowed === undefined || !pushSupported()) return;
     if (!allowed) {
@@ -54,6 +72,10 @@ export default function WebPush({ enabled }: { enabled?: boolean }) {
     void registerWebPush(settings).then(({ messaging, sdk, registration }) => {
       if (!active) return;
       unsubscribe = sdk.onMessage(messaging, payload => {
+        if (!document.hidden) {
+          void refresh();
+          return;
+        }
         const title = payload.notification?.title || "렌트렐라 알림";
         const body = payload.notification?.body || payload.data?.body || "새 알림이 도착했어요.";
         void registration.showNotification(title, { body, icon: "/design/logo.svg", data: { rentrella: true } })
@@ -61,7 +83,7 @@ export default function WebPush({ enabled }: { enabled?: boolean }) {
       });
     }).catch(() => { if (active) notify("브라우저 알림을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.", true); });
     return () => { active = false; unsubscribe?.(); };
-  }, [settings, allowed, permission]);
+  }, [settings, allowed, permission, refresh]);
 
   function close() {
     setDismissed(true);

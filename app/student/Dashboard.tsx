@@ -8,7 +8,7 @@ import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { type Profile, type Rental } from "../lib/models";
-import { loadAlerts, loadMain, loadStudent, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
+import { alertAge, loadAlerts, loadMain, loadStudent, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
 import { UmbrellaList, WeatherScene } from "./Umbrellas";
 import type { AccountTab } from "./Account";
 import StandardHome from "./StandardHome";
@@ -39,7 +39,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   }>(
     account ? loadStudent : loadMain, studentAge, true, studentAge, account ? undefined : initialRental);
   const slots = useResource(loadSlots, studentAge, !account, studentAge);
-  const alerts = useResource(loadAlerts, studentAge, !account, studentAge);
+  const alerts = useResource(loadAlerts, alertAge, true, alertAge);
   const unreadAlerts = alerts.data?.some(alert => !alert.read) ?? false;
   const hasData = data !== undefined;
   useEffect(() => {
@@ -87,9 +87,10 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
       setAction(null);
       await Promise.all([reload(), ...(!account ? [slots.reload()] : [])]);
     } catch (err) {
-      const detail = errorMessage(err);
-      setFailure(err instanceof Error && "status" in err && err.status === 409
-        ? "현재 상태가 변경되어 요청을 처리할 수 없어요. 화면을 새로고침한 뒤 확인해 주세요." : detail);
+      setFailure(errorMessage(err));
+      if (err instanceof Error && "status" in err && err.status === 409 && path.startsWith("umbrella/")) {
+        void Promise.all([reload(), ...(!account ? [slots.reload()] : [])]);
+      }
     } finally {
       setBusy(false);
       setReturning(false);
@@ -120,7 +121,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
         onClick={() => { if (data.rental.rentalId != null) open({ type: "loss", id: data.rental.rentalId }); }}>분실 신고</button>}
     </div> : undefined} />;
 
-  const push = <WebPush enabled={data?.profile?.notificationsEnabled} />;
+  const push = <WebPush enabled={data?.profile?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} />;
   if (!account && !mole) return <main>
     {push}
     <Notice error>{error}</Notice><Notice error>{slots.error}</Notice>
@@ -140,7 +141,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {data && <>
       {message && <Notice>{message}</Notice>}
       {account && !action && failure && <Notice error>{failure}</Notice>}
-      {account && data.profile ? <Account tab={tab} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
+      {account && data.profile ? <Account tab={tab} alerts={alerts} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
         notificationsBusy={busy} setNotifications={enabled => {
           if (enabled) {
             sessionStorage.removeItem("rentrella-push-dismissed");
@@ -157,6 +158,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
 
   if (!account) return <main>
+    {push}
     <WeatherScene initialWeather={initialWeather} navigation={
       <nav className="mole-cloud-nav" aria-label="학생 메뉴">
         <Link href="/main" aria-label="Rentrella 기본 화면" className="mole-cloud mole-cloud-brand">

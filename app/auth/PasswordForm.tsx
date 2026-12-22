@@ -125,9 +125,11 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           setBusy(null);
         }
       }}>
+        {fromSettings && profile.error && <Notice error>{profile.error}</Notice>}
         <Field label="이메일" value={displayedEmail} readOnly={fromSettings} onChange={value => {
           setEmail(value); setCode(""); setSentTo(""); setError(""); setEmailBlurred(false);
-        }} type="email" autoComplete="email" disabled={!!busy || (fromSettings && !profile.data)} placeholder="이메일을 입력해 주세요" autoFocus={!fromSettings}
+        }} type="email" autoComplete="email" disabled={!!busy || (fromSettings && !profile.data)}
+          placeholder={fromSettings ? profile.error ? "계정 이메일을 불러오지 못했어요" : "계정 이메일 확인 중…" : "이메일을 입력해 주세요"} autoFocus={!fromSettings}
           onBlur={() => setEmailBlurred(true)} error={emailMessage}
           hint={sent && <span className="text-[#16a34a]" role="status">✓ 인증번호를 보냈어요. 메일을 확인해 주세요.</span>} />
         {fromSettings && <Notice error>{profile.error}</Notice>}

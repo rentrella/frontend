@@ -339,8 +339,8 @@ body:has(.standard-sections, .account-page, .student-scene) .rental-confirm:not(
 .loss-report-button:focus-visible { outline: 2px solid #b93529; outline-offset: 2px; }
 .loss-report-button:disabled { opacity: .55; }
 .standard-slot h3 { font-size: 1.25rem; font-weight: 800; }
-.standard-slot p { flex: 1; }
-.standard-slot .primary { min-height: 38px; padding: 6px; font-size: .88rem; }
+.standard-slot p { flex: 1; min-height: 0; overflow: hidden; overflow-wrap: anywhere; }
+.standard-slot .primary { flex-shrink: 0; min-height: 38px; padding: 6px; font-size: .88rem; }
 .standard-sections .standard-slot .primary:not(:disabled) {
   color: var(--white);
   text-shadow: 0 1px 2px #173859b3;

@@ -3,6 +3,7 @@ import { prepareResource, readResource, resourceDependsOn } from "../lib/resourc
 import type { Alarm, Availability, Inquiry, LossReport, Profile, Rental, Slot } from "../lib/models";
 
 export const studentAge = 60_000;
+export const alertAge = 10_000;
 export const weatherAge = 600_000;
 export type Weather = { weather_code: number; temperature_2m: number; precipitation?: number | null };
 export type WeatherSeed = { value: Weather; updatedAt: number };
