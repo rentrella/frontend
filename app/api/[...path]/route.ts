@@ -12,7 +12,7 @@ const endpoints = {
   PATCH: ["profile/notifications", "alarm/:id/read", "alarm/read", "admin/lock/all",
     "admin/inquiry/complete", "admin/rentals/:id/overdue", "admin/umbrella/loss-reports/:id"],
   PUT: ["admin/inquiry/:id/answer"],
-  DELETE: ["alarm/read", "alarm/push-tokens"],
+  DELETE: ["alarm/read", "alarm/push-tokens", "auth/account"],
 };
 
 async function handle(request: Request, context: { params: Promise<{ path: string[] }> }) {

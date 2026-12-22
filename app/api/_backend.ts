@@ -71,7 +71,7 @@ export async function proxyBackend(
   const deviceRequest = path.startsWith("/api/commands/");
   if (deviceRequest) {
     if (!deviceKey?.trim()) return failure(401, "기기 인증이 필요합니다.");
-  } else if (!path.startsWith("/auth/")) {
+  } else if (!path.startsWith("/auth/") || path === "/auth/account") {
     token ??= jar.get("rentrella-access")?.value;
     if (!token) return failure(401, "로그인이 필요합니다.");
   }
@@ -128,7 +128,7 @@ export async function proxyBackend(
       else jar.delete("rentrella-remember");
       return NextResponse.json({ role: claims(payload.accessToken).role ?? "USER" });
     }
-    if (path === "/auth/password/reset") clearSession();
+    if (path === "/auth/password/reset" || (path === "/auth/account" && method === "DELETE")) clearSession();
     if (response.status === 204 || (!text && response.status === 202)) {
       return new NextResponse(null, { status: response.status });
     }
