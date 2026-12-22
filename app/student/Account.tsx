@@ -229,7 +229,7 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
     </div>
     <dl className="account-fields">
       {active ? <>
-        <div><dt>반납 기한</dt><dd>{rental.dueAt ? dateTime(rental.dueAt) : "—"}</dd></div>
+        <div data-time-field="deadline"><dt>반납 기한</dt><dd>{rental.dueAt ? dateTime(rental.dueAt) : "—"}</dd></div>
         <RentalTime dueAt={rental.dueAt} />
       </> : unavailable ? <div><dt>대여 불가 사유</dt><dd>{rental.unavailableReason || (rental.locked ? "계정의 대여가 제한되었어요." : "대여 가능한 우산이 없어요.")}</dd></div> : <>
         <div><dt>대여 가능 우산</dt><dd>{rental.availableCount}개</dd></div>
