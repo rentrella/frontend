@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
@@ -18,6 +18,15 @@ import "./student-scene.css";
 const Account = dynamic(() => import("./Account"), { loading: () => <p className="caption" role="status">계정 정보를 준비하고 있어요.</p> });
 const Actions = dynamic(() => import("./Actions"));
 
+function prepareActions() {
+  void import("./Actions").catch(() => {});
+}
+
+function prepareAccountScreen() {
+  prepareAccount();
+  void import("./Account").catch(() => {});
+}
+
 export type OpenAction = (action: Action) => void;
 
 export default function Dashboard({ account = false, mole = false, tab = "profile", initialWeather }: {
@@ -28,10 +37,25 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   }>(
     account ? loadStudent : loadMain, studentAge, true, studentAge);
   const slots = useResource(loadSlots, studentAge, !account, studentAge);
+  const hasData = data !== undefined;
+  useEffect(() => {
+    if (!hasData) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const warm = () => {
+      prepareActions();
+      if (!account) prepareAccountScreen();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 800);
+    return () => window.clearTimeout(id);
+  }, [account, hasData]);
   function prepareMyPage() {
     if (!data) return;
-    prepareAccount();
-    void import("./Account").catch(() => {});
+    prepareAccountScreen();
   }
   const rental = data && !account && slots.data
     ? { ...data.rental, availableCount: slots.data.availableCount } : data?.rental;
@@ -70,7 +94,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
   const standardNavigation = <Header href="/main" logo="main-logo" compact>
       <nav className="flex flex-wrap justify-end gap-1.5 sm:gap-2" aria-label="학생 메뉴">
-        <button type="button" className="outline-action max-sm:px-2" onClick={() => open({ type: "inquiry" })}>문의하기</button>
+        <button type="button" className="outline-action max-sm:px-2" onPointerEnter={prepareActions}
+          onFocus={prepareActions} onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>문의하기</button>
         {account
           ? <Link href="/main" className="outline-action max-sm:px-2">메인으로</Link>
           : <Link href="/mypage" aria-label="마이페이지로 이동" className="outline-action max-sm:px-2"
@@ -127,7 +152,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
           <Icon name="wordmark" className="mole-cloud-wordmark" />
         </Link>
         <div className="mole-cloud-actions">
-          <button type="button" className="mole-cloud" onClick={() => open({ type: "inquiry" })}>
+          <button type="button" className="mole-cloud" onPointerEnter={prepareActions} onFocus={prepareActions}
+            onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
             <Icon name="chat" className="size-4" />문의하기
           </button>
           <Link href="/mypage" aria-label="마이페이지로 이동" className="mole-cloud"
