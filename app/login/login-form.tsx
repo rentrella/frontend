@@ -78,7 +78,7 @@ export default function LoginForm() {
             <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
             로그인 유지
           </label>
-          <Link href="/reset-password" className="action-link max-sm:py-2">비밀번호를 잊었어요</Link>
+          <Link href="/reset-password" className="action-link max-sm:py-2">비밀번호 찾기</Link>
         </div>
         <div className="auth-bottom">
           <button className="primary auth-submit hidden sm:inline-flex" disabled={busy || !!(validate && (emailError || !password))}>
