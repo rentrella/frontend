@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, errorMessage } from "../lib/api";
 import { device, lockReasons, lossCategories, type LossCategory, type Slot } from "../lib/models";
@@ -43,10 +43,10 @@ export function LogoutDialog({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-export default function Actions({ action, close, submit, busy, failure, inquiryActions, mole = false }: {
+export default function Actions({ action, close, submit, busy, failure, mole = false }: {
   action: Action; close: () => void;
   submit: (path: string, method: "POST" | "PATCH", body: unknown, success: string) => Promise<void>;
-  busy: boolean; failure: string; inquiryActions?: ReactNode; mole?: boolean;
+  busy: boolean; failure: string; mole?: boolean;
 }) {
   const [content, setContent] = useState("");
   const [slot, setSlot] = useState(() => action.type === "issue" ? action.slots[0].deviceId : 0);
@@ -58,7 +58,6 @@ export default function Actions({ action, close, submit, busy, failure, inquiryA
   return <Dialog wide={type === "inquiry" || type === "issue"} appearance={rentalAction && mole ? "scroll" : undefined}
     title={rentalAction && mole ? `${moleName(rentalAction.id)}의 우산을 ${type === "rent" ? "빌리겠습니까?" : "돌려주시겠습니까?"}` : titles[type]}
     onClose={close} busy={busy}>
-    {inquiryActions}
     {rentalAction && <div className={mole ? "mole-scroll-content" : undefined}>
       {!mole && <p className="mb-4">{device(rentalAction.id)}을 {type === "rent" ? "대여" : "반납"}하시겠어요?</p>}
       <div className={mole ? "mole-scroll-actions" : "grid grid-cols-2 gap-2"}>

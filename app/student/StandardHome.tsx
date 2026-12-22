@@ -59,6 +59,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
   const kind = weatherOverride ?? (weather ? getWeatherKind(weather.weather_code) : "cloudy");
   const particleCount = precipitationParticles(kind, weather?.precipitation, weatherOverride !== null);
   const lockedUntilRef = useRef(0);
+  const stage = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<0 | 1>(0);
   const skyHeading = useRef<HTMLHeadingElement>(null);
   const inventoryHeading = useRef<HTMLHeadingElement>(null);
@@ -67,14 +68,16 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     if (keyboard) requestAnimationFrame(() => (next === 0 ? skyHeading : inventoryHeading).current?.focus({ preventScroll: true }));
   }
   useEffect(() => {
-    let touchStart: number | undefined;
+    const sceneRoot = stage.current;
+    let touchStart: Touch | undefined;
 
     const move = (direction: number) => {
       if (performance.now() < lockedUntilRef.current || document.querySelector("dialog[open]")) return false;
       if (direction > 0 && screen === 0) setScreen(1);
       else if (direction < 0 && screen === 1) setScreen(0);
       else return false;
-      lockedUntilRef.current = performance.now() + 980;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      lockedUntilRef.current = performance.now() + (reducedMotion ? 180 : 980);
       return true;
     };
 
@@ -85,22 +88,28 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
       move(event.deltaY);
     };
     const rememberTouch = (event: TouchEvent) => {
-      touchStart = event.touches.length === 1 ? event.touches[0].clientY : undefined;
+      touchStart = event.touches.length === 1 ? event.touches[0] : undefined;
     };
     const finishTouch = (event: TouchEvent) => {
       if (touchStart === undefined) return;
-      const distance = touchStart - event.changedTouches[0].clientY;
+      const start = touchStart;
       touchStart = undefined;
-      if (Math.abs(distance) >= 32) move(distance);
+      const end = Array.from(event.changedTouches).find(touch => touch.identifier === start.identifier);
+      if (!end) return;
+      const distance = start.clientY - end.clientY;
+      if (Math.abs(distance) >= 32 && Math.abs(distance) > Math.abs(start.clientX - end.clientX)) move(distance);
     };
+    const cancelTouch = () => { touchStart = undefined; };
 
     window.addEventListener("wheel", wheel, { passive: false });
-    window.addEventListener("touchstart", rememberTouch, { passive: true });
-    window.addEventListener("touchend", finishTouch, { passive: true });
+    sceneRoot?.addEventListener("touchstart", rememberTouch, { passive: true });
+    sceneRoot?.addEventListener("touchend", finishTouch, { passive: true });
+    sceneRoot?.addEventListener("touchcancel", cancelTouch, { passive: true });
     return () => {
       window.removeEventListener("wheel", wheel);
-      window.removeEventListener("touchstart", rememberTouch);
-      window.removeEventListener("touchend", finishTouch);
+      sceneRoot?.removeEventListener("touchstart", rememberTouch);
+      sceneRoot?.removeEventListener("touchend", finishTouch);
+      sceneRoot?.removeEventListener("touchcancel", cancelTouch);
     };
   }, [screen]);
 
@@ -108,7 +117,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     slots.some(slot => slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId));
   const canRent = !disabled && !rental.hasRental && !rental.locked && rental.status === "AVAILABLE";
 
-  return <>{navigation}<div className="standard-sections" data-screen={screen} data-weather={kind}
+  return <>{navigation}<div ref={stage} className="standard-sections" data-screen={screen} data-weather={kind}
     data-scene-quality={scene.light ? "light" : "full"} data-scene-paused={scene.paused || undefined}>
     <Precipitation kind={kind} count={particleCount} />
     <div className="reference-sky" aria-hidden="true">
