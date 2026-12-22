@@ -53,8 +53,10 @@ export default function ToastHost() {
   }, [target]);
   useEffect(() => {
     const element = layer.current;
-    if (!element) return;
-    if (messages.length && !element.matches(":popover-open")) element.showPopover();
+    if (!element?.isConnected) return;
+    if (messages.length && !element.matches(":popover-open")) {
+      try { element.showPopover(); } catch { /* The portal may have moved during navigation. */ }
+    }
     else if (!messages.length && element.matches(":popover-open")) element.hidePopover();
   }, [messages, target]);
   if (!target) return null;

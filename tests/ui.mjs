@@ -4,6 +4,10 @@ import { chromium } from "playwright";
 export async function checkUI(origin, webRoutes) {
   const browser = await chromium.launch({ headless: true, channel: process.env.TEST_BROWSER });
   try {
+    if (process.env.TEST_PUSH_ONLY) {
+      await checkPushUI(browser, origin);
+      return;
+    }
     const page = await browser.newPage({ viewport: { width: 1440, height: 1024 }, locale: "ko-KR" });
     page.setDefaultTimeout(8000);
     const errors = [];
@@ -382,9 +386,46 @@ export async function checkUI(origin, webRoutes) {
     // Alerts are marked in bulk when leaving the tab.
     assert.equal(covered.has("PATCH /alarm/:id/read"), false);
     assert.equal(covered.delete("GET /session"), true, "프론트 세션 확인 경로를 사용해야 합니다.");
-    assert.deepEqual(covered, new Set(webRoutes.filter(route => route !== "PATCH /alarm/:id/read")));
+    assert.equal(covered.delete("GET /push-config"), true, "웹 푸시 설정을 확인해야 합니다.");
+    assert.deepEqual(covered, new Set(webRoutes.filter(route =>
+      route !== "PATCH /alarm/:id/read" && !route.endsWith("/alarm/push-tokens"))));
     console.log("UI requested " + covered.size + " web routes successfully.");
+
+    await checkPushUI(browser, origin);
   } finally {
     await browser.close();
   }
+}
+
+async function checkPushUI(browser, origin) {
+    const pushPage = await browser.newPage({ locale: "ko-KR" });
+    const errors = [];
+    pushPage.on("pageerror", error => errors.push(error.message));
+    await pushPage.route("**/api/push-config", route => route.fulfill({ json: {
+      configured: true, config: { apiKey: "test", projectId: "test", messagingSenderId: "123", appId: "test" },
+      vapidKey: "test",
+    } }));
+    await pushPage.addInitScript(() => {
+      Object.defineProperty(Notification, "permission", { configurable: true, value: "default" });
+      Object.defineProperty(Notification, "requestPermission", { configurable: true, value: async () => {
+        document.documentElement.dataset.permissionRequested = "yes";
+        return "denied";
+      } });
+      window.addEventListener("rentrella-toast", event => {
+        document.documentElement.dataset.lastPushToast = event.detail.text;
+      });
+    });
+    await pushPage.goto(origin + "/login");
+    await pushPage.getByLabel("이메일", { exact: true }).fill("s00000@gsm.hs.kr");
+    await pushPage.getByLabel("비밀번호", { exact: true }).fill("test123!");
+    await pushPage.getByRole("button", { name: "로그인 하기" }).click();
+    const pushDialog = pushPage.getByRole("dialog", { name: "브라우저 알림 받기" });
+    await pushDialog.waitFor();
+    await pushDialog.getByRole("button", { name: "알림 허용" }).click();
+    await pushPage.waitForFunction(() =>
+      document.documentElement.dataset.lastPushToast === "브라우저 설정에서 알림 권한을 허용해 주세요.");
+    await pushDialog.waitFor({ state: "hidden" });
+    assert.deepEqual(errors, []);
+    await pushPage.close();
+    console.log("Browser push permission denial OK.");
 }

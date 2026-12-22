@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 
-// Controller mappings from rentrella/backend 22dbf248, excluding web push.
+// Controller mappings from rentrella/backend, including web push registration.
 const routes = (await readFile(new URL("./backend-routes.txt", import.meta.url), "utf8"))
   .trim().split(/\r?\n/).map(route => route.replace(/\{\w+\}/g, ":id"));
 const covered = new Set();
@@ -132,6 +132,7 @@ const backend = createServer(async (req, res) => {
       resolvedAt: body.status === "RESOLVED" ? rentedAt : null }));
   }
   if (path === "/alarm") return send(alarms);
+  if (path === "/alarm/push-tokens") return body.token ? send(null, 204) : send({}, 400);
   if (path === "/alarm/read" || path === "/alarm/5/read") {
     if (req.method === "DELETE") alarms = alarms.filter(a => !a.read);
     else for (const alarm of alarms) if (path === "/alarm/read" || alarm.id === 5) alarm.read = true;
@@ -252,6 +253,10 @@ try {
   await check("GET", "admin/umbrella/loss-reports", 403);
   await check("POST", "inquiry", 200, { content: "test" });
   await check("PATCH", "profile/notifications", 200, { enabled: true });
+  await check("POST", "alarm/push-tokens", 204, { token: "test-push-token" });
+  assert.deepEqual(last.body, { token: "test-push-token" });
+  await check("DELETE", "alarm/push-tokens", 204, { token: "test-push-token" });
+  assert.deepEqual(last.body, { token: "test-push-token" });
   await check("PATCH", "alarm/5/read", 204);
   await check("PATCH", "alarm/read", 204);
   await check("DELETE", "alarm/read", 204);

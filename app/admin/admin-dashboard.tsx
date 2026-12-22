@@ -8,6 +8,7 @@ import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCatego
   type Inquiry, type LossCategory, type LossReport, type Profile, type Slot } from "../lib/models";
 import { useResource } from "../lib/use-resource";
 import { LogoutDialog } from "../student/Actions";
+import WebPush from "../student/WebPush";
 import { Icon, Notice } from "../ui";
 import { OperationDialog, type Late, type Operation, type RentalEvent, type RentalLog } from "./operations";
 
@@ -69,6 +70,7 @@ export default function AdminDashboard() {
   const open: Open = op => { setMessage(""); setOperation(op); };
 
   return <main className="mx-auto grid min-h-screen w-full max-w-[1440px] grid-cols-1 content-start gap-6 bg-gradient-to-br from-[#f7fbff] to-[#eef6fd] p-4 text-[#111827] lg:grid-cols-[222px_minmax(0,1fr)] lg:px-6 lg:py-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8 xl:pr-10">
+    <WebPush />
     <aside className="flex min-w-0 flex-col gap-6 rounded-[32px] bg-gradient-to-b from-[#f0f9ff] to-white p-5 lg:self-start lg:sticky lg:top-6 lg:max-h-[calc(100dvh-52px)] lg:min-h-[min(1164px,calc(100dvh-52px))] lg:overflow-auto xl:px-6 xl:py-9">
       <Link href="/main" className="flex items-center gap-3 lg:mb-4">
         <Icon name="admin-app" className="size-12" />
