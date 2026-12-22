@@ -91,7 +91,8 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     };
   }, [screen]);
 
-  const hasAvailableSlot = slots.some(slot => slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId));
+  const hasAvailableSlot = slotsLoading ? rental.availableCount > 0 :
+    slots.some(slot => slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId));
   const canRent = !disabled && !rental.hasRental && !rental.locked && rental.status === "AVAILABLE";
 
   return <>{navigation}<div className="standard-sections" data-screen={screen} data-weather={kind}>

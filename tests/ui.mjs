@@ -112,7 +112,9 @@ export async function checkUI(origin, webRoutes) {
     await login("s00000@gsm.hs.kr");
     try {
       await page.getByRole("heading", { name: "현재 대여 가능" }).waitFor();
-      await page.getByText("대여 상태를 확인하고 있어요.").waitFor();
+      // The server-provided rental state remains visible while browser reads are held.
+      await page.getByText("우산 대여가 가능해요!").waitFor();
+      await page.locator(".standard-weather strong").filter({ hasText: "10" }).waitFor();
       assert.equal(documentNavigations, documentsBeforeLogin, "로그인 이동은 클라이언트 라우팅을 사용해야 합니다.");
       releaseRental();
       await page.locator(".standard-weather strong").filter({ hasText: "10" }).waitFor();
@@ -124,7 +126,9 @@ export async function checkUI(origin, webRoutes) {
     await page.getByRole("heading", { name: "우산 목록" }).waitFor();
     const serverHome = await page.request.get(origin + "/main");
     assert.equal(serverHome.status(), 200);
-    assert.match(await serverHome.text(), /현재 날씨/, "첫 HTML에 서버 날씨가 포함되어야 합니다.");
+    const homeHtml = await serverHome.text();
+    assert.match(homeHtml, /현재 날씨/, "첫 HTML에 서버 날씨가 포함되어야 합니다.");
+    assert.match(homeHtml, /우산 대여가 가능해요!/, "첫 HTML에 대여 상태가 포함되어야 합니다.");
     await snapshot("standard-main");
     const inventory = page.locator(".standard-inventory");
     const header = page.locator(".student-compact-header");

@@ -1,6 +1,7 @@
 import Dashboard from "../../student/Dashboard";
-import { initialWeather } from "../../student/weather-server";
+import { initialHome } from "../../student/home-server";
 
 export default async function MoleThemePage() {
-  return <Dashboard mole initialWeather={await initialWeather()} />;
+  const { weather, rental } = await initialHome();
+  return <Dashboard mole initialWeather={weather} initialRental={rental} />;
 }
