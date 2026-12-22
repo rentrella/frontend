@@ -18,14 +18,14 @@ export type Operation =
   | { type: "message"; userId?: number; text?: string }
   | { type: "ban"; userId?: number }
   | { type: "all"; locked: boolean }
-  | { type: "open" | "lock"; slot: Slot }
+  | { type: "open" | "close" | "lock"; slot: Slot }
   | { type: "review" | "remind"; item: Late }
   | { type: "answer" | "complete"; item: Inquiry }
   | { type: "loss"; item: LossReport };
 
 const titles = {
   sync: "학생 정보 동기화", message: "수동 메시지 전송", ban: "학생 대여 제한",
-  all: "전체 잠금 설정", open: "우산 칸 열기", lock: "우산 칸 잠금 설정",
+  all: "전체 잠금 설정", open: "우산 칸 강제 열기", close: "우산 칸 강제 닫기", lock: "우산 칸 잠금 설정",
   review: "연체 처리 기록", remind: "반납 알림 전송", answer: "문의 답변", complete: "문의 완료", loss: "분실 신고 처리",
 };
 
@@ -42,6 +42,7 @@ async function perform(op: Operation, data: FormData) {
     case "ban": await api("admin/lock/user", "PATCH", { userId, endBanned: value("date") }); break;
     case "all": await api("admin/lock/all", "PATCH", { locked: op.locked }); break;
     case "open": await api("admin/open", "PATCH", { deviceId: op.slot.deviceId }); break;
+    case "close": await api("admin/close", "PATCH", { deviceId: op.slot.deviceId }); break;
     case "lock":
       if (op.slot.status === "LOCKED") {
         await api("admin/lock/umbrella", "PATCH", { deviceId: op.slot.deviceId, locked: false });
@@ -92,7 +93,8 @@ export function OperationDialog({ operation: op, close, done }: {
       </label>}
       {type === "all" && <p>{op.locked ? "사용 가능한 칸을 모두 잠급니다. 대여 중인 칸은 반납 후 잠깁니다." :
         "개별 고장·점검 잠금을 포함해 모든 칸의 잠금을 해제합니다."}</p>}
-      {type === "open" && <p>{device(op.slot.deviceId)} 칸을 지금 열까요? 이 칸의 대기 중인 명령이 취소됩니다.</p>}
+      {type === "open" && <p>{device(op.slot.deviceId)} 칸을 지금 열까요? 대여 중이거나 잠긴 칸도 열리며, 강제로 닫기 전까지 자동으로 닫히지 않습니다. 이 칸의 대기 중인 명령은 취소됩니다.</p>}
+      {type === "close" && <p>{device(op.slot.deviceId)} 칸을 지금 닫을까요? 대여 중이거나 잠긴 칸도 닫히며, 대여 상태는 바뀌지 않습니다. 이 칸의 대기 중인 명령은 취소됩니다.</p>}
       {type === "lock" && <p>{device(op.slot.deviceId)} 칸의 잠금을 {op.slot.status === "LOCKED" ? "해제" : "설정"}할까요?</p>}
       {type === "lock" && op.slot.status !== "LOCKED" &&
         <label className="block">잠금 사유<select name="reason" className="control mt-2">

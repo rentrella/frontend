@@ -515,8 +515,12 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("잠금 해제", firstSlot).click();
     await button("우산 칸 잠금 설정", modal).click();
     await firstSlot.getByText("대여 가능합니다.").waitFor();
-    await button("강제 열림").click();
-    await confirmOperation("우산 칸 열기");
+    // 대여 중인 칸도 강제로 열고 닫을 수 있어야 한다.
+    const rentedSlot = page.getByRole("article").filter({ hasText: "반납 기한이 지났습니다." });
+    await button("강제 열림", rentedSlot).click();
+    await confirmOperation("우산 칸 강제 열기");
+    await button("강제 닫힘", rentedSlot).click();
+    await confirmOperation("우산 칸 강제 닫기");
     await button("전체 잠금").click();
     await confirmOperation("전체 잠금 설정");
     await button("전체 해제").click();

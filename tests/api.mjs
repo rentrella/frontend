@@ -163,7 +163,7 @@ const backend = createServer(async (req, res) => {
       lockReason: body.reason ?? null, lockNote: body.note ?? null });
     return send({ status: "success" });
   }
-  if (["/admin/lock/all", "/admin/lock/user", "/admin/open"].includes(path)) return send({ status: "success" });
+  if (["/admin/lock/all", "/admin/lock/user", "/admin/open", "/admin/close"].includes(path)) return send({ status: "success" });
   return send({ msg: "Unexpected upstream request" }, 404);
 });
 backend.listen(0, "127.0.0.1");
@@ -281,6 +281,9 @@ try {
   await check("PATCH", "admin/open?deviceId=2", 400, { deviceId: 3 }, null);
   await check("PATCH", "admin/open", 400, { deviceId: 0 }, null);
   await check("PATCH", "admin/open", 200, { deviceId: 2 });
+  assert.deepEqual(last.body, { deviceId: 2 });
+  await check("PATCH", "admin/close", 400, null, null);
+  await check("PATCH", "admin/close", 200, { deviceId: 2 });
   assert.deepEqual(last.body, { deviceId: 2 });
   await check("POST", "umbrella/slots/2/lock", 200, { reason: "BROKEN", note: "점검 중" });
   assert.equal((await check("GET", "umbrella/slots", 200))[1].message, "점검 중");

@@ -162,7 +162,7 @@ export default function AdminDashboard() {
           <p className="mt-2 mb-3 text-[13px] text-[#4b5563]">하드웨어 수동 조절</p>
           <div className="grid gap-3 text-left text-sm font-semibold">
             <button className="flex items-center justify-between rounded-[18px] bg-[#f7fbff] px-5 py-4" onClick={() => navigate("잠금 제어")}>
-              우산 칸 잠금·열기<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">관리</span>
+              우산 칸 잠금·열기·닫기<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">관리</span>
             </button>
             <button className="flex items-center justify-between rounded-[18px] bg-[#f7fbff] px-5 py-4" onClick={() => open({ type: "ban" })}>
               학생 지정 잠금<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">설정</span>
@@ -199,6 +199,7 @@ export default function AdminDashboard() {
           <div className="flex flex-wrap gap-2">
             <button className={action} disabled={slot.status === "RENTED"} onClick={() => open({ type: "lock", slot })}>{slot.status === "LOCKED" ? "잠금 해제" : "잠금"}</button>
             <button className={action} onClick={() => open({ type: "open", slot })}>강제 열림</button>
+            <button className={action} onClick={() => open({ type: "close", slot })}>강제 닫힘</button>
           </div>
         </article>)}
         {!slots.length && <p className={card + " col-span-full caption"}>등록된 우산 칸이 없어요.</p>}
