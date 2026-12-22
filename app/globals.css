@@ -209,8 +209,9 @@ body:has(dialog[open]) { overflow: hidden; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 :root {
-  --rental-active: var(--g-1);
-  --rental-active-soft: var(--g-3);
+  --rental-active: #326b39;
+  --rental-active-soft: #d5f1d8;
+  --rental-active-light: #bcebc1;
   --rental-late: var(--r-1);
   --rental-late-soft: var(--r-3);
   --time-start: var(--sub-d-4);
@@ -221,7 +222,7 @@ body:has(dialog[open]) { overflow: hidden; }
 [data-rental-icon="OVERDUE"] { background-color: var(--rental-late); }
 [data-time-status="renting"] dd { color: var(--rental-active); }
 [data-time-status="overdue"] dd { color: var(--rental-late); }
-.standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--g-3); }
+.standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active-light); }
 .standard-rental [data-time-status="overdue"] :is(dt, dd) { color: var(--r-3); }
 [data-time-field="started"] :is(dt, dd) { color: var(--time-start); }
 [data-time-field="deadline"] :is(dt, dd) { color: var(--time-deadline); }
@@ -231,7 +232,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--r-3); }
 .standard-sections[data-weather="sunny"] .standard-rental [data-time-field="started"] :is(dt, dd) { color: var(--sub-d-3); }
 .standard-sections[data-weather="sunny"] .standard-rental [data-time-field="deadline"] :is(dt, dd) { color: var(--p-mulk-1); }
-.standard-sections[data-weather="sunny"] .standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--g-1); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active); }
 .standard-sections[data-weather="sunny"] .standard-rental [data-time-status="overdue"] :is(dt, dd),
 .standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--r-1); }
 .account-page .account-rental .account-fields [data-time-field] :is(dt, dd),
@@ -244,9 +245,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .account-page .account-rental[data-status="RENTING"] h3 { color: var(--rental-active); }
 .standard-slot[data-status="OVERDUE"] h3,
 .account-page .account-rental[data-status="OVERDUE"] h3 { color: var(--rental-late); }
-.standard-rental[data-status="RENTING"] h2 { color: var(--g-3); }
+.standard-rental[data-status="RENTING"] h2 { color: var(--rental-active-light); }
 .standard-rental[data-status="OVERDUE"] h2 { color: var(--r-3); }
-.standard-sections[data-weather="sunny"] .standard-rental[data-status="RENTING"] h2 { color: var(--g-1); }
+.standard-sections[data-weather="sunny"] .standard-rental[data-status="RENTING"] h2 { color: var(--rental-active); }
 .standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] h2 { color: var(--r-1); }
 .account-page .account-rental[data-status="RENTING"] .account-badge { background: var(--rental-active-soft); color: var(--rental-active); }
 .account-page .account-rental[data-status="OVERDUE"] .account-badge { background: var(--rental-late-soft); color: var(--rental-late); }
