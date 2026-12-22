@@ -73,6 +73,15 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
 .reference-clouds i {
   color: var(--cloud); height: 8%; background: currentColor;
   border-radius: 55% 49% 44% 53% / 81% 68% 32% 22%;
+  animation: cloud-drift var(--drift-duration, 24s) ease-in-out var(--drift-delay, 0s) infinite alternate;
+}
+.reference-clouds i:nth-child(2) { --drift-duration: 19s; --drift-delay: -8s; --drift-distance: -5vw; }
+.reference-clouds i:nth-child(3) { --drift-duration: 28s; --drift-delay: -15s; --drift-distance: 7vw; }
+.reference-clouds i:nth-child(4) { --drift-duration: 22s; --drift-delay: -11s; --drift-distance: -6vw; }
+.reference-clouds i:nth-child(5) { --drift-duration: 32s; --drift-delay: -20s; --drift-distance: 5vw; }
+@keyframes cloud-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--drift-distance, 6vw), -1.2%, 0); }
 }
 .reference-clouds i::before, .reference-clouds i::after {
   content: ""; position: absolute; border-radius: 50%; background: currentColor;
@@ -229,9 +238,14 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
 }
 .standard-inventory-jump {
   position: absolute; z-index: 3; bottom: 16px; left: 50%; transform: translateX(-50%);
-  display: grid; justify-items: center; padding: 5px 12px; color: white; font-size: .78rem; font-weight: 700;
+  display: grid; justify-items: center; gap: 5px; padding: 5px 12px; color: white; font-size: .78rem; font-weight: 700;
 }
-.standard-inventory-jump span { font-size: 1.3rem; line-height: .8; }
+.standard-inventory-jump-icon {
+  display: grid; place-items: center; width: 27px; height: 27px;
+  border: 1px solid #fff8; border-radius: 50%; background: #20354b52;
+}
+.standard-inventory-jump:hover .standard-inventory-jump-icon { background: #20354b9c; }
+.standard-inventory-jump:focus-visible { outline: 2px solid white; outline-offset: 3px; border-radius: 8px; }
 
 .standard-hero {
   position: relative;
@@ -394,6 +408,7 @@ body:has(.standard-sections) { overflow: hidden; }
   .standard-screen-dots { right: max(5px, env(safe-area-inset-right)); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .reference-clouds i { animation: none; }
   .standard-stage-track, .standard-screen-dots button::before { transition: none; }
   .reference-clouds, .reference-canopy, .reference-cloud-passage { transition: none; }
   .reference-cloud-passage i { transition: none; }
