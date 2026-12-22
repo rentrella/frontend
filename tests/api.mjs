@@ -138,9 +138,10 @@ const backend = createServer(async (req, res) => {
   }
   if (path === "/alarm") return send(alarms);
   if (path === "/alarm/push-tokens") return body.token ? send(null, 204) : send({}, 400);
-  if (path === "/alarm/read" || path === "/alarm/5/read") {
+  const alarmId = path.match(/^\/alarm\/(\d+)\/read$/)?.[1];
+  if (path === "/alarm/read" || alarmId) {
     if (req.method === "DELETE") alarms = alarms.filter(a => !a.read);
-    else for (const alarm of alarms) if (path === "/alarm/read" || alarm.id === 5) alarm.read = true;
+    else for (const alarm of alarms) if (path === "/alarm/read" || alarm.id === Number(alarmId)) alarm.read = true;
     return send(null, 204);
   }
   if (path === "/admin/umbrella") return send([{ id: overdue.rentalId, userId: 1, studentNumber: "2112",
@@ -318,7 +319,7 @@ try {
   overdue.reviewNote = overdue.reviewedAt = null;
   if (process.argv.includes("--ui")) {
     const { checkUI } = await import("./ui.mjs");
-    await checkUI(origin, routes.filter(route => !route.includes("/api/commands/")));
+    await checkUI(origin, routes.filter(route => !route.includes("/api/commands/")), alarm => alarms.push(alarm));
   }
   if (preview) {
     console.log("Local mock preview at " + origin);

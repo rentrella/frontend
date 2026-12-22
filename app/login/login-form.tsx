@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthPage, Field, schoolEmail } from "../auth/AuthShell";
 import { api, errorMessage } from "../lib/api";
 import { Notice } from "../ui";
@@ -21,12 +21,6 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [validate, setValidate] = useState(false);
   const [busy, setBusy] = useState(false);
-  const prefetched = useRef(false);
-  function warmHome() {
-    if (prefetched.current) return;
-    prefetched.current = true;
-    router.prefetch("/main");
-  }
   useEffect(() => {
     let active = true;
     void fetch("/api/session", { cache: "no-store" }).then(response => response.json())
@@ -50,7 +44,6 @@ export default function LoginForm() {
         event.preventDefault();
         setValidate(true);
         if (busy || emailError || !password) return;
-        warmHome();
         setBusy(true);
         setError("");
         try {
@@ -67,11 +60,11 @@ export default function LoginForm() {
         }
       }}>
         <Field type="email" label="이메일" placeholder="이메일을 입력해 주세요" autoComplete="username"
-          value={email} onChange={v => { setEmail(v); setError(""); }} onFocus={warmHome}
+          value={email} onChange={v => { setEmail(v); setError(""); }}
           onBlur={() => { if (email && emailError) setError(emailError); }}
           error={validate || error === emailError ? emailError : ""} />
         <Field type="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" autoComplete="current-password"
-          error={validate && !password ? "비밀번호를 입력해 주세요." : error.includes("비밀번호") ? error : ""} value={password} onChange={v => { setPassword(v); setError(""); }} onFocus={warmHome} />
+          error={validate && !password ? "비밀번호를 입력해 주세요." : error.includes("비밀번호") ? error : ""} value={password} onChange={v => { setPassword(v); setError(""); }} />
         {error && error !== emailError && !error.includes("비밀번호") && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <label className="flex cursor-pointer items-center gap-2.5 text-[15px] font-medium">

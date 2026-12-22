@@ -3,22 +3,22 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, House, MessageCircle, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
-import { type Profile, type Rental } from "../lib/models";
-import { alertAge, loadAlerts, loadMain, loadStudent, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
-import { UmbrellaList, WeatherScene } from "./Umbrellas";
+import { alertAge, loadAlerts, loadMain, loadProfile, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
 import type { AccountTab } from "./Account";
-import StandardHome from "./StandardHome";
 import WebPush from "./WebPush";
 import type { Action } from "./Actions";
-import type { RentalSeed } from "./home-server";
+import type { InventorySummary, RentalSeed } from "./home-server";
 import "./student-scene.css";
 
 const Account = dynamic(() => import("./Account"), { loading: () => <p className="caption" role="status">계정 정보를 준비하고 있어요.</p> });
 const Actions = dynamic(() => import("./Actions"));
+const StandardHome = dynamic(() => import("./StandardHome"));
+const WeatherScene = dynamic(() => import("./Umbrellas").then(module => module.WeatherScene));
+const UmbrellaList = dynamic(() => import("./Umbrellas").then(module => module.UmbrellaList));
 
 function prepareActions() {
   void import("./Actions").catch(() => {});
@@ -31,13 +31,16 @@ function prepareAccountScreen() {
 
 export type OpenAction = (action: Action) => void;
 
-export default function Dashboard({ account = false, mole = false, tab = "profile", initialWeather, initialRental }: {
+export default function Dashboard({ account = false, mole = false, tab = "profile", initialWeather, initialRental, initialInventory }: {
   account?: boolean; mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed; initialRental?: RentalSeed;
+  initialInventory?: InventorySummary;
 }) {
-  const { data, error, reload } = useResource<{
-    profile?: Profile; rental: Rental;
-  }>(
-    account ? loadStudent : loadMain, studentAge, true, studentAge, account ? undefined : initialRental);
+  const rentalResource = useResource(loadMain, studentAge, true, studentAge, initialRental);
+  const profileResource = useResource(loadProfile, studentAge, account, studentAge);
+  const error = rentalResource.error || (account ? profileResource.error : "");
+  const data = rentalResource.data && (!account || profileResource.data)
+    ? { rental: rentalResource.data.rental, profile: profileResource.data }
+    : undefined;
   const slots = useResource(loadSlots, studentAge, !account, studentAge);
   const alerts = useResource(loadAlerts, alertAge, true, alertAge);
   const unreadAlerts = alerts.data?.some(alert => !alert.read) ?? false;
@@ -75,6 +78,10 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     setAction(next);
   };
 
+  function refreshRental() {
+    return Promise.all([rentalResource.reload(), ...(!account ? [slots.reload()] : [])]);
+  }
+
   async function submit(path: string, method: "POST" | "PATCH", body: unknown, success: string) {
     if (busy) return;
     setBusy(true);
@@ -83,13 +90,14 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     setFailure("");
     try {
       await api(path, method, body);
-      setMessage(success);
       setAction(null);
-      await Promise.all([reload(), ...(!account ? [slots.reload()] : [])]);
+      if (path === "umbrella/rental" || path === "umbrella/return") await refreshRental();
+      if (path === "profile/notifications") await profileResource.reload();
+      setMessage(success);
     } catch (err) {
       setFailure(errorMessage(err));
       if (err instanceof Error && "status" in err && err.status === 409 && path.startsWith("umbrella/")) {
-        void Promise.all([reload(), ...(!account ? [slots.reload()] : [])]);
+        void refreshRental();
       }
     } finally {
       setBusy(false);
@@ -98,19 +106,23 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   }
 
   const standardNavigation = <Header href="/main" logo="main-logo" compact>
-      <nav className="flex flex-wrap justify-end gap-1.5 sm:gap-2" aria-label="학생 메뉴">
+      <nav className="student-header-actions flex justify-end gap-1.5 sm:gap-2" aria-label="학생 메뉴">
         <button type="button" className="outline-action max-sm:px-2" onPointerEnter={prepareActions}
-          onFocus={prepareActions} onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>문의하기</button>
+          onFocus={prepareActions} onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
+          <MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" />문의하기
+        </button>
         {!account && <Link href="/mypage?tab=alerts" className="outline-action header-alert-link"
           aria-label={unreadAlerts ? "알림 내역, 읽지 않은 알림 있음" : "알림 내역"}
           onPointerEnter={prepareMyPage} onFocus={prepareMyPage}>
-          <Bell size={17} strokeWidth={1.8} aria-hidden="true" />
+          <Bell size={17} strokeWidth={1.8} aria-hidden="true" />알림
           {unreadAlerts && <span className="header-alert-dot" aria-hidden="true" />}
         </Link>}
         {account
-          ? <Link href="/main" className="outline-action max-sm:px-2">메인으로</Link>
+          ? <Link href="/main" className="outline-action max-sm:px-2"><House size={17} strokeWidth={1.8} aria-hidden="true" />메인으로</Link>
           : <Link href="/mypage" aria-label="마이페이지로 이동" className="outline-action max-sm:px-2"
-            onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>마이페이지</Link>}
+            onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>
+            <UserRound size={17} strokeWidth={1.8} aria-hidden="true" />마이페이지
+          </Link>}
       </nav>
     </Header>;
 
@@ -121,12 +133,13 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
         onClick={() => { if (data.rental.rentalId != null) open({ type: "loss", id: data.rental.rentalId }); }}>분실 신고</button>}
     </div> : undefined} />;
 
-  const push = <WebPush enabled={data?.profile?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} />;
+  const push = <WebPush enabled={data?.profile?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} deferToast={busy} />;
   if (!account && !mole) return <main>
     {push}
     <Notice error>{error}</Notice><Notice error>{slots.error}</Notice>
     {message && <Notice>{message}</Notice>}
     <StandardHome navigation={standardNavigation} returning={returning} rental={rental} initialWeather={initialWeather}
+      inventory={initialInventory}
       slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
       slotsLoading={!slots.data && !slots.error} rentalError={error} slotsError={slots.error}
       open={open} disabled={busy || !data || !!error || !!slots.error} />
@@ -167,15 +180,17 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
         <div className="mole-cloud-actions">
           <button type="button" className="mole-cloud" onPointerEnter={prepareActions} onFocus={prepareActions}
             onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
-            <Icon name="chat" className="size-4" />문의하기
+            <MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" />문의하기
           </button>
           <Link href="/mypage?tab=alerts" className="mole-cloud header-alert-link"
             aria-label={unreadAlerts ? "알림 내역, 읽지 않은 알림 있음" : "알림 내역"}>
-            <Bell size={17} strokeWidth={1.8} aria-hidden="true" />
+            <Bell size={17} strokeWidth={1.8} aria-hidden="true" />알림
             {unreadAlerts && <span className="header-alert-dot" aria-hidden="true" />}
           </Link>
           <Link href="/mypage" aria-label="마이페이지로 이동" className="mole-cloud"
-            onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>마이페이지</Link>
+            onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>
+            <UserRound size={17} strokeWidth={1.8} aria-hidden="true" />마이페이지
+          </Link>
         </div>
       </nav>
     }>{content}</WeatherScene>

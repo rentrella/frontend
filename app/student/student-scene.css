@@ -351,6 +351,12 @@
 .mole-cloud::after { right: 13%; top: -10%; }
 .mole-cloud-brand { padding-inline: clamp(10px, 2.2vw, 28px); }
 .mole-cloud-wordmark { width: clamp(78px, 16vw, 175px); height: clamp(25px, 4vw, 41px); }
+@media (max-width: 390px) {
+  .mole-cloud-actions { gap: 5px; }
+  .mole-cloud-actions .mole-cloud { padding-inline: 6px; }
+  .mole-cloud-actions svg { width: 13px; height: 13px; flex: none; }
+  .mole-cloud-wordmark { width: clamp(50px, 19vw, 70px); }
+}
 .student-scene-inner {
   --burrow-width: clamp(62px, calc((100svh - 365px) * .4), 174px);
   padding-top: 12px; padding-bottom: 10px;
