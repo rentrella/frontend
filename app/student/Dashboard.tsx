@@ -6,7 +6,8 @@ import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
-import { type Availability, type Profile, type Rental, type Slot } from "../lib/models";
+import { type Profile, type Rental } from "../lib/models";
+import { loadMain, loadStudent, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
 import { UmbrellaList, WeatherScene } from "./Umbrellas";
 import type { AccountTab } from "./Account";
 import StandardHome from "./StandardHome";
@@ -17,30 +18,21 @@ import "./student-scene.css";
 const Account = dynamic(() => import("./Account"), { loading: () => <p className="caption" role="status">계정 정보를 준비하고 있어요.</p> });
 const Actions = dynamic(() => import("./Actions"));
 
-async function loadStudent() {
-  const [profile, rental] = await Promise.all([api<Profile>("profile"), api<Rental>("umbrella/me")]);
-  return { profile, rental };
-}
-
-async function loadMain() {
-  return { rental: await api<Rental>("umbrella/me") };
-}
-
-async function loadSlots() {
-  const [slots, availability] = await Promise.all([api<Slot[]>("umbrella/slots"), api<Availability>("umbrella")]);
-  return {
-    slots, availableIds: new Set(availability.deviceIds), availableCount: availability.count,
-  };
-}
-
 export type OpenAction = (action: Action) => void;
 
-export default function Dashboard({ account = false, mole = false, tab = "profile" }: { account?: boolean; mole?: boolean; tab?: AccountTab }) {
+export default function Dashboard({ account = false, mole = false, tab = "profile", initialWeather }: {
+  account?: boolean; mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed;
+}) {
   const { data, error, reload } = useResource<{
     profile?: Profile; rental: Rental;
   }>(
-    account ? loadStudent : loadMain, 60000);
-  const slots = useResource(loadSlots, 60000, !account);
+    account ? loadStudent : loadMain, studentAge, true, studentAge);
+  const slots = useResource(loadSlots, studentAge, !account, studentAge);
+  function prepareMyPage() {
+    if (!data) return;
+    prepareAccount();
+    void import("./Account").catch(() => {});
+  }
   const rental = data && !account && slots.data
     ? { ...data.rental, availableCount: slots.data.availableCount } : data?.rental;
   const [action, setAction] = useState<Action | null>(null);
@@ -81,7 +73,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
         <button type="button" className="outline-action max-sm:px-2" onClick={() => open({ type: "inquiry" })}>문의하기</button>
         {account
           ? <Link href="/main" className="outline-action max-sm:px-2">메인으로</Link>
-          : <Link href="/mypage" aria-label="마이페이지로 이동" className="outline-action max-sm:px-2">마이페이지</Link>}
+          : <Link href="/mypage" aria-label="마이페이지로 이동" className="outline-action max-sm:px-2"
+            onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>마이페이지</Link>}
       </nav>
     </Header>;
 
@@ -97,7 +90,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {push}
     <Notice error>{error}</Notice><Notice error>{slots.error}</Notice>
     {message && <Notice>{message}</Notice>}
-    <StandardHome navigation={standardNavigation} returning={returning} rental={rental}
+    <StandardHome navigation={standardNavigation} returning={returning} rental={rental} initialWeather={initialWeather}
       slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
       slotsLoading={!slots.data && !slots.error} open={open} disabled={busy || !data || !!error || !!slots.error} />
     {actionDialog}
@@ -128,7 +121,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
 
   if (!account) return <main>
-    <WeatherScene navigation={
+    <WeatherScene initialWeather={initialWeather} navigation={
       <nav className="mole-cloud-nav" aria-label="학생 메뉴">
         <Link href="/main" aria-label="Rentrella 기본 화면" className="mole-cloud mole-cloud-brand">
           <Icon name="wordmark" className="mole-cloud-wordmark" />
@@ -137,7 +130,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
           <button type="button" className="mole-cloud" onClick={() => open({ type: "inquiry" })}>
             <Icon name="chat" className="size-4" />문의하기
           </button>
-          <Link href="/mypage" aria-label="마이페이지로 이동" className="mole-cloud">마이페이지</Link>
+          <Link href="/mypage" aria-label="마이페이지로 이동" className="mole-cloud"
+            onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>마이페이지</Link>
         </div>
       </nav>
     }>{content}</WeatherScene>

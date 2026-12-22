@@ -1,3 +1,7 @@
+import { clearResourceCache, invalidateResources } from "./resource-cache";
+import { affectedReads } from "./mutation-effects";
+import { announceSessionChange } from "./session-sync";
+
 const translations: Record<string, string> = {
   "Invalid email or password.": "이메일 또는 비밀번호를 확인해 주세요.",
   "School email is required.": "학교 이메일을 입력해 주세요.",
@@ -29,7 +33,17 @@ export function api<T = void>(
   if (method !== "GET") {
     return request<T>(path, method, body).then(result => {
       // Reads started before a successful write may contain the old state.
-      pendingReads.clear();
+      if (["auth/login", "auth/logout", "auth/password/reset"].includes(path)) {
+        pendingReads.clear();
+        clearResourceCache();
+        announceSessionChange();
+      } else {
+        const affected = affectedReads(path);
+        for (const read of pendingReads.keys()) {
+          if (affected.includes(read.split("?")[0])) pendingReads.delete(read);
+        }
+        invalidateResources(affected);
+      }
       return result;
     });
   }
@@ -67,6 +81,7 @@ async function request<T>(
       if (response.status === 401) throw new ApiError("로그인이 필요합니다.", 401);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401 && !["/", "/login"].includes(window.location.pathname)) {
+        clearResourceCache();
         window.location.replace("/login");
       }
       throw error;

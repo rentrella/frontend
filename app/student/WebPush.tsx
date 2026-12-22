@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { readResource } from "../lib/resource-cache";
+import { loadProfile, studentAge } from "./student-data";
 import { loadPushConfig, pushSupported, registerWebPush, unregisterWebPush, type PushConfig } from "../lib/web-push";
 import { notify } from "../Toast";
 import { Dialog } from "../ui";
@@ -33,7 +34,7 @@ export default function WebPush({ enabled }: { enabled?: boolean }) {
       setDismissed(sessionStorage.getItem("rentrella-push-dismissed") === "1");
       setSettings(config);
       if (enabled === undefined) {
-        const profile = await api<{ notificationsEnabled: boolean }>("profile");
+        const profile = await readResource(loadProfile, studentAge);
         if (active) setPreference(profile.notificationsEnabled);
       }
     }).catch(() => {});

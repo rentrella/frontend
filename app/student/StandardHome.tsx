@@ -3,7 +3,8 @@ import { Sun } from "lucide-react";
 import { dateTime, device, slotMessage, type Availability, type Rental, type Slot } from "../lib/models";
 import { Icon } from "../ui";
 import { useResource } from "../lib/use-resource";
-import { UmbrellaIcon, getWeatherKind, loadWeather, weatherLabels } from "./Umbrellas";
+import { UmbrellaIcon, getWeatherKind, weatherLabels } from "./Umbrellas";
+import { loadWeather, weatherAge, type WeatherSeed } from "./student-data";
 import type { OpenAction } from "./Dashboard";
 import CloudBank from "./CloudBank";
 import LossReportButton from "./LossReportButton";
@@ -19,6 +20,7 @@ type StandardHomeProps = {
   returning?: boolean;
   slotsLoading?: boolean;
   navigation: ReactNode;
+  initialWeather?: WeatherSeed;
 };
 
 type WeatherKind = keyof typeof weatherLabels;
@@ -42,9 +44,9 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
   return Math.round(12 + (maximum - 12) * intensity);
 }
 
-export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading }: StandardHomeProps) {
+export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading, initialWeather }: StandardHomeProps) {
   const rental = loadedRental ?? emptyRental;
-  const { data: weather, error } = useResource(loadWeather, 600000);
+  const { data: weather, error } = useResource(loadWeather, weatherAge, true, weatherAge, initialWeather);
   const localPreview = useSyncExternalStore(subscribeToHost, isLocalPreview, noPreview);
   const [weatherOverride, setWeatherOverride] = useState<WeatherKind | null>(null);
   const kind = weatherOverride ?? (weather ? getWeatherKind(weather.weather_code) : "cloudy");

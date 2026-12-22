@@ -1,0 +1,33 @@
+"use client";
+
+import { useResource } from "../lib/use-resource";
+import { loadProfile, studentAge } from "../student/student-data";
+import { adminAge, loadAdminInquiries, loadAdminReports, loadAdminSlots, loadEvents, loadOverdue, loadRentals,
+  type AdminData } from "./admin-data";
+
+type Tab = "대시보드" | "대여 학생" | "잠금 제어" | "로그 확인" | "문의 관리" | "분실 신고";
+type Key = keyof AdminData;
+
+export function useAdminData(tab: Tab) {
+  const profile = useResource(loadProfile, studentAge, true, studentAge);
+  const authorized = profile.data?.role === "ADMIN";
+  const dashboard = tab === "대시보드";
+  const rentals = useResource(loadRentals, adminAge, authorized && (dashboard || tab === "대여 학생"), adminAge);
+  const overdue = useResource(loadOverdue, adminAge, authorized && (dashboard || tab === "대여 학생"), adminAge);
+  const slots = useResource(loadAdminSlots, adminAge, authorized && (dashboard || tab === "잠금 제어"), adminAge);
+  const inquiries = useResource(loadAdminInquiries, adminAge, authorized && (dashboard || tab === "문의 관리"), adminAge);
+  const events = useResource(loadEvents, adminAge, authorized && (dashboard || tab === "로그 확인"), adminAge);
+  const reports = useResource(loadAdminReports, adminAge, authorized && (dashboard || tab === "분실 신고"), adminAge);
+  const resources = { rentals, overdue, slots, inquiries, events, reports };
+  const data: AdminData = {
+    rentals: rentals.data ?? [], overdue: overdue.data ?? [], slots: slots.data ?? [],
+    inquiries: inquiries.data ?? [], events: events.data ?? [], reports: reports.data ?? [],
+  };
+  const ready = (key: Key) => resources[key].data !== undefined;
+  const error = (key: Key) => resources[key].error;
+  const enabledKeys: Key[] = dashboard ? ["rentals", "overdue", "slots", "inquiries", "events", "reports"]
+    : tab === "대여 학생" ? ["rentals", "overdue"] : tab === "잠금 제어" ? ["slots"]
+    : tab === "로그 확인" ? ["events"] : tab === "문의 관리" ? ["inquiries"] : ["reports"];
+  const reload = () => Promise.all(enabledKeys.map(key => resources[key].reload()));
+  return { profile, authorized, data, ready, error, reload };
+}
