@@ -199,12 +199,12 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
 }
 .reference-cloud-passage { transform: translateY(110%); }
 [data-screen="1"] .reference-cloud-passage { transform: translateY(-112%); }
-.reference-cloud-passage i { width: 85%; height: 56%; left: -18%; top: 12%; filter: blur(15px); opacity: .65; transition: translate var(--scene-motion); }
-.reference-cloud-passage i:nth-child(2) { left: 39%; top: 31%; opacity: .45; }
-.reference-cloud-passage i:nth-child(3) { left: 2%; top: 60%; opacity: .33; }
+.reference-cloud-passage i { width: 85%; height: 56%; left: -18%; top: 12%; filter: blur(10px); opacity: .82; transition: translate var(--scene-motion); }
+.reference-cloud-passage i:nth-child(2) { left: 39%; top: 31%; opacity: .65; }
+.reference-cloud-passage i:nth-child(3) { left: 2%; top: 60%; opacity: .5; }
 [data-screen="1"] .reference-cloud-passage i:nth-child(2) { translate: 5% -13%; }
 [data-screen="1"] .reference-cloud-passage i:nth-child(3) { translate: -7% -22%; }
-[data-weather="sunny"] .reference-cloud-passage { opacity: .4; }
+[data-weather="sunny"] .reference-cloud-passage { opacity: .86; }
 .standard-atmosphere { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .precipitation-layer {
   position: absolute; top: calc(-1 * var(--tile-height)); right: 0; bottom: 0; left: 0;
