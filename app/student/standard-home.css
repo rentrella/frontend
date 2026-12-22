@@ -22,8 +22,13 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
   isolation: isolate;
 }
 .standard-sections[data-weather="sunny"] {
-  --sky-top: #608bd0; --sky-bottom: #80a9e7; --cloud: #dceafb;
+  --sky-top: #8cccf5; --sky-bottom: #b8e2fa; --cloud: #edf8ff;
   --canopy: #6fa76f; --canopy-near: #487e55;
+}
+.standard-sections[data-weather="sunny"] .standard-hero,
+.standard-sections[data-weather="sunny"] .standard-inventory .standard-inventory-heading h2,
+.standard-sections[data-weather="sunny"] .standard-inventory .standard-inventory-heading p {
+  color: var(--sub-d-2);
 }
 .standard-sections[data-weather="rain"] {
   --sky-top: #516a98; --sky-bottom: #394f7c; --cloud: #9caecc;
