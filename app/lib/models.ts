@@ -41,12 +41,13 @@ export function slotMessage(slot: Slot) {
 
 export type Alarm = {
   id: number; type: string; message: string; createdAt: string; read: boolean;
+  inquiryId?: number;
   deviceId?: number; rentedAt?: string; dueAt?: string; returnedAt?: string;
 };
 
 export type Inquiry = {
   id: number; userId: number; content: string; createdAt: string; completed: boolean;
-  answer: string | null; answeredAt: string | null;
+  answer: string | null; answeredAt: string | null; completedAt?: string | null;
 };
 
 export const lossCategories = { UMBRELLA: "우산", KEY: "열쇠" };
