@@ -8,6 +8,7 @@ import { loadWeather, weatherAge, type WeatherSeed } from "./student-data";
 import type { OpenAction } from "./Dashboard";
 import CloudBank from "./CloudBank";
 import LossReportButton from "./LossReportButton";
+import { RentalTime } from "./RentalTime";
 import Precipitation from "./Precipitation";
 import type { InventorySummary } from "./home-server";
 import { useScenePerformance } from "./use-scene-performance";
@@ -176,6 +177,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
             {rental.hasRental ? <>
               <div><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
               <div><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
+              <RentalTime dueAt={rental.dueAt} />
             </> : <>
               <div><dt>대여 가능 우산</dt><dd>{loadedRental ? rental.availableCount + "개" : "–"}</dd></div>
               <div><dt>전체 우산</dt><dd>{loadedRental ? rental.totalCount + "개" : "–"}</dd></div>
@@ -226,6 +228,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
             </div></div>
             <h3>{name}</h3>
             <p title={detail}>{detail}</p>
+            {mine && <dl className="standard-slot-time"><RentalTime dueAt={rental.dueAt} /></dl>}
             <button className="primary" type="button" disabled={disabled || !mine && !ready}
               aria-label={name + (mine ? " 반납하기" : " 대여하기")}
               onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{mine ? "반납하기" : "대여하기"}</button>

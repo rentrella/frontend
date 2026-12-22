@@ -15,7 +15,7 @@ const styles = {
 
 export function UmbrellaIcon({ status, large = false }: { status: Rental["status"]; large?: boolean }) {
   const suffix = large ? "-lg" : "";
-  return <span className={`grid shrink-0 place-items-center ${styles[status][2]} ${large ? "size-[85px] rounded-[20px]" : "size-[34px] rounded-lg"}`}>
+  return <span data-rental-icon={status} className={`grid shrink-0 place-items-center ${styles[status][2]} ${large ? "size-[85px] rounded-[20px]" : "size-[34px] rounded-lg"}`}>
     <span className={`relative ${large ? "size-[45px]" : "size-[18px]"}`}>
       <Icon name={styles[status][0] + suffix} className="absolute inset-0" />
       {status === "AVAILABLE" && <>

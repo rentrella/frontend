@@ -593,6 +593,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("우산 #01 대여하기").click();
     await button("대여하기", modal).click();
     await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
+    await page.getByText("남은 기간", { exact: true }).first().waitFor();
     await link("마이페이지로 이동").click();
     await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
     await button("반납하기").click();
