@@ -253,10 +253,19 @@ export async function checkUI(origin, webRoutes) {
     }
     await page.setViewportSize({ width: 1440, height: 1024 });
     await snapshot("account");
-    await button("문의·신고 내역").click();
-    await page.getByText("이용 방법 문의 테스트").waitFor();
+    let releaseReports;
+    const reportsHeld = new Promise(resolve => { releaseReports = resolve; });
+    const holdReports = async route => { await reportsHeld; await route.continue(); };
+    await page.route("**/umbrella/loss-reports/me", holdReports);
+    try {
+      await button("문의·신고 내역").click();
+      await page.getByText("이용 방법 문의 테스트").waitFor();
+    } finally {
+      releaseReports();
+    }
     await page.getByText(/열쇠 분실 ·/).waitFor();
     await page.getByText(/우산 분실 ·/).waitFor();
+    await page.unroute("**/umbrella/loss-reports/me", holdReports);
     await snapshot("history");
     await button("문의하기").click();
     await modal.waitFor();
