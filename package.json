@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node tests/api.mjs",
+    "test": "node --test tests/cache.mjs && node tests/api.mjs",
     "test:ui": "node tests/api.mjs --ui"
   },
   "dependencies": {
