@@ -37,6 +37,11 @@ export function seedResource<T>(load: Loader<T>, value: T, updatedAt: number) {
   entries.set(load, { value, updatedAt });
 }
 
+export function updateResource<T>(load: Loader<T>, value: T) {
+  if (typeof window === "undefined") return;
+  entries.set(load, { value, updatedAt: Date.now() });
+}
+
 export function readResource<T>(load: Loader<T>, maxAge: number, force = false): Promise<T> {
   if (typeof window === "undefined" || maxAge <= 0) return load();
   const entry = entries.get(load);

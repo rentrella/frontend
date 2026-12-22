@@ -384,17 +384,50 @@ export async function checkUI(origin, webRoutes) {
     assert.equal(await page.locator(".account-tab-indicator").evaluate(el => getComputedStyle(el).transitionProperty), "transform");
     await page.getByText("미확인 2개").waitFor();
     await snapshot("alerts");
+    let releaseRead;
+    const readHeld = new Promise(resolve => { releaseRead = resolve; });
+    const holdRead = async route => { await readHeld; await route.continue(); };
+    await page.route("**/api/alarm/read", holdRead);
+    const readStarted = page.waitForRequest(request =>
+      request.url().endsWith("/api/alarm/read") && request.method() === "PATCH");
+    const readSaved = page.waitForResponse(response =>
+      response.url().endsWith("/api/alarm/read") && response.request().method() === "PATCH");
     await button("계정 정보 및 설정").click();
+    await readStarted;
     await page.waitForFunction(() => document.querySelector(".account-tabs")?.getAttribute("data-active") === "0");
     await page.locator(".account-unread-dot").waitFor({ state: "hidden" });
     await button("알림 내역").click();
     await page.getByText("미확인 0개").waitFor();
     assert.equal(await page.getByText("읽음", { exact: true }).count(), 2, "읽은 알림은 목록에 남아야 합니다.");
+    try {
+      assert.equal(await button("읽은 알림 전체 삭제").isDisabled(), true);
+    } finally {
+      releaseRead();
+      await readSaved;
+      await page.unroute("**/api/alarm/read", holdRead);
+    }
     await page.setViewportSize({ width: 375, height: 812 });
     await snapshot("mobile-alerts");
     await button("읽은 알림 전체 삭제").click();
     await button("삭제", modal).click();
     await page.getByText("아직 받은 알림이 없어요.").waitFor();
+    const answeredAt = new Date().toISOString();
+    const newAlarm = { id: 900, type: "INQUIRY_ANSWERED", message: "문의에 새 답변이 도착했어요.", createdAt: answeredAt, read: false };
+    const receiveAlarm = async route => {
+      if (route.request().method() === "GET") await route.fulfill({ json: [newAlarm] });
+      else await route.continue();
+    };
+    const receiveInquiry = route => route.fulfill({ json: [
+      { id: 901, content: "테스트 문의", createdAt: answeredAt, answer: "테스트 답변", answeredAt, completed: false },
+    ] });
+    await page.route("**/api/alarm", receiveAlarm);
+    await page.route("**/api/inquiry/me", receiveInquiry);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.getByRole("status").filter({ hasText: newAlarm.message }).waitFor();
+    await button("문의 답변 보기").click();
+    await page.locator('[data-highlight="true"]').getByText(/테스트 답변/).waitFor();
+    await page.unroute("**/api/alarm", receiveAlarm);
+    await page.unroute("**/api/inquiry/me", receiveInquiry);
     await button("계정 정보 및 설정").click();
       await link("비밀번호 변경").click();
       await page.getByRole("heading", { name: "비밀번호 변경" }).waitFor();

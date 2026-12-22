@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "./api";
-import { cachedResource, readResource, resourceFreshFor, seedResource } from "./resource-cache";
+import { cachedResource, readResource, resourceFreshFor, seedResource, updateResource } from "./resource-cache";
 
 export function useResource<T>(load: () => Promise<T>, interval = 0, enabled = true, maxAge = 0,
   initial?: { value: T; updatedAt: number }) {
@@ -84,5 +84,11 @@ export function useResource<T>(load: () => Promise<T>, interval = 0, enabled = t
     };
   }, [reload, interval, invalidate, enabled, load, maxAge, initial]);
 
-  return { data, error, reload };
+  const update = useCallback((value: T) => {
+    version.current++;
+    updateResource(load, value);
+    setData(value);
+    setError("");
+  }, [load]);
+  return { data, error, reload, update };
 }

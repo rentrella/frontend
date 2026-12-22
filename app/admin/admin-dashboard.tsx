@@ -36,7 +36,7 @@ function MessagePreview({ item, open }: { item?: Late; open: Open }) {
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>("대시보드");
-  const { profile, authorized, data, ready, error, reload } = useAdminData(tab);
+  const { profile, alerts, authorized, data, ready, error, reload } = useAdminData(tab);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [message, setMessage] = useState("");
   const [logout, setLogout] = useState(false);
@@ -59,7 +59,10 @@ export default function AdminDashboard() {
   const allLocked = slots.length > 0 && locked.length === slots.length;
   const dashboard = tab === "대시보드";
   function status(key: keyof Data) {
-    if (error(key)) return <Notice error>{error(key)}</Notice>;
+    if (error(key) && !ready(key)) return <div className={card}>
+      <Notice error>{error(key)}</Notice>
+      <p className="caption">정보를 불러오지 못했어요. 연결이 복구되면 다시 확인합니다.</p>
+    </div>;
     if (!ready(key)) return <p className="caption" role="status">불러오는 중이에요.</p>;
     return null;
   }
@@ -67,7 +70,7 @@ export default function AdminDashboard() {
   const open: Open = op => { setMessage(""); setOperation(op); };
 
   return <main className="mx-auto grid min-h-screen w-full max-w-[1440px] grid-cols-1 content-start gap-6 bg-gradient-to-br from-[#f7fbff] to-[#eef6fd] p-4 text-[#111827] lg:grid-cols-[222px_minmax(0,1fr)] lg:px-6 lg:py-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8 xl:pr-10">
-    <WebPush />
+    <WebPush enabled={profile.data?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} />
     <aside className="flex min-w-0 flex-col gap-6 rounded-[32px] bg-gradient-to-b from-[#f0f9ff] to-white p-5 lg:self-start lg:sticky lg:top-6 lg:max-h-[calc(100dvh-52px)] lg:min-h-[min(1164px,calc(100dvh-52px))] lg:overflow-auto xl:px-6 xl:py-9">
       <Link href="/main" className="flex items-center gap-3 lg:mb-4">
         <Icon name="admin-app" className="size-12" />
@@ -196,7 +199,7 @@ export default function AdminDashboard() {
             <button className={action} onClick={() => open({ type: "open", slot })}>강제 열림</button>
           </div>
         </article>)}
-        {!slots.length && <p>등록된 우산이 없습니다.</p>}
+        {!slots.length && <p className={card + " col-span-full caption"}>등록된 우산 칸이 없어요.</p>}
       </section>)}
       {tab === "로그 확인" && (status("events") || <section className={card + " divide-y divide-slate-100"}>
         {events.map(row => <p className="flex flex-wrap justify-between gap-2 py-4" key={row.logId}>
@@ -206,16 +209,16 @@ export default function AdminDashboard() {
         {!events.length && <p>대여·반납 기록이 없습니다.</p>}
       </section>)}
       {tab === "문의 관리" && (status("inquiries") || <section className="space-y-3">
-        {inquiries.map(item => <article key={item.id} className={card + " space-y-3 whitespace-pre-wrap"}>
+        {inquiries.map(item => <article key={item.id} className={card + " space-y-3 whitespace-pre-wrap wrap-anywhere"}>
           <p className="caption">사용자 {item.userId} · {dateTime(item.createdAt)} · {item.completed ? "완료" : item.answer ? "답변 등록" : "답변 대기"}</p>
           <h2 className="font-bold">{item.content}</h2>
           {item.answer && <p>{item.answer}</p>}
-          {!item.completed && <div className="flex gap-3">
+          {!item.completed && <div className="flex flex-wrap gap-3">
             <button className={action} onClick={() => open({ type: "answer", item })}>{item.answer ? "답변 수정" : "답변하기"}</button>
             <button className={action} onClick={() => open({ type: "complete", item })}>처리 완료</button>
           </div>}
         </article>)}
-        {!inquiries.length && <p>문의가 없습니다.</p>}
+        {!inquiries.length && <p className={card + " caption"}>접수된 문의가 없어요.</p>}
       </section>)}
       {tab === "분실 신고" && (status("reports") || <LossReports reports={reports} open={open} />)}
     </div>

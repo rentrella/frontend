@@ -6,7 +6,7 @@ import { Dialog, Icon, Notice } from "../ui";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
 import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, type Alarm, type Profile, type Rental } from "../lib/models";
-import { loadAlerts, loadInquiries, loadReports, prepareHistory, studentAge } from "./student-data";
+import { alertAge, loadInquiries, loadReports, prepareHistory, studentAge } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
 import LossReportButton from "./LossReportButton";
@@ -61,39 +61,43 @@ function WithdrawalDialog({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy, tab = "profile" }: {
+export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy, alerts, tab = "profile" }: {
   profile: Profile; rental: Rental; open: OpenAction; clearMessage: () => void;
   setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
+  alerts: ReturnType<typeof useResource<Alarm[]>>;
 }) {
   const [section, setSection] = useState<(typeof sections)[number]>(tabNames[tab]);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const indicatorMark = useRef<HTMLElement>(null);
-  const previousSection = useRef(section);
-  useEffect(() => {
-    if (previousSection.current === section) return;
-    previousSection.current = section;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const animation = indicatorMark.current?.animate(
-      [{ transform: "scaleX(1)" }, { transform: "scaleX(.55)" }, { transform: "scaleX(1)" }],
-      { duration: 550, easing: "ease-in-out" },
-    );
-    return () => animation?.cancel();
-  }, [section]);
-  const alerts = useResource(loadAlerts, studentAge, true, studentAge);
+  const [inquiryAlert, setInquiryAlert] = useState<Alarm>();
   const reloadAlerts = alerts.reload;
   const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
-  const current = useRef({ section, unread });
+  const current = useRef({ section, unread, data: alerts.data });
   useEffect(() => {
-    current.current = { section, unread: alerts.data?.filter(item => !item.read).map(item => item.id) ?? [] };
+    current.current = { section, unread: alerts.data?.filter(item => !item.read).map(item => item.id) ?? [], data: alerts.data };
   }, [section, alerts.data]);
   const marking = useRef(false);
+  const [savingRead, setSavingRead] = useState(false);
   const markViewed = useCallback(() => {
     if (!current.current.unread.length || marking.current) return;
     marking.current = true;
+    setSavingRead(true);
+    const previous = current.current.data;
+    if (previous) {
+      const updated = previous.map(item => ({ ...item, read: true }));
+      current.current = { ...current.current, unread: [], data: updated };
+      alerts.update(updated);
+    }
     void api("alarm/read", "PATCH").then(() => reloadAlerts())
-      .catch(() => notify("알림을 읽음으로 저장하지 못했어요. 다시 확인해 주세요.", true))
-      .finally(() => { marking.current = false; });
-  }, [reloadAlerts]);
+      .catch(() => {
+        if (previous) alerts.update(previous);
+        void reloadAlerts();
+        notify("알림을 읽음으로 저장하지 못했어요. 다시 확인해 주세요.", true);
+      })
+      .finally(() => {
+        marking.current = false;
+        setSavingRead(false);
+      });
+  }, [reloadAlerts, alerts.update]);
   useEffect(() => () => {
     if (current.current.section === sections[1]) markViewed();
   }, [markViewed]);
@@ -154,7 +158,7 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
     </aside>
     <div className="account-sections">
       <nav className="account-tabs" data-active={sections.indexOf(section)} aria-label="마이페이지 메뉴">
-        <span className="account-tab-indicator" aria-hidden="true"><i ref={indicatorMark} /></span>
+        <span className="account-tab-indicator" aria-hidden="true"><i /></span>
         {sections.map(label => <button type="button" key={label} aria-pressed={section === label}
           onPointerEnter={label === sections[2] ? prepareHistory : undefined}
           onFocus={label === sections[2] ? prepareHistory : undefined}
@@ -163,9 +167,10 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
           {label === sections[1] && unread.length > 0 && <span className="account-unread-dot" aria-hidden="true" />}
         </button>)}
       </nav>
-      <div className="account-section-body" data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
+      <div key={section} className="account-section-body" data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
         role="region" aria-label={section + " 내용"}>
-      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} /> : section === sections[2] ? <History /> :
+      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} savingRead={savingRead}
+        openInquiry={item => { setInquiryAlert(item); selectSection(sections[2]); }} /> : section === sections[2] ? <History alert={inquiryAlert} /> :
         <section className="account-card account-information">
           <h2>인증된 계정 정보</h2>
           <p>학교 계정으로 인증된 정보예요.</p>
@@ -224,9 +229,27 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
   </section>;
 }
 
-function History() {
-  const inquiries = useResource(loadInquiries, 0, true, studentAge);
-  const reports = useResource(loadReports, 0, true, studentAge);
+function History({ alert }: { alert?: Alarm }) {
+  const inquiries = useResource(loadInquiries, alertAge, true, alertAge);
+  const reports = useResource(loadReports, alertAge, true, alertAge);
+  const refresh = inquiries.reload;
+  useEffect(() => { if (alert) void refresh(); }, [alert, refresh]);
+  const candidates = inquiries.data?.filter(item => {
+    if (!alert) return false;
+    if (alert.inquiryId != null) return item.id === alert.inquiryId;
+    // Older alarm responses omit the inquiry ID. Only use a unique timestamp match.
+    const timestamp = alert.type === "INQUIRY_COMPLETED" ? item.completedAt : item.answeredAt;
+    if (!timestamp) return false;
+    const delay = asDate(alert.createdAt).getTime() - asDate(timestamp).getTime();
+    return delay >= 0 && delay <= 1000;
+  });
+  const selected = candidates?.length === 1 ? candidates[0].id : undefined;
+  const selectedCard = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selected == null) return;
+    selectedCard.current?.focus({ preventScroll: true });
+    selectedCard.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
   const loading = (!inquiries.data && !inquiries.error) || (!reports.data && !reports.error);
   const empty = inquiries.data?.length === 0 && reports.data?.length === 0;
   return <section className="account-card account-information">
@@ -234,9 +257,12 @@ function History() {
     <Notice error>{inquiries.error}</Notice>
     <Notice error>{reports.error}</Notice>
     {loading && <p className="caption" role="status">나머지 내역을 불러오는 중이에요.</p>}
-    {empty && <p>등록한 문의와 분실 신고가 없습니다.</p>}
+    {empty && <div className="account-empty"><p>등록한 문의와 분실 신고가 없어요.</p></div>}
+    {alert && inquiries.data && selected == null && <p className="caption mb-3">아래 문의 목록에서 관리자 답변을 확인할 수 있어요.</p>}
     <div className="space-y-3 text-sm whitespace-pre-wrap">
-      {inquiries.data?.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
+      {inquiries.data?.map(item => <article key={item.id} ref={item.id === selected ? selectedCard : undefined}
+        tabIndex={item.id === selected ? -1 : undefined} data-highlight={item.id === selected}
+        className="account-history-item rounded-xl bg-slate-50 p-4">
         <p className="caption">문의 · {dateTime(item.createdAt)} · {item.completed ? "완료" : item.answer ? "답변 등록" : "접수"}</p>
         <p>{item.content}</p>
         {item.answer && <p className="mt-3 border-t border-slate-200 pt-3">관리자 답변 · {item.answer}</p>}
@@ -252,14 +278,16 @@ function History() {
 }
 
 
-function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload: () => Promise<void> }) {
+function Alerts({ data, error, reload, savingRead, openInquiry }: {
+  data?: Alarm[]; error: string; reload: () => Promise<void>; savingRead: boolean; openInquiry: (alarm: Alarm) => void;
+}) {
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const unread = data?.filter(item => !item.read).length ?? 0;
 
   async function removeRead() {
-    if (busy) return;
+    if (busy || savingRead) return;
     setConfirm(false);
     setBusy(true);
     setFailure("");
@@ -272,7 +300,7 @@ function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload
   }
 
   return <section className="panel space-y-3 px-4 py-6">
-    <h2 className="mb-10 text-2xl font-bold">알림 내역</h2>
+    <h2 className="mb-4 text-2xl font-bold">알림 내역</h2>
     <Notice error>{error || failure}</Notice>
     {!data && !error && <p>알림을 불러오는 중입니다…</p>}
     {data && <>
@@ -280,10 +308,10 @@ function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload
         <p className="text-xl font-semibold">전체 알림 {data.length}개</p>
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-2 text-sm font-bold text-[#208ee9]">미확인 {unread}개</span>
-          <button disabled={busy || data.length === unread} className="outline-action" onClick={() => setConfirm(true)}>읽은 알림 전체 삭제</button>
+          <button disabled={busy || savingRead || data.length === unread} className="outline-action" onClick={() => setConfirm(true)}>읽은 알림 전체 삭제</button>
         </div>
       </div>
-      {!data.length && <p className="caption py-8 text-center">아직 받은 알림이 없어요.</p>}
+      {!data.length && <div className="account-empty"><p>아직 받은 알림이 없어요.</p></div>}
       {data.map(item => {
         const overdue = item.type === "OVERDUE";
         const returned = item.type === "RETURNED";
@@ -305,6 +333,9 @@ function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload
             </span>
             {end && item.rentedAt && <strong className="text-sm">대여 기간 {duration(asDate(end).getTime() - asDate(item.rentedAt).getTime())}</strong>}
             <span className="whitespace-pre-wrap">{item.message}</span>
+            {inquiry && <button type="button" className="outline-action justify-self-start" onClick={() => openInquiry(item)}>
+              문의 답변 보기
+            </button>}
           </span>
         </article>;
       })}
@@ -313,7 +344,7 @@ function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload
       <p>읽은 알림을 모두 삭제할까요? 삭제한 알림은 복구할 수 없습니다.</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button className="secondary" onClick={() => setConfirm(false)}>취소</button>
-        <button className="danger" onClick={removeRead}>삭제</button>
+        <button className="danger" disabled={busy || savingRead} onClick={removeRead}>삭제</button>
       </div>
     </Dialog>}
   </section>;
