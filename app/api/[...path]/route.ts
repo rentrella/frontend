@@ -5,14 +5,14 @@ const endpoints = {
   GET: ["profile", "weather", "umbrella", "umbrella/me", "umbrella/slots", "umbrella/loss-reports/me",
     "inquiry/me", "alarm", "admin/inquiry", "admin/umbrella/events", "admin/rentals/overdue",
     "admin/umbrella/loss-reports"],
-  POST: ["auth/email/signup-code", "auth/email/password-reset-code", "auth/password/reset",
+  POST: ["alarm/push-tokens", "auth/email/signup-code", "auth/email/password-reset-code", "auth/password/reset",
     "auth/logout", "auth/reissue", "inquiry", "umbrella/rental", "umbrella/return",
     "umbrella/slots/:id/lock", "umbrella/loss-reports", "admin/message", "admin/rentals/:id/remind",
     "admin/students/sync"],
   PATCH: ["profile/notifications", "alarm/:id/read", "alarm/read", "admin/lock/all",
     "admin/inquiry/complete", "admin/rentals/:id/overdue", "admin/umbrella/loss-reports/:id"],
   PUT: ["admin/inquiry/:id/answer"],
-  DELETE: ["alarm/read"],
+  DELETE: ["alarm/read", "alarm/push-tokens"],
 };
 
 async function handle(request: Request, context: { params: Promise<{ path: string[] }> }) {
@@ -31,7 +31,8 @@ async function handle(request: Request, context: { params: Promise<{ path: strin
     }
     if (categories.length) target += "?category=" + categories[0];
   }
-  const noBody = method === "GET" || key.startsWith("alarm/") || key === "admin/students/sync" ||
+  const noBody = method === "GET" || (method === "PATCH" && key.startsWith("alarm/")) ||
+    (method === "DELETE" && key === "alarm/read") || key === "admin/students/sync" ||
     key === "auth/reissue" || key === "auth/logout" || key.endsWith("/remind");
   const body = noBody ? undefined : await request.json().catch(() => null);
   if (!noBody && (!body || typeof body !== "object" || Array.isArray(body) ||

@@ -1,4 +1,6 @@
 DELETE /alarm/read
+DELETE /alarm/push-tokens
+POST /alarm/push-tokens
 GET /admin/inquiry
 GET /admin/rentals/overdue
 GET /admin/umbrella

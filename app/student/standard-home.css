@@ -292,7 +292,7 @@ body:has(.standard-sections, .account-page, .student-scene) .rental-confirm:not(
 .standard-sections .standard-rental .standard-rental-lend:not(:disabled) {
   border: 1px solid var(--white);
   background: var(--white);
-  color: var(--p-d-1);
+  color: var(--black);
 }
 .standard-rental[data-status="OVERDUE"] .standard-rental-badge { background: #ffe9e6; color: #a02b22; }
 .standard-inventory {
