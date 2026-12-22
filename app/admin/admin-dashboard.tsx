@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { FileSearch } from "lucide-react";
-import { useCallback, useState } from "react";
-import { api } from "../lib/api";
+import { useState } from "react";
 import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
   type LossCategory, type LossReport } from "../lib/models";
-import { useResource } from "../lib/use-resource";
 import type { AdminData } from "./admin-data";
 import { useAdminData } from "./use-admin-data";
 import { LogoutDialog } from "../student/Actions";
@@ -230,12 +228,7 @@ export default function AdminDashboard() {
 
 function LossReports({ reports, open }: { reports: LossReport[]; open: Open }) {
   const [category, setCategory] = useState<LossCategory | "">("");
-  const load = useCallback(async () => ({
-    category,
-    rows: category ? await api<LossReport[]>(`admin/umbrella/loss-reports?category=${category}`) : reports,
-  }), [category, reports]);
-  const { data, error } = useResource(load);
-  const rows = data?.category === category ? data.rows : undefined;
+  const rows = category ? reports.filter(item => (item.category ?? "UMBRELLA") === category) : reports;
   return <section className="space-y-3">
     <label className="flex items-center gap-3 text-sm font-semibold">분실 유형
       <select className="control max-w-40" value={category} onChange={e => setCategory(e.target.value as LossCategory | "")}>
@@ -243,9 +236,7 @@ function LossReports({ reports, open }: { reports: LossReport[]; open: Open }) {
         {Object.entries(lossCategories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
-    <Notice error>{error}</Notice>
-    {!rows && !error && <p>신고 내역을 불러오는 중입니다…</p>}
-    {rows?.map(item => <article key={item.id} className={card + " space-y-3 break-words"}>
+    {rows.map(item => <article key={item.id} className={card + " space-y-3 break-words"}>
       <p className="caption">사용자 {item.userId} · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
       {item.reporter && <p>{[item.reporter.name, item.reporter.studentNumber, item.reporter.email].filter(Boolean).join(" · ")}</p>}
       <h2 className="font-bold">{device(item.deviceId)} · {lossCategories[item.category ?? "UMBRELLA"]} 분실</h2>
@@ -254,7 +245,7 @@ function LossReports({ reports, open }: { reports: LossReport[]; open: Open }) {
       {item.resolvedAt && <p className="caption">처리 완료 · {dateTime(item.resolvedAt)}</p>}
       {item.status !== "RESOLVED" && <button className={action} onClick={() => open({ type: "loss", item })}>처리 상태 변경</button>}
     </article>)}
-    {rows?.length === 0 && <p>분실 신고가 없습니다.</p>}
+    {rows.length === 0 && <p>분실 신고가 없습니다.</p>}
   </section>;
 }
 
