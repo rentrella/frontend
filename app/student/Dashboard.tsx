@@ -13,6 +13,7 @@ import type { AccountTab } from "./Account";
 import StandardHome from "./StandardHome";
 import WebPush from "./WebPush";
 import type { Action } from "./Actions";
+import type { RentalSeed } from "./home-server";
 import "./student-scene.css";
 
 const Account = dynamic(() => import("./Account"), { loading: () => <p className="caption" role="status">계정 정보를 준비하고 있어요.</p> });
@@ -29,13 +30,13 @@ function prepareAccountScreen() {
 
 export type OpenAction = (action: Action) => void;
 
-export default function Dashboard({ account = false, mole = false, tab = "profile", initialWeather }: {
-  account?: boolean; mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed;
+export default function Dashboard({ account = false, mole = false, tab = "profile", initialWeather, initialRental }: {
+  account?: boolean; mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed; initialRental?: RentalSeed;
 }) {
   const { data, error, reload } = useResource<{
     profile?: Profile; rental: Rental;
   }>(
-    account ? loadStudent : loadMain, studentAge, true, studentAge);
+    account ? loadStudent : loadMain, studentAge, true, studentAge, account ? undefined : initialRental);
   const slots = useResource(loadSlots, studentAge, !account, studentAge);
   const hasData = data !== undefined;
   useEffect(() => {
