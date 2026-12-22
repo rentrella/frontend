@@ -28,6 +28,7 @@ export function useResource<T>(load: () => Promise<T>, interval = 0, enabled = t
     if (initial) seedResource(load, initial.value, initial.updatedAt);
     let stopped = false;
     let running = false;
+    let reconnectPending = false;
     let hasLoaded = false;
     let timer: number | undefined;
     const schedule = () => {
@@ -37,32 +38,49 @@ export function useResource<T>(load: () => Promise<T>, interval = 0, enabled = t
         timer = window.setTimeout(run, remaining ? Math.min(interval, remaining) : interval);
       }
     };
-    const run = async () => {
+    const run = async (reconnected = false) => {
       if (stopped || document.hidden || running) return;
       running = true;
       try {
         const cached = cachedResource(load, maxAge);
-        if (cached !== undefined) {
+        if (cached !== undefined && !reconnected) {
           setData(cached);
           setError("");
         } else {
           await reload();
         }
-      } finally { hasLoaded = true; running = false; schedule(); }
+      } finally {
+        hasLoaded = true;
+        running = false;
+        schedule();
+        if (reconnectPending && !stopped && !document.hidden) {
+          reconnectPending = false;
+          void run(true);
+        }
+      }
     };
     const onVisibility = () => {
       window.clearTimeout(timer);
       if (!document.hidden) {
-        if (interval || !hasLoaded) void run();
+        if (reconnectPending) {
+          reconnectPending = false;
+          void run(true);
+        } else if (interval || !hasLoaded) void run();
       }
+    };
+    const onOnline = () => {
+      if (document.hidden || running) reconnectPending = true;
+      else void run(true);
     };
     timer = window.setTimeout(() => { void run(); }, 0);
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
     return () => {
       stopped = true;
       invalidate();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
     };
   }, [reload, interval, invalidate, enabled, load, maxAge, initial]);
 
