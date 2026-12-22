@@ -31,10 +31,10 @@ export function schoolEmail(value: string) {
   return /^s\d+$/.test(address) ? address + "@gsm.hs.kr" : address;
 }
 
-export function Field({ type = "text", label, placeholder, value, onChange, autoComplete, disabled,
+export function Field({ type = "text", label, placeholder, value, onChange, autoComplete, disabled, readOnly,
   action, suffix, error, hint, onBlur, onFocus, autoFocus = false }: {
   label: string; placeholder: string; type?: "email" | "password" | "text";
-  value: string; onChange: (value: string) => void; autoComplete: string; disabled?: boolean;
+  value: string; onChange: (value: string) => void; autoComplete: string; disabled?: boolean; readOnly?: boolean;
   action?: ReactNode; suffix?: ReactNode; error?: string; hint?: ReactNode; onBlur?: () => void; onFocus?: () => void; autoFocus?: boolean;
 }) {
   const id = useId();
@@ -50,7 +50,7 @@ export function Field({ type = "text", label, placeholder, value, onChange, auto
           ? "border-[#dc2626]" : "border-[#d9e1ec] focus-within:border-[#1e88e5]"}`}>
           <Icon name={glyph} className="size-5" />
           {code && !value && <span aria-hidden className="pointer-events-none absolute ml-[30px] text-sm text-[#9aa8bc] sm:hidden">숫자 6자리</span>}
-          <input id={id} required type={visible ? "text" : type} value={value} disabled={disabled}
+          <input id={id} required type={visible ? "text" : type} value={value} disabled={disabled} readOnly={readOnly}
             inputMode={code ? "numeric" : email ? "email" : undefined} autoComplete={autoComplete}
             maxLength={code ? 6 : autoComplete === "new-password" ? 20 : undefined}
             onChange={event => onChange(code ? event.target.value.replace(/\D/g, "") : event.target.value)}
