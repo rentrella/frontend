@@ -171,31 +171,33 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
   </section>;
 }
 
-async function loadHistory() {
-  const [inquiries, reports] = await Promise.all([api<Inquiry[]>("inquiry/me"), api<LossReport[]>("umbrella/loss-reports/me")]);
-  return { inquiries, reports };
-}
+function loadInquiries() { return api<Inquiry[]>("inquiry/me"); }
+function loadReports() { return api<LossReport[]>("umbrella/loss-reports/me"); }
 
 function History() {
-  const { data, error } = useResource(loadHistory);
+  const inquiries = useResource(loadInquiries);
+  const reports = useResource(loadReports);
+  const loading = (!inquiries.data && !inquiries.error) || (!reports.data && !reports.error);
+  const empty = inquiries.data?.length === 0 && reports.data?.length === 0;
   return <section className="account-card account-information">
     <h2>문의·신고 내역</h2>
-    <Notice error>{error}</Notice>
-    {!data && !error && <p>내역을 불러오는 중입니다…</p>}
-    {data && <div className="space-y-3 text-sm whitespace-pre-wrap">
-      {!data.inquiries.length && !data.reports.length && <p>등록한 문의와 분실 신고가 없습니다.</p>}
-      {data.inquiries.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
+    <Notice error>{inquiries.error}</Notice>
+    <Notice error>{reports.error}</Notice>
+    {loading && <p className="caption" role="status">나머지 내역을 불러오는 중이에요.</p>}
+    {empty && <p>등록한 문의와 분실 신고가 없습니다.</p>}
+    <div className="space-y-3 text-sm whitespace-pre-wrap">
+      {inquiries.data?.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
         <p className="caption">문의 · {dateTime(item.createdAt)} · {item.completed ? "완료" : item.answer ? "답변 등록" : "접수"}</p>
         <p>{item.content}</p>
         {item.answer && <p className="mt-3 border-t border-slate-200 pt-3">관리자 답변 · {item.answer}</p>}
       </article>)}
-      {data.reports.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
+      {reports.data?.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
         <p className="caption">{device(item.deviceId)} · {lossCategories[item.category ?? "UMBRELLA"]} 분실 · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
         <p>{item.description}</p>
         {item.resolutionNote && <p className="mt-3">처리 내용 · {item.resolutionNote}</p>}
         {item.resolvedAt && <p className="caption">처리 완료 · {dateTime(item.resolvedAt)}</p>}
       </article>)}
-    </div>}
+    </div>
   </section>;
 }
 
