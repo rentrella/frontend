@@ -3,11 +3,12 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { Bell } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { type Profile, type Rental } from "../lib/models";
-import { loadMain, loadStudent, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
+import { loadAlerts, loadMain, loadStudent, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
 import { UmbrellaList, WeatherScene } from "./Umbrellas";
 import type { AccountTab } from "./Account";
 import StandardHome from "./StandardHome";
@@ -38,6 +39,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   }>(
     account ? loadStudent : loadMain, studentAge, true, studentAge, account ? undefined : initialRental);
   const slots = useResource(loadSlots, studentAge, !account, studentAge);
+  const alerts = useResource(loadAlerts, studentAge, !account, studentAge);
+  const unreadAlerts = alerts.data?.some(alert => !alert.read) ?? false;
   const hasData = data !== undefined;
   useEffect(() => {
     if (!hasData) return;
@@ -97,6 +100,12 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
       <nav className="flex flex-wrap justify-end gap-1.5 sm:gap-2" aria-label="학생 메뉴">
         <button type="button" className="outline-action max-sm:px-2" onPointerEnter={prepareActions}
           onFocus={prepareActions} onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>문의하기</button>
+        {!account && <Link href="/mypage?tab=alerts" className="outline-action header-alert-link"
+          aria-label={unreadAlerts ? "알림 내역, 읽지 않은 알림 있음" : "알림 내역"}
+          onPointerEnter={prepareMyPage} onFocus={prepareMyPage}>
+          <Bell size={17} strokeWidth={1.8} aria-hidden="true" />
+          {unreadAlerts && <span className="header-alert-dot" aria-hidden="true" />}
+        </Link>}
         {account
           ? <Link href="/main" className="outline-action max-sm:px-2">메인으로</Link>
           : <Link href="/mypage" aria-label="마이페이지로 이동" className="outline-action max-sm:px-2"
@@ -158,6 +167,11 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
             onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
             <Icon name="chat" className="size-4" />문의하기
           </button>
+          <Link href="/mypage?tab=alerts" className="mole-cloud header-alert-link"
+            aria-label={unreadAlerts ? "알림 내역, 읽지 않은 알림 있음" : "알림 내역"}>
+            <Bell size={17} strokeWidth={1.8} aria-hidden="true" />
+            {unreadAlerts && <span className="header-alert-dot" aria-hidden="true" />}
+          </Link>
           <Link href="/mypage" aria-label="마이페이지로 이동" className="mole-cloud"
             onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>마이페이지</Link>
         </div>

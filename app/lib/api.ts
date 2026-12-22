@@ -25,6 +25,16 @@ let refreshing: Promise<unknown> | undefined;
 let generation = 0;
 const pendingReads = new Map<string, Promise<unknown>>();
 
+async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export function api<T = void>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" | "PUT" = "GET",
@@ -62,7 +72,7 @@ async function request<T>(
   body?: unknown,
 ): Promise<T> {
   const before = generation;
-  const send = () => fetch("/api/" + path, {
+  const send = () => fetchWithTimeout("/api/" + path, {
     method,
     cache: "no-store",
     headers: { "Content-Type": "application/json" },

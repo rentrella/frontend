@@ -419,3 +419,18 @@ body:has(.standard-sections) { overflow: hidden; }
 
   .standard-atmosphere { display: none; }
 }
+
+.standard-sections[data-scene-quality="light"] .reference-cloud-passage i {
+  filter: none;
+}
+.standard-sections[data-scene-quality="light"] .reference-clouds i:nth-child(n+4) {
+  animation: none;
+}
+.standard-sections[data-scene-quality="light"] .precipitation-layer {
+  will-change: auto;
+}
+.standard-sections[data-scene-paused="true"] *,
+.standard-sections[data-scene-paused="true"] *::before,
+.standard-sections[data-scene-paused="true"] *::after {
+  animation-play-state: paused !important;
+}
