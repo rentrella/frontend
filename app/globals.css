@@ -207,3 +207,30 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+:root {
+  --rental-active: #287a43;
+  --rental-active-soft: #e0f3e5;
+  --rental-late: #b7352b;
+  --rental-late-soft: #fbe5e2;
+}
+
+[data-rental-icon="RENTING"] { background-color: var(--rental-active); }
+[data-rental-icon="OVERDUE"] { background-color: var(--rental-late); }
+[data-time-status="renting"] dd { color: var(--rental-active); }
+[data-time-status="overdue"] dd { color: var(--rental-late); }
+.standard-rental [data-time-status="renting"] dd { color: #b8f1c5; }
+.standard-rental [data-time-status="overdue"] dd { color: #ffc2ba; }
+.standard-rental[data-status="RENTING"] .standard-rental-badge,
+.standard-slot[data-status="RENTING"] .standard-slot-badge,
+.account-rental[data-status="RENTING"] .account-badge { background: var(--rental-active-soft); color: var(--rental-active); }
+.standard-rental[data-status="OVERDUE"] .standard-rental-badge,
+.standard-slot[data-status="OVERDUE"] .standard-slot-badge,
+.account-rental[data-status="OVERDUE"] .account-badge { background: var(--rental-late-soft); color: var(--rental-late); }
+.standard-rental[data-status="RENTING"] .standard-rental-return:not(:disabled),
+.standard-slot[data-status="RENTING"] .primary:not(:disabled),
+.account-rental[data-status="RENTING"] .account-return { background: var(--rental-active); color: white; }
+.standard-rental[data-status="OVERDUE"] .standard-rental-return:not(:disabled),
+.standard-slot[data-status="OVERDUE"] .primary:not(:disabled),
+.account-rental[data-status="OVERDUE"] .account-return { background: var(--rental-late); color: white; }
+.standard-slot-time { font-size: .75rem; font-weight: 700; }
+.standard-slot-time > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px; }
