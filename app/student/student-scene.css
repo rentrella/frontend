@@ -70,6 +70,11 @@
   width: 6px; height: 6px; opacity: .88; border-radius: 50%; background: #fff;
 }
 .scene-particle:nth-child(3n) { scale: .55; }
+@media (prefers-reduced-motion: reduce) {
+  .student-scene .scene-particle,
+  .student-scene .mole-body,
+  .student-scene .mole-breath { animation: none !important; }
+}
 @keyframes weather-fall {
   from { transform: translate(0, -20px) rotate(var(--fall-angle)); }
   to { transform: translate(var(--fall-drift), calc(100svh + 88px)) rotate(var(--fall-angle)); }

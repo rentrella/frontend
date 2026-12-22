@@ -118,7 +118,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {message && <Notice>{message}</Notice>}
     <StandardHome navigation={standardNavigation} returning={returning} rental={rental} initialWeather={initialWeather}
       slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
-      slotsLoading={!slots.data && !slots.error} open={open} disabled={busy || !data || !!error || !!slots.error} />
+      slotsLoading={!slots.data && !slots.error} rentalError={error} slotsError={slots.error}
+      open={open} disabled={busy || !data || !!error || !!slots.error} />
     {actionDialog}
   </main>;
 

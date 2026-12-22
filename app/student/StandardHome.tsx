@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Sun } from "lucide-react";
+import { ChevronDown, Sun } from "lucide-react";
 import { dateTime, device, slotMessage, type Availability, type Rental, type Slot } from "../lib/models";
 import { Icon } from "../ui";
 import { useResource } from "../lib/use-resource";
@@ -19,6 +19,8 @@ type StandardHomeProps = {
   disabled: boolean;
   returning?: boolean;
   slotsLoading?: boolean;
+  rentalError?: string;
+  slotsError?: string;
   navigation: ReactNode;
   initialWeather?: WeatherSeed;
 };
@@ -44,7 +46,7 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
   return Math.round(12 + (maximum - 12) * intensity);
 }
 
-export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading, initialWeather }: StandardHomeProps) {
+export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading, rentalError, slotsError, initialWeather }: StandardHomeProps) {
   const rental = loadedRental ?? emptyRental;
   const { data: weather, error } = useResource(loadWeather, weatherAge, true, weatherAge, initialWeather);
   const localPreview = useSyncExternalStore(subscribeToHost, isLocalPreview, noPreview);
@@ -53,6 +55,12 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
   const particleCount = precipitationParticles(kind, weather?.precipitation, weatherOverride !== null);
   const lockedUntilRef = useRef(0);
   const [screen, setScreen] = useState<0 | 1>(0);
+  const skyHeading = useRef<HTMLHeadingElement>(null);
+  const inventoryHeading = useRef<HTMLHeadingElement>(null);
+  function navigateWithKeyboard(next: 0 | 1, keyboard: boolean) {
+    setScreen(next);
+    if (keyboard) requestAnimationFrame(() => (next === 0 ? skyHeading : inventoryHeading).current?.focus({ preventScroll: true }));
+  }
   useEffect(() => {
     let touchStart: number | undefined;
 
@@ -99,7 +107,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     <Precipitation kind={kind} count={particleCount} />
     <div className="reference-sky" aria-hidden="true">
       <div className="reference-sun" />
-      {kind !== "snow" && <div className="reference-clouds"><i /><i /><i /><i /><i /></div>}
+      <div className="reference-clouds"><i /><i /><i /><i /><i /></div>
       <div className="reference-canopy"><i /><i /><i /></div>
       {(kind === "rain" || kind === "cloudy") && <CloudBank visible={screen === 1} />}
       {kind !== "snow" && <div className="reference-cloud-passage"><i /><i /><i /></div>}
@@ -109,7 +117,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     <section className="standard-hero" aria-label="날씨와 우산 대여 상태">
       <div className="standard-hero-inner">
         <div className="standard-weather">
-          <h1>현재 대여 가능</h1>
+          <h1 ref={skyHeading} tabIndex={-1}>현재 대여 가능</h1>
           <p><strong>{loadedRental ? rental.availableCount : "–"}</strong><span>/ {loadedRental ? rental.totalCount : "–"}</span></p>
           <div className="standard-weather-details">
             {weatherOverride || weather ? <>
@@ -126,23 +134,27 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
                   <Icon name="thermometer" className="standard-weather-thermometer" />
                   {weather.temperature_2m}°C
                 </span>
+                {typeof weather.precipitation === "number" && Number.isFinite(weather.precipitation) && weather.precipitation > 0 && <>
+                  <span aria-hidden="true" className="standard-weather-separator">·</span>
+                  <span>강수량 {weather.precipitation} mm</span>
+                </>}
               </>}
             </> : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}
           </div>
         </div>
         <div className="standard-rental" data-status={rental.status}>
           <div className="standard-rental-top">
-            <span className="standard-rental-badge">{!loadedRental ? "확인 중" : { AVAILABLE: "준비됨", RENTING: "대여 중", OVERDUE: "연체됨", UNAVAILABLE: "대여 불가" }[rental.status]}</span>
+            <span className="standard-rental-badge">{!loadedRental ? rentalError ? "조회 실패" : "확인 중" : { AVAILABLE: "준비됨", RENTING: "대여 중", OVERDUE: "연체됨", UNAVAILABLE: "대여 불가" }[rental.status]}</span>
             {rental.hasRental && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
               onReport={id => open({ type: "loss", id })} />}
           </div>
           <div className="standard-rental-summary">
             <UmbrellaIcon status={rental.status} large />
             <div>
-              <h2>{!loadedRental ? "대여 상태를 확인하고 있어요." : rental.hasRental && rental.deviceId != null
+              <h2>{!loadedRental ? rentalError ? "대여 상태를 확인하지 못했어요." : "대여 상태를 확인하고 있어요." : rental.hasRental && rental.deviceId != null
                 ? `${device(rental.deviceId)} ${rental.status === "OVERDUE" ? "연체 중" : "대여 중"}`
                 : rental.status === "AVAILABLE" ? "우산 대여가 가능해요!" : "현재 우산을 대여할 수 없어요."}</h2>
-              <p>{!loadedRental ? "잠시만 기다려 주세요." : rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
+              <p>{!loadedRental ? rentalError ? "잠시 후 다시 접속해 주세요." : "잠시만 기다려 주세요." : rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
             </div>
           </div>
           <dl className="standard-rental-details">
@@ -157,24 +169,25 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
           {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled} onClick={() => {
             if (rental.deviceId != null) open({ type: "return", id: rental.deviceId });
           }}>{returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
-          {canRent && hasAvailableSlot && <button type="button" className="primary standard-rental-lend" onClick={() => setScreen(1)}>
+          {canRent && hasAvailableSlot && <button type="button" className="primary standard-rental-lend" onClick={event => navigateWithKeyboard(1, event.detail === 0)}>
             우산 대여하기
           </button>}
         </div>
 
       </div>
     </section>
-    <button className="standard-inventory-jump" type="button" onClick={() => setScreen(1)}>
-      우산 목록 보기 <span aria-hidden="true">⌄</span>
+    <button className="standard-inventory-jump" type="button" onClick={event => navigateWithKeyboard(1, event.detail === 0)}>
+      우산 목록 보기
+      <span className="standard-inventory-jump-icon" aria-hidden="true"><ChevronDown size={17} strokeWidth={2.5} /></span>
     </button>
     </div>
     <section className="standard-inventory" inert={screen !== 1}>
 
       <div className="standard-inventory-heading">
-        <h2>우산 목록</h2>
-        <p>{loadedRental ? `총 ${rental.totalCount}개 중 ${rental.availableCount}개 가능` : "대여 상태 확인 중"}</p>
+        <h2 ref={inventoryHeading} tabIndex={-1}>우산 목록</h2>
+        <p>{loadedRental ? `총 ${rental.totalCount}개 중 ${rental.availableCount}개 가능` : rentalError ? "대여 상태 조회 실패" : "대여 상태 확인 중"}</p>
       </div>
-      {slotsLoading ? <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p> :
+      {slotsError ? <p className="caption">우산 목록을 가져오지 못했어요.</p> : slotsLoading ? <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p> :
         !slots.length && <p className="caption">등록된 우산이 없습니다.</p>}
       <div className="standard-card-grid" role="group" aria-label="우산 칸 목록">
         {slots.map(slot => {
@@ -203,8 +216,8 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     </section>
     </div>
     <nav className="standard-screen-dots" aria-label="학생 메인 화면 전환">
-      <button type="button" aria-label="대여 현황" aria-current={screen === 0 ? "page" : undefined} onClick={() => setScreen(0)} />
-      <button type="button" aria-label="우산 목록 보기" aria-current={screen === 1 ? "page" : undefined} onClick={() => setScreen(1)} />
+      <button type="button" aria-label="대여 현황" aria-current={screen === 0 ? "page" : undefined} onClick={event => navigateWithKeyboard(0, event.detail === 0)} />
+      <button type="button" aria-label="우산 목록 보기" aria-current={screen === 1 ? "page" : undefined} onClick={event => navigateWithKeyboard(1, event.detail === 0)} />
     </nav>
     {localPreview && <div className="standard-weather-preview" role="group" aria-label="테스트 날씨">
       <button type="button" aria-pressed={weatherOverride === null} onClick={() => setWeatherOverride(null)}>실제</button>

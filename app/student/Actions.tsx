@@ -51,7 +51,7 @@ export default function Actions({ action, close, submit, busy, failure, inquiryA
   const [content, setContent] = useState("");
   const [slot, setSlot] = useState(() => action.type === "issue" ? action.slots[0].deviceId : 0);
   const [reason, setReason] = useState<keyof typeof lockReasons>("BROKEN");
-  const [category, setCategory] = useState<LossCategory>("UMBRELLA");
+  const [category, setCategory] = useState<LossCategory | null>(null);
   const { type } = action;
   if (type === "logout") return <LogoutDialog close={close} />;
   const rentalAction = action.type === "rent" || action.type === "return" ? action : null;
@@ -75,18 +75,25 @@ export default function Actions({ action, close, submit, busy, failure, inquiryA
       <form className="space-y-4" onSubmit={event => {
         event.preventDefault();
         if (type === "inquiry") void submit("inquiry", "POST", { content: content.trim() }, "문의를 접수했어요. 마이페이지에서 답변을 확인할 수 있어요.");
-        if (type === "loss") void submit("umbrella/loss-reports", "POST",
-          { rentalId: action.id, category, description: content.trim() }, "분실 신고를 접수했어요.");
+        if (type === "loss" && category) void submit("umbrella/loss-reports", "POST",
+          { rentalId: action.id, category, description: lossCategories[category] + " 분실" }, "분실 신고를 접수했어요.");
         if (type === "issue") void submit("inquiry", "POST",
           { content: `[고장·빈 칸 신고] ${device(slot)} · ${lockReasons[reason]}\n${content.trim()}`.trim() },
           "고장·빈 칸 신고를 접수했어요. 마이페이지에서 답변을 확인할 수 있어요.");
       }}>
         {type === "inquiry" && <p className="caption">우산 대여, 반납, 서비스 이용 중 궁금한 내용을 남겨주세요.</p>}
-        {type === "loss" && <label className="block text-sm font-medium">분실 유형
-          <select className="control mt-2" value={category} onChange={e => setCategory(e.target.value as LossCategory)}>
-            {Object.entries(lossCategories).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
-          </select>
-        </label>}
+        {type === "loss" && <fieldset disabled={busy}>
+          <legend className="text-sm font-medium">무엇을 분실했나요?</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(Object.keys(lossCategories) as LossCategory[]).map(value =>
+              <label key={value} className="control flex cursor-pointer items-center gap-2">
+                <input type="radio" name="loss-category" checked={category === value}
+                  onChange={() => setCategory(value)} />
+                {lossCategories[value]} 분실
+              </label>,
+            )}
+          </div>
+        </fieldset>}
         {type === "issue" && <>
           <p className="caption">관리자가 문의를 확인한 뒤 필요한 경우 해당 칸을 잠급니다. 칸 번호를 확인해 주세요.</p>
           <div className="grid grid-cols-2 gap-2">
@@ -99,14 +106,14 @@ export default function Actions({ action, close, submit, busy, failure, inquiryA
             </select>
           </div>
         </>}
-        <label className="block text-sm font-medium">
-          {type === "inquiry" ? "문의 내용" : type === "issue" ? "추가 설명 (선택)" : "분실 경위"}
+        {type !== "loss" && <label className="block text-sm font-medium">
+          {type === "inquiry" ? "문의 내용" : "추가 설명 (선택)"}
           <textarea className="control mt-2 block min-h-32 shadow-[0_3px_4px_#d9e1ec]"
             required={type !== "issue"} value={content} onChange={e => setContent(e.target.value)}
-            maxLength={type === "issue" ? 255 : type === "loss" ? 1000 : 2000}
+            maxLength={type === "issue" ? 255 : 2000}
             placeholder={type === "inquiry" ? "문의할 내용을 입력해 주세요." : "상황을 설명해 주세요."} />
-        </label>
-        <button className="primary w-full" disabled={busy || (type !== "issue" && !content.trim())}>
+        </label>}
+        <button className="primary w-full" disabled={busy || (type === "loss" && !category) || (type === "inquiry" && !content.trim())}>
           {busy ? "처리 중…" : type === "inquiry" ? "문의 제출하기" : type === "issue" ? "신고하기" : "분실 신고하기"}
         </button>
       </form>
