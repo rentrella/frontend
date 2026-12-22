@@ -73,6 +73,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   const [failure, setFailure] = useState("");
 
   const open: OpenAction = next => {
+    if (next.type === "loss" && (!rental?.hasRental || rental.rentalId !== next.id)) return;
     setMessage("");
     setFailure("");
     setAction(next);
@@ -127,11 +128,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     </Header>;
 
   const actionDialog = action && <Actions key={action.type} action={action}
-    close={() => setAction(null)} submit={submit} busy={busy} failure={failure} mole={mole}
-    inquiryActions={!account && action.type === "inquiry" && data?.rental.hasRental ? <div className="mb-4 flex flex-wrap gap-2">
-      {data.rental.rentalId != null && <button type="button" className="outline-action"
-        onClick={() => { if (data.rental.rentalId != null) open({ type: "loss", id: data.rental.rentalId }); }}>분실 신고</button>}
-    </div> : undefined} />;
+    close={() => setAction(null)} submit={submit} busy={busy} failure={failure} mole={mole} />;
 
   const push = <WebPush enabled={data?.profile?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} deferToast={busy} />;
   if (!account && !mole) return <main>

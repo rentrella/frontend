@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FileSearch } from "lucide-react";
+import { FileSearch, Umbrella } from "lucide-react";
 import { useState } from "react";
 import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
   type LossCategory, type LossReport } from "../lib/models";
@@ -83,7 +83,6 @@ export default function AdminDashboard() {
         </button>)}
       </nav>
       <div className="mt-auto flex flex-wrap gap-4 text-sm">
-        <Link className="action-link" href="/main">학생 화면</Link>
         <button onClick={() => setLogout(true)}>로그아웃</button>
       </div>
       <button className="hidden rounded-[20px] bg-[#e0f2fe] px-6 py-5 text-left lg:block" onClick={() => navigate("대여 학생")}>
@@ -99,9 +98,14 @@ export default function AdminDashboard() {
           <h1 className="mt-1.5 text-2xl font-bold sm:text-[36px] sm:leading-[52px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
           <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다.</p>
         </div>
-        <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="30초마다 동기화 · 지금 새로고침" onClick={reload}>
-          <Icon name="admin-sync" className="size-5" />30초마다 동기화
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/main" className="outline-action min-h-11">
+            <Umbrella size={17} aria-hidden="true" />내 우산 대여·반납
+          </Link>
+          <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="30초마다 동기화 · 지금 새로고침" onClick={reload}>
+            <Icon name="admin-sync" className="size-5" />30초마다 동기화
+          </button>
+        </div>
       </header>
       <Notice>{message}</Notice>
       {dashboard && (["rentals", "overdue", "slots", "inquiries", "events", "reports"] as const)
