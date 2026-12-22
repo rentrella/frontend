@@ -1,5 +1,6 @@
 import { cookies, headers as requestHeaders } from "next/headers";
 import { NextResponse } from "next/server";
+import { fetchSchoolWeather } from "../lib/weather-server";
 
 type BackendProxyOptions = {
   body?: unknown;
@@ -84,7 +85,8 @@ export async function proxyBackend(
   else if (token) headers.set("Authorization", `Bearer ${token}`);
 
   try {
-    const response = await fetch(url, {
+    const response = path === "/weather" && method === "GET" && token
+      ? await fetchSchoolWeather(url, token, 15000) : await fetch(url, {
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
       headers,
