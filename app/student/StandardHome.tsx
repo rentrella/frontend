@@ -175,8 +175,8 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
           </div>
           <dl className="standard-rental-details">
             {rental.hasRental ? <>
-              <div><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
-              <div><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
+              <div data-time-field="started"><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
+              <div data-time-field="deadline"><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
               <RentalTime dueAt={rental.dueAt} />
             </> : <>
               <div><dt>대여 가능 우산</dt><dd>{loadedRental ? rental.availableCount + "개" : "–"}</dd></div>
@@ -215,7 +215,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
           const badge = late && mine ? "연체됨" : mine ? "대여중" : ready ? "준비됨" : "대여불가";
           const icon = late ? "OVERDUE" : mine || otherRental ? "RENTING" : ready ? "AVAILABLE" : "UNAVAILABLE";
           const name = device(slot.deviceId);
-          const detail = mine && rental.dueAt ? `반납 기한 · ${dateTime(rental.dueAt)}`
+          const detail = mine && rental.dueAt ? "반납 기한을 확인해 주세요."
             : slot.status === "AVAILABLE" && !ready
               ? rental.hasRental ? "이용 중인 우산을 반납하면 빌릴 수 있어요." : "현재 이 칸에서는 대여할 수 없어요."
               : slotMessage(slot);
@@ -228,7 +228,10 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
             </div></div>
             <h3>{name}</h3>
             <p title={detail}>{detail}</p>
-            {mine && <dl className="standard-slot-time"><RentalTime dueAt={rental.dueAt} /></dl>}
+            {mine && rental.dueAt && <dl className="standard-slot-time">
+              <div data-time-field="deadline"><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
+              <RentalTime dueAt={rental.dueAt} />
+            </dl>}
             <button className="primary" type="button" disabled={disabled || !mine && !ready}
               aria-label={name + (mine ? " 반납하기" : " 대여하기")}
               onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{mine ? "반납하기" : "대여하기"}</button>
