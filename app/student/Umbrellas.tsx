@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, Icon } from "../ui";
-import { api } from "../lib/api";
 import { useResource } from "../lib/use-resource";
+import { loadWeather, weatherAge, type WeatherSeed } from "./student-data";
 import { asDate, dateTime, device, duration, slotMessage, type Rental, type Slot } from "../lib/models";
 import type { OpenAction } from "./Dashboard";
 import LossReportButton from "./LossReportButton";
@@ -230,12 +230,8 @@ export function getWeatherKind(code: number) {
   return "cloudy";
 }
 
-export function loadWeather() {
-  return api<{ weather_code: number; temperature_2m: number; precipitation?: number | null }>("weather");
-}
-
-export function WeatherScene({ children, navigation }: { children: ReactNode; navigation: ReactNode }) {
-  const { data, error } = useResource(loadWeather, 600000);
+export function WeatherScene({ children, navigation, initialWeather }: { children: ReactNode; navigation: ReactNode; initialWeather?: WeatherSeed }) {
+  const { data, error } = useResource(loadWeather, weatherAge, true, weatherAge, initialWeather);
   const kind = data ? getWeatherKind(data.weather_code) : "cloudy";
   const temperature = data?.temperature_2m;
   const warmth = temperature == null ? "mild" : temperature < 0 ? "frozen" : temperature <= 7 ? "cold"

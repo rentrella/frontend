@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, Icon, Notice } from "../ui";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, type Alarm, type Inquiry, type LossReport, type Profile, type Rental } from "../lib/models";
+import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, type Alarm, type Profile, type Rental } from "../lib/models";
+import { loadAlerts, loadInquiries, loadReports, prepareHistory, studentAge } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
 import LossReportButton from "./LossReportButton";
@@ -33,7 +34,7 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
     );
     return () => animation?.cancel();
   }, [section]);
-  const alerts = useResource(loadAlerts, 60000);
+  const alerts = useResource(loadAlerts, studentAge, true, studentAge);
   const reloadAlerts = alerts.reload;
   const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
   const current = useRef({ section, unread });
@@ -106,6 +107,9 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
       <nav className="account-tabs" data-active={sections.indexOf(section)} aria-label="마이페이지 메뉴">
         <span className="account-tab-indicator" aria-hidden="true"><i ref={indicatorMark} /></span>
         {sections.map(label => <button type="button" key={label} aria-pressed={section === label}
+          onPointerEnter={label === sections[2] ? prepareHistory : undefined}
+          onFocus={label === sections[2] ? prepareHistory : undefined}
+          onTouchStart={label === sections[2] ? prepareHistory : undefined}
           onClick={() => selectSection(label)}>{label}
           {label === sections[1] && unread.length > 0 && <span className="account-unread-dot" aria-hidden="true" />}
         </button>)}
@@ -171,12 +175,9 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
   </section>;
 }
 
-function loadInquiries() { return api<Inquiry[]>("inquiry/me"); }
-function loadReports() { return api<LossReport[]>("umbrella/loss-reports/me"); }
-
 function History() {
-  const inquiries = useResource(loadInquiries);
-  const reports = useResource(loadReports);
+  const inquiries = useResource(loadInquiries, 0, true, studentAge);
+  const reports = useResource(loadReports, 0, true, studentAge);
   const loading = (!inquiries.data && !inquiries.error) || (!reports.data && !reports.error);
   const empty = inquiries.data?.length === 0 && reports.data?.length === 0;
   return <section className="account-card account-information">
@@ -201,7 +202,6 @@ function History() {
   </section>;
 }
 
-function loadAlerts() { return api<Alarm[]>("alarm"); }
 
 function Alerts({ data, error, reload }: { data?: Alarm[]; error: string; reload: () => Promise<void> }) {
   const [failure, setFailure] = useState("");

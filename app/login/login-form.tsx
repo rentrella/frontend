@@ -7,6 +7,11 @@ import { AuthPage, Field, schoolEmail } from "../auth/AuthShell";
 import { api, errorMessage } from "../lib/api";
 import { Notice } from "../ui";
 import { notify } from "../Toast";
+import { prepareHome } from "../student/student-data";
+
+function prepareAdminPage() {
+  void import("../admin/admin-data").then(({ prepareAdmin }) => prepareAdmin()).catch(() => {});
+}
 
 export default function LoginForm() {
   const router = useRouter();
@@ -28,7 +33,11 @@ export default function LoginForm() {
       .then(async (session: { hasSession: boolean }) => {
         if (!active || !session.hasSession) return;
         const profile = await api<{ role: string }>("profile");
-        if (active) router.replace(profile.role === "ADMIN" ? "/admin" : "/main");
+        if (active) {
+          if (profile.role !== "ADMIN") prepareHome();
+          else prepareAdminPage();
+          router.replace(profile.role === "ADMIN" ? "/admin" : "/main");
+        }
       }).catch(() => {});
     return () => { active = false; };
   }, [router]);
@@ -48,6 +57,8 @@ export default function LoginForm() {
           const result = await api<{ role: string }>("auth/login", "POST", {
             email: address, password, remember,
           });
+          if (result.role !== "ADMIN") prepareHome();
+          else prepareAdminPage();
           notify("로그인했어요.");
           router.replace(result.role === "ADMIN" ? "/admin" : "/main");
         } catch (err) {

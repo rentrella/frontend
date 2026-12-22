@@ -8,7 +8,8 @@ export async function checkUI(origin, webRoutes) {
       await checkPushUI(browser, origin);
       return;
     }
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1024 }, locale: "ko-KR" });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1024 }, locale: "ko-KR" });
+    const page = await context.newPage();
     page.setDefaultTimeout(8000);
     const errors = [];
     const covered = new Set();
@@ -121,6 +122,9 @@ export async function checkUI(origin, webRoutes) {
     }
     await page.unrouteAll({ behavior: "wait" });
     await page.getByRole("heading", { name: "우산 목록" }).waitFor();
+    const serverHome = await page.request.get(origin + "/main");
+    assert.equal(serverHome.status(), 200);
+    assert.match(await serverHome.text(), /현재 날씨/, "첫 HTML에 서버 날씨가 포함되어야 합니다.");
     await snapshot("standard-main");
     const inventory = page.locator(".standard-inventory");
     const header = page.locator(".student-compact-header");
@@ -175,11 +179,15 @@ export async function checkUI(origin, webRoutes) {
     let weatherReading = { weather_code: 61, temperature_2m: 12, precipitation: 0 };
     const weatherPath = "**/api/weather";
     await page.route(weatherPath, route => route.fulfill({ json: weatherReading }));
+    // The first weather value is rendered on the server. Advance the browser
+    // clock to exercise the client refresh independently of the server cache.
+    await page.clock.install();
     for (const [code, kind] of [[61, "rain"], [73, "snow"]]) {
       const counts = [];
       for (const precipitation of [0, 0.2, 6]) {
         weatherReading = { weather_code: code, temperature_2m: 12, precipitation };
-        await page.reload();
+        await page.clock.fastForward(600_001);
+        await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
         const scene = page.locator(`.standard-sections[data-weather="${kind}"]`);
         await scene.waitFor();
         const atmosphere = scene.locator(".standard-atmosphere");
@@ -189,6 +197,10 @@ export async function checkUI(origin, webRoutes) {
       assert.ok(counts[1] > 0 && counts[2] > counts[1], `${kind} density must increase with precipitation`);
     }
     await page.unroute(weatherPath);
+    await page.clock.fastForward(600_001);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.locator('.standard-sections[data-weather="cloudy"]').waitFor();
+    await page.clock.resume();
     await link("마이페이지로 이동").click();
     await link("두더지 테마").click();
     await page.waitForURL("**/main/mole");
@@ -241,8 +253,31 @@ export async function checkUI(origin, webRoutes) {
     await readyHole.hover();
     await page.locator(".worm-pointer").waitFor();
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
+    const preparedProfile = page.waitForResponse(res => res.url().endsWith("/api/profile") && res.ok());
+    await link("마이페이지로 이동").hover();
+    await (await preparedProfile).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const accountReads = [];
+    const trackAccountReads = request => {
+      if (["/api/profile", "/api/umbrella/me"].includes(new URL(request.url()).pathname)) accountReads.push(request.url());
+    };
+    page.on("request", trackAccountReads);
+    await page.evaluate(() => {
+      let start;
+      document.addEventListener("click", () => { start = performance.now(); }, { capture: true, once: true });
+      const observer = new MutationObserver(() => {
+        if (start !== undefined && [...document.querySelectorAll("h2")].some(el => el.textContent === "인증된 계정 정보")) {
+          window.accountNavigationMs = Math.round(performance.now() - start);
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
     await link("마이페이지로 이동").click();
     await page.getByText("인증된 계정 정보").waitFor();
+    console.log("Prepared account navigation:", await page.evaluate(() => window.accountNavigationMs), "ms");
+    page.off("request", trackAccountReads);
+    assert.deepEqual(accountReads, [], "미리 준비한 계정 정보를 이동 시 다시 요청하면 안 됩니다.");
     assert.equal(await link("메인으로").getAttribute("href"), "/main");
     assert.equal(await link("마이페이지로 이동").count(), 0);
     assert.equal(await page.locator(".account-information dt").filter({ hasText: "비밀번호" }).count(), 0);
@@ -310,13 +345,33 @@ export async function checkUI(origin, webRoutes) {
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await snapshot("mobile-main");
     await link("마이페이지로 이동").click();
+    const otherTab = await page.context().newPage();
+    await otherTab.goto(origin + "/mypage");
+    await otherTab.getByText("인증된 계정 정보").waitFor();
     await button("로그아웃").click();
     await button("로그아웃", modal).click();
     await page.waitForURL("**/login");
+    await otherTab.waitForURL("**/login");
+    await otherTab.close();
     await snapshot("mobile-login");
     await page.setViewportSize({ width: 1440, height: 1024 });
-    await login("admin@example.com");
-    await page.getByText("우산 대여 관리자 페이지").waitFor();
+    let releaseAdminReports;
+    const adminReportsHeld = new Promise(resolve => { releaseAdminReports = resolve; });
+    const holdAdminReports = async route => { await adminReportsHeld; await route.continue(); };
+    await page.route("**/api/admin/umbrella/loss-reports", holdAdminReports);
+    const adminReportResponse = page.waitForResponse(res => res.url().endsWith("/api/admin/umbrella/loss-reports"));
+    try {
+      await login("admin@example.com");
+      await page.getByText("우산 대여 관리자 페이지").waitFor();
+      await page.getByText("대여 학생 목록 및 대여 기간").waitFor();
+      await button("문의 관리").click();
+      await page.getByText("이용 방법 문의 테스트").waitFor();
+      await button("대시보드").click();
+    } finally {
+      releaseAdminReports();
+    }
+    await (await adminReportResponse).finished();
+    await page.unroute("**/api/admin/umbrella/loss-reports", holdAdminReports);
     await snapshot("admin");
     await button("잠금 제어").click();
     await page.getByText("반납 기한이 지났습니다.").waitFor();
