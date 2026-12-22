@@ -57,6 +57,11 @@ const backend = createServer(async (req, res) => {
     return send({ accessToken: token(role), refreshToken: token(role), tokenType: "Bearer", expiresIn: 3600 });
   }
   if (path === "/auth/logout") return send(null, 204);
+  if (path === "/auth/account") {
+    if (!req.headers.authorization) return send({ message: "Login required." }, 401);
+    if (body.password !== password) return send({ message: "Invalid password." }, 401);
+    return send(null, 204);
+  }
   if (path === "/auth/signup") {
     if (body.verificationCode === "401000") return send({ status: "error", msg: "Authentication is required." }, 401);
     if (body.verificationCode !== "012345") return send({ msg: "Email verification code is invalid or expired." }, 400);
@@ -182,7 +187,7 @@ async function check(method, path, status, body, upstream = path, headers = {}) 
     assert.equal(last.cookie, undefined);
     if (path.startsWith("commands/")) assert.equal(last.deviceKey, headers["X-Device-Key"]);
     else assert.equal(last.deviceKey, undefined);
-    if (path.startsWith("auth/") || path.startsWith("commands/")) assert.equal(last.authorization, undefined);
+    if ((path.startsWith("auth/") && path !== "auth/account") || path.startsWith("commands/")) assert.equal(last.authorization, undefined);
     else assert.match(last.authorization, /^Bearer test\./);
     if (response.ok) covered.add(method + " " + last.path.split("?")[0].replace(/\/\d+(?=\/|$)/g, "/:id"));
   } else assert.equal(last, null);
@@ -302,6 +307,10 @@ try {
   await check("POST", "admin/rentals/2/remind", 202);
   await check("PATCH", "admin/rentals/2/overdue", 200, { note: "test" });
   await check("POST", "auth/logout", 204);
+  await check("POST", "auth/login", 200, { email, password });
+  await check("DELETE", "auth/account", 401, { password: "wrong" });
+  await check("DELETE", "auth/account", 204, { password });
+  assert.equal(jar.size, 0);
   assert.deepEqual(covered, new Set(routes));
   console.log(checks + " API checks passed for " + covered.size + " backend routes.");
   reports.length = 0;

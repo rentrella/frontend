@@ -338,6 +338,11 @@ export async function checkUI(origin, webRoutes) {
     assert.equal(await link("메인으로").getAttribute("href"), "/main");
     assert.equal(await link("마이페이지로 이동").count(), 0);
     assert.equal(await page.locator(".account-information dt").filter({ hasText: "비밀번호" }).count(), 0);
+    await button("회원 탈퇴").click();
+    await modal.getByLabel("비밀번호 확인").fill("test123!");
+    assert.equal(await button("탈퇴하기", modal).isEnabled(), true);
+    await button("취소", modal).click();
+    await modal.waitFor({ state: "hidden" });
     for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 812 }]) {
       await page.setViewportSize(viewport);
       assert.ok(await page.locator(".account-page").evaluate(el => el.scrollHeight <= el.clientHeight + 1),
@@ -506,6 +511,16 @@ export async function checkUI(origin, webRoutes) {
     await button("처리 완료").click();
     await confirmOperation("문의 완료");
     await button("처리 완료").waitFor({ state: "hidden" });
+    await page.evaluate(async () => {
+      const login = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "s00000@gsm.hs.kr", password: "test123!" }) });
+      if (!login.ok) throw new Error("Test login failed");
+    });
+    await page.goto(origin + "/mypage");
+    await button("회원 탈퇴").click();
+    await modal.getByLabel("비밀번호 확인").fill("test123!");
+    await button("탈퇴하기", modal).click();
+    await page.waitForURL("**/login");
     assert.deepEqual(errors, []);
     // Alerts are marked in bulk when leaving the tab.
     assert.equal(covered.has("PATCH /alarm/:id/read"), false);

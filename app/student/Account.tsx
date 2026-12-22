@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Bell, LockKeyhole, LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, LockKeyhole, LogOut, UserRoundMinus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, Icon, Notice } from "../ui";
 import { api, errorMessage } from "../lib/api";
@@ -17,11 +18,55 @@ const sections = ["계정 정보 및 설정", "알림 내역", "문의·신고 �
 export type AccountTab = "profile" | "alerts" | "history";
 const tabNames = { profile: sections[0], alerts: sections[1], history: sections[2] };
 
+function WithdrawalDialog({ close }: { close: () => void }) {
+  const router = useRouter();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submitting = useRef(false);
+  return <Dialog title="회원 탈퇴" onClose={close} busy={busy}>
+    <form className="space-y-4" onSubmit={async event => {
+      event.preventDefault();
+      if (!password.trim() || submitting.current) return;
+      submitting.current = true;
+      setBusy(true);
+      setError("");
+      try {
+        await api("auth/account", "DELETE", { password });
+        notify("회원 탈퇴가 완료됐어요.");
+        router.replace("/login");
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error && "status" in err && err.status === 409
+          ? "대여 중인 우산을 먼저 반납해 주세요."
+          : err instanceof Error && "status" in err && err.status === 401
+            ? "비밀번호를 확인해 주세요. 로그인이 만료됐다면 다시 로그인해 주세요."
+            : errorMessage(err));
+      } finally {
+        submitting.current = false;
+        setBusy(false);
+      }
+    }}>
+      <p className="caption">탈퇴하면 계정과 이용 기록이 삭제되며 복구할 수 없어요. 대여 중인 우산은 먼저 반납해 주세요.</p>
+      <label className="block text-sm font-semibold">비밀번호 확인
+        <input className="control mt-2" type="password" autoComplete="current-password" required
+          value={password} onChange={event => setPassword(event.target.value)} disabled={busy} />
+      </label>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className="secondary" disabled={busy} onClick={close}>취소</button>
+        <button type="submit" className="danger" disabled={busy || !password.trim()}>{busy ? "처리 중…" : "탈퇴하기"}</button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
 export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy, tab = "profile" }: {
   profile: Profile; rental: Rental; open: OpenAction; clearMessage: () => void;
   setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
 }) {
   const [section, setSection] = useState<(typeof sections)[number]>(tabNames[tab]);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const indicatorMark = useRef<HTMLElement>(null);
   const previousSection = useRef(section);
   useEffect(() => {
@@ -100,8 +145,12 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
         <button type="button" className="account-logout" onClick={() => open({ type: "logout" })}>
           <LogOut className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 로그아웃
         </button>
+        <button type="button" onClick={() => setWithdrawOpen(true)}>
+          <UserRoundMinus className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 회원 탈퇴
+        </button>
         {profile.role === "ADMIN" && <Link href="/admin">관리자 페이지 <span aria-hidden="true">›</span></Link>}
       </div>
+      {withdrawOpen && <WithdrawalDialog close={() => setWithdrawOpen(false)} />}
     </aside>
     <div className="account-sections">
       <nav className="account-tabs" data-active={sections.indexOf(section)} aria-label="마이페이지 메뉴">

@@ -1,4 +1,5 @@
 DELETE /alarm/read
+DELETE /auth/account
 DELETE /alarm/push-tokens
 POST /alarm/push-tokens
 GET /admin/inquiry
