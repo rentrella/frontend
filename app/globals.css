@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/noto-sans-kr";
+@import "../public/design-preview/assets/design-tokens.css";
 
 :root {
   --background: #eef2f7;
@@ -208,31 +209,31 @@ body:has(dialog[open]) { overflow: hidden; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 :root {
-  --rental-active: #507b65;
-  --rental-active-soft: #e5efe8;
-  --rental-late: #a65f59;
-  --rental-late-soft: #f4e7e4;
-  --time-start: #65758b;
-  --time-deadline: #536f91;
+  --rental-active: var(--g-1);
+  --rental-active-soft: var(--g-3);
+  --rental-late: var(--r-1);
+  --rental-late-soft: var(--r-3);
+  --time-start: var(--sub-d-4);
+  --time-deadline: var(--p-mulk-1);
 }
 
 [data-rental-icon="RENTING"] { background-color: var(--rental-active); }
 [data-rental-icon="OVERDUE"] { background-color: var(--rental-late); }
 [data-time-status="renting"] dd { color: var(--rental-active); }
 [data-time-status="overdue"] dd { color: var(--rental-late); }
-.standard-rental [data-time-status="renting"] :is(dt, dd) { color: #d2e8d8; }
-.standard-rental [data-time-status="overdue"] :is(dt, dd) { color: #f5d2cc; }
+.standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--g-3); }
+.standard-rental [data-time-status="overdue"] :is(dt, dd) { color: var(--r-3); }
 [data-time-field="started"] :is(dt, dd) { color: var(--time-start); }
 [data-time-field="deadline"] :is(dt, dd) { color: var(--time-deadline); }
 [data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--rental-late); }
-.standard-rental [data-time-field="started"] :is(dt, dd) { color: #e2e8f1; }
-.standard-rental [data-time-field="deadline"] :is(dt, dd) { color: #dce8f6; }
-.standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: #f5d2cc; }
-.standard-sections[data-weather="sunny"] .standard-rental [data-time-field="started"] :is(dt, dd) { color: #46566b; }
-.standard-sections[data-weather="sunny"] .standard-rental [data-time-field="deadline"] :is(dt, dd) { color: #405e80; }
-.standard-sections[data-weather="sunny"] .standard-rental [data-time-status="renting"] :is(dt, dd) { color: #38654b; }
+.standard-rental [data-time-field="started"] :is(dt, dd) { color: var(--sub-l-4); }
+.standard-rental [data-time-field="deadline"] :is(dt, dd) { color: var(--p-l-3); }
+.standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--r-3); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-field="started"] :is(dt, dd) { color: var(--sub-d-3); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-field="deadline"] :is(dt, dd) { color: var(--p-mulk-1); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--g-1); }
 .standard-sections[data-weather="sunny"] .standard-rental [data-time-status="overdue"] :is(dt, dd),
-.standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: #87423d; }
+.standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--r-1); }
 .account-page .account-rental .account-fields [data-time-field] :is(dt, dd),
 .account-page .account-rental .account-fields [data-time-status] :is(dt, dd) { font-weight: 650; }
 .account-page .account-rental .account-fields [data-time-field="deadline"] :is(dt, dd) { color: var(--time-deadline); }
@@ -245,10 +246,10 @@ body:has(dialog[open]) { overflow: hidden; }
 .account-page .account-rental[data-status="RENTING"] h3 { color: var(--rental-active); }
 .standard-slot[data-status="OVERDUE"] h3,
 .account-page .account-rental[data-status="OVERDUE"] h3 { color: var(--rental-late); }
-.standard-rental[data-status="RENTING"] h2 { color: #e0eee3; }
-.standard-rental[data-status="OVERDUE"] h2 { color: #f6ded9; }
-.standard-sections[data-weather="sunny"] .standard-rental[data-status="RENTING"] h2 { color: #38654b; }
-.standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] h2 { color: #87423d; }
+.standard-rental[data-status="RENTING"] h2 { color: var(--g-3); }
+.standard-rental[data-status="OVERDUE"] h2 { color: var(--r-3); }
+.standard-sections[data-weather="sunny"] .standard-rental[data-status="RENTING"] h2 { color: var(--g-1); }
+.standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] h2 { color: var(--r-1); }
 .account-page .account-rental[data-status="RENTING"] .account-badge { background: var(--rental-active-soft); color: var(--rental-active); }
 .account-page .account-rental[data-status="OVERDUE"] .account-badge { background: var(--rental-late-soft); color: var(--rental-late); }
 .standard-rental[data-status="RENTING"] .standard-rental-badge,
