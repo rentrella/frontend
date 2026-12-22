@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { Bell, House, MessageCircle, UserRound } from "lucide-react";
+import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
@@ -36,7 +36,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   initialInventory?: InventorySummary;
 }) {
   const rentalResource = useResource(loadMain, studentAge, true, studentAge, initialRental);
-  const profileResource = useResource(loadProfile, studentAge, account, studentAge);
+  const profileResource = useResource(loadProfile, studentAge, true, studentAge);
+  const isAdmin = profileResource.data?.role === "ADMIN";
   const error = rentalResource.error || (account ? profileResource.error : "");
   const data = rentalResource.data && (!account || profileResource.data)
     ? { rental: rentalResource.data.rental, profile: profileResource.data }
@@ -108,6 +109,9 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
   const standardNavigation = <Header href="/main" logo="main-logo" compact>
       <nav className="student-header-actions flex justify-end gap-1.5 sm:gap-2" aria-label="학생 메뉴">
+        {isAdmin && <Link href="/admin" aria-label="관리자 페이지" className="outline-action max-sm:px-2">
+          <ShieldCheck size={17} strokeWidth={1.8} aria-hidden="true" /><span className="max-sm:hidden">관리자 페이지</span>
+        </Link>}
         <button type="button" className="outline-action max-sm:px-2" onPointerEnter={prepareActions}
           onFocus={prepareActions} onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
           <MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" />문의하기
@@ -175,6 +179,9 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
           <Icon name="wordmark" className="mole-cloud-wordmark" />
         </Link>
         <div className="mole-cloud-actions">
+          {isAdmin && <Link href="/admin" aria-label="관리자 페이지" className="mole-cloud">
+            <ShieldCheck size={17} strokeWidth={1.8} aria-hidden="true" /><span className="max-sm:hidden">관리자 페이지</span>
+          </Link>}
           <button type="button" className="mole-cloud" onPointerEnter={prepareActions} onFocus={prepareActions}
             onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
             <MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" />문의하기

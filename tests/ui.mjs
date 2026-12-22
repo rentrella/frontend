@@ -601,6 +601,16 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await link("관리자 페이지").click();
     await page.waitForURL("**/admin");
     await page.getByRole("heading", { name: "우산 대여 관리자 페이지" }).waitFor();
+    await page.goto(origin + "/main");
+    await link("관리자 페이지").waitFor();
+    await link("관리자 페이지").click();
+    await page.waitForURL("**/admin");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(origin + "/main/mole");
+    await link("관리자 페이지").waitFor();
+    await link("관리자 페이지").click();
+    await page.waitForURL("**/admin");
+    await page.setViewportSize({ width: 1440, height: 1024 });
     await page.evaluate(async () => {
       const login = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "s00000@gsm.hs.kr", password: "test123!" }) });

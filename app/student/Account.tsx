@@ -171,7 +171,6 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
         <button type="button" onClick={() => setWithdrawOpen(true)}>
           <UserRoundMinus className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 회원 탈퇴
         </button>
-        {profile.role === "ADMIN" && <Link href="/admin">관리자 페이지 <span aria-hidden="true">›</span></Link>}
       </div>
       {withdrawOpen && <WithdrawalDialog close={() => setWithdrawOpen(false)} />}
     </aside>
