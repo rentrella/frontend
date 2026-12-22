@@ -8,8 +8,8 @@ import { loadPushConfig, pushSupported, registerWebPush, unregisterWebPush, type
 import { notify } from "../Toast";
 import { Dialog } from "../ui";
 
-export default function WebPush({ enabled, alarms, refresh }: {
-  enabled?: boolean; alarms?: Alarm[]; refresh: () => Promise<void>;
+export default function WebPush({ enabled, alarms, refresh, deferToast = false }: {
+  enabled?: boolean; alarms?: Alarm[]; refresh: () => Promise<void>; deferToast?: boolean;
 }) {
   const [settings, setSettings] = useState<PushConfig>();
   const [preference, setPreference] = useState<boolean>();
@@ -52,14 +52,14 @@ export default function WebPush({ enabled, alarms, refresh }: {
 
   const allowed = enabled ?? preference;
   useEffect(() => {
-    if (!alarms || document.hidden || allowed === undefined) return;
+    if (!alarms || document.hidden || allowed === undefined || (deferToast && observed.current)) return;
     const seen = observed.current;
     observed.current = new Set(alarms.map(item => item.id));
     if (!allowed || !seen) return;
     const incoming = alarms.filter(item => !item.read && !seen.has(item.id));
     if (incoming.length === 1) notify(incoming[0].message);
     else if (incoming.length > 1) notify(`새 알림 ${incoming.length}개가 도착했어요.`);
-  }, [alarms, allowed]);
+  }, [alarms, allowed, deferToast]);
   useEffect(() => {
     if (!settings || allowed === undefined || !pushSupported()) return;
     if (!allowed) {

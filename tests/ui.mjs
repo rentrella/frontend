@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-export async function checkUI(origin, webRoutes) {
+export async function checkUI(origin, webRoutes, addAlarm) {
   const browser = await chromium.launch({ headless: true, channel: process.env.TEST_BROWSER });
   try {
     if (process.env.TEST_PUSH_ONLY) {
@@ -163,6 +163,8 @@ export async function checkUI(origin, webRoutes) {
     const headerTop = await header.evaluate(el => el.getBoundingClientRect().top);
     const alertLink = header.getByRole("link", { name: /알림 내역/ });
     assert.equal(await alertLink.getAttribute("href"), "/mypage?tab=alerts");
+    assert.equal(await alertLink.innerText(), "알림");
+    assert.equal(await alertLink.locator("svg").count(), 1);
     assert.equal(await header.evaluate(el => getComputedStyle(el).boxShadow), "none");
     assert.equal(await header.getByRole("button", { name: "문의하기" }).count(), 1);
     assert.equal(await header.getByRole("link", { name: "마이페이지로 이동" }).count(), 1);
@@ -376,6 +378,7 @@ export async function checkUI(origin, webRoutes) {
       assert.equal(await modal.count(), 0);
     }
     await button("알림 내역").click();
+    assert.equal(await page.locator(".account-section-body").getAttribute("data-direction"), "left");
     await page.waitForFunction(() => {
       const tabs = document.querySelector(".account-tabs");
       return tabs?.getAttribute("data-active") === "1" &&
@@ -387,46 +390,53 @@ export async function checkUI(origin, webRoutes) {
     let releaseRead;
     const readHeld = new Promise(resolve => { releaseRead = resolve; });
     const holdRead = async route => { await readHeld; await route.continue(); };
-    await page.route("**/api/alarm/read", holdRead);
-    const readStarted = page.waitForRequest(request =>
-      request.url().endsWith("/api/alarm/read") && request.method() === "PATCH");
-    const readSaved = page.waitForResponse(response =>
-      response.url().endsWith("/api/alarm/read") && response.request().method() === "PATCH");
+    const readPath = /\/api\/alarm\/[56]\/read$/;
+    await page.route(readPath, holdRead);
+    const readStarted = Promise.all([5, 6].map(id => page.waitForRequest(request =>
+      request.url().endsWith(`/api/alarm/${id}/read`) && request.method() === "PATCH")));
+    const readSaved = Promise.all([5, 6].map(id => page.waitForResponse(response =>
+      response.url().endsWith(`/api/alarm/${id}/read`) && response.request().method() === "PATCH")));
     await button("계정 정보 및 설정").click();
     await readStarted;
+    assert.equal(await page.locator(".account-section-body").getAttribute("data-direction"), "left");
     await page.waitForFunction(() => document.querySelector(".account-tabs")?.getAttribute("data-active") === "0");
     await page.locator(".account-unread-dot").waitFor({ state: "hidden" });
     await button("알림 내역").click();
+    assert.equal(await page.locator(".account-section-body").getAttribute("data-direction"), "right");
     await page.getByText("미확인 0개").waitFor();
     assert.equal(await page.getByText("읽음", { exact: true }).count(), 2, "읽은 알림은 목록에 남아야 합니다.");
     try {
       assert.equal(await button("읽은 알림 전체 삭제").isDisabled(), true);
+      addAlarm({ id: 899, type: "ADMIN_MESSAGE", message: "읽음 저장 중 도착한 알림", createdAt: new Date().toISOString(), read: false });
     } finally {
       releaseRead();
       await readSaved;
-      await page.unroute("**/api/alarm/read", holdRead);
+      await page.unroute(readPath, holdRead);
     }
+    await page.getByText("미확인 1개").waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
     await snapshot("mobile-alerts");
     await button("읽은 알림 전체 삭제").click();
     await button("삭제", modal).click();
-    await page.getByText("아직 받은 알림이 없어요.").waitFor();
+    await page.getByText("전체 알림 1개").waitFor();
+    await page.getByText("읽음 저장 중 도착한 알림", { exact: true }).first().waitFor();
     const answeredAt = new Date().toISOString();
     const newAlarm = { id: 900, type: "INQUIRY_ANSWERED", message: "문의에 새 답변이 도착했어요.", createdAt: answeredAt, read: false };
-    const receiveAlarm = async route => {
-      if (route.request().method() === "GET") await route.fulfill({ json: [newAlarm] });
-      else await route.continue();
-    };
     const receiveInquiry = route => route.fulfill({ json: [
       { id: 901, content: "테스트 문의", createdAt: answeredAt, answer: "테스트 답변", answeredAt, completed: false },
     ] });
-    await page.route("**/api/alarm", receiveAlarm);
+    addAlarm(newAlarm);
     await page.route("**/api/inquiry/me", receiveInquiry);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.getByRole("status").filter({ hasText: newAlarm.message }).waitFor();
     await button("문의 답변 보기").click();
-    await page.locator('[data-highlight="true"]').getByText(/테스트 답변/).waitFor();
-    await page.unroute("**/api/alarm", receiveAlarm);
+    const highlightedInquiry = page.locator('[data-highlight="true"]');
+    await highlightedInquiry.getByText(/테스트 답변/).waitFor();
+    await highlightedInquiry.evaluate(async card => {
+      const animation = card.getAnimations().find(item => item.animationName === "account-inquiry-highlight");
+      if (animation) await animation.finished;
+    });
+    assert.equal(await highlightedInquiry.evaluate(card => getComputedStyle(card).borderTopColor), "rgba(0, 0, 0, 0)");
     await page.unroute("**/api/inquiry/me", receiveInquiry);
     await button("계정 정보 및 설정").click();
       await link("비밀번호 변경").click();
@@ -513,10 +523,20 @@ export async function checkUI(origin, webRoutes) {
     await page.getByText("우산 #03 · 대여").waitFor();
     await button("분실 신고").click();
     await page.getByText("우산 분실", { exact: true }).waitFor();
+    let filteredReportRequests = 0;
+    const countFilteredReportRequests = request => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/admin/umbrella/loss-reports" && url.searchParams.has("category")) {
+        filteredReportRequests++;
+      }
+    };
+    page.on("request", countFilteredReportRequests);
     await page.getByLabel("분실 유형").selectOption("KEY");
     await page.getByText("우산 분실", { exact: true }).waitFor({ state: "hidden" });
     await page.getByText("열쇠 분실", { exact: true }).waitFor();
     await page.getByText("테스트 · 2112 · s00000@gsm.hs.kr").waitFor();
+    assert.equal(filteredReportRequests, 0, "받아둔 분실 신고 목록으로 즉시 필터링해야 합니다.");
+    page.off("request", countFilteredReportRequests);
     await snapshot("mobile-losses");
     await button("처리 상태 변경").click();
     const status = modal.getByLabel("처리 상태");
@@ -555,12 +575,11 @@ export async function checkUI(origin, webRoutes) {
     await button("탈퇴하기", modal).click();
     await page.waitForURL("**/login");
     assert.deepEqual(errors, []);
-    // Alerts are marked in bulk when leaving the tab.
-    assert.equal(covered.has("PATCH /alarm/:id/read"), false);
+    assert.equal(covered.has("PATCH /alarm/read"), false);
     assert.equal(covered.delete("GET /session"), true, "프론트 세션 확인 경로를 사용해야 합니다.");
     assert.equal(covered.delete("GET /push-config"), true, "웹 푸시 설정을 확인해야 합니다.");
     assert.deepEqual(covered, new Set(webRoutes.filter(route =>
-      route !== "PATCH /alarm/:id/read" && !route.endsWith("/alarm/push-tokens"))));
+      route !== "PATCH /alarm/read" && !route.endsWith("/alarm/push-tokens"))));
     console.log("UI requested " + covered.size + " web routes successfully.");
 
     await checkPushUI(browser, origin);

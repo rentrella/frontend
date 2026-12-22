@@ -9,6 +9,7 @@ import type { OpenAction } from "./Dashboard";
 import CloudBank from "./CloudBank";
 import LossReportButton from "./LossReportButton";
 import Precipitation from "./Precipitation";
+import type { InventorySummary } from "./home-server";
 import { useScenePerformance } from "./use-scene-performance";
 import "./standard-home.css";
 
@@ -24,6 +25,7 @@ type StandardHomeProps = {
   slotsError?: string;
   navigation: ReactNode;
   initialWeather?: WeatherSeed;
+  inventory?: InventorySummary;
 };
 
 type WeatherKind = keyof typeof weatherLabels;
@@ -47,9 +49,10 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
   return Math.round(12 + (maximum - 12) * intensity);
 }
 
-export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading, rentalError, slotsError, initialWeather }: StandardHomeProps) {
+export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading, rentalError, slotsError, initialWeather, inventory }: StandardHomeProps) {
   const scene = useScenePerformance();
   const rental = loadedRental ?? emptyRental;
+  const summary = loadedRental ?? inventory;
   const { data: weather, error } = useResource(loadWeather, weatherAge, true, weatherAge, initialWeather);
   const localPreview = useSyncExternalStore(subscribeToHost, isLocalPreview, noPreview);
   const [weatherOverride, setWeatherOverride] = useState<WeatherKind | null>(null);
@@ -121,7 +124,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
       <div className="standard-hero-inner">
         <div className="standard-weather">
           <h1 ref={skyHeading} tabIndex={-1}>현재 대여 가능</h1>
-          <p><strong>{loadedRental ? rental.availableCount : "–"}</strong><span>/ {loadedRental ? rental.totalCount : "–"}</span></p>
+          <p><strong>{summary?.availableCount ?? "–"}</strong><span>/ {summary?.totalCount ?? "–"}</span></p>
           <div className="standard-weather-details">
             {weatherOverride || weather ? <>
               <span>

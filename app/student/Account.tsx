@@ -6,7 +6,7 @@ import { Dialog, Icon, Notice } from "../ui";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
 import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, type Alarm, type Profile, type Rental } from "../lib/models";
-import { alertAge, loadInquiries, loadReports, prepareHistory, studentAge } from "./student-data";
+import { alertAge, loadInquiries, loadReports, prepareHistory } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
 import LossReportButton from "./LossReportButton";
@@ -66,54 +66,73 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
   setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
   alerts: ReturnType<typeof useResource<Alarm[]>>;
 }) {
-  const [section, setSection] = useState<(typeof sections)[number]>(tabNames[tab]);
+  const [{ section, direction }, setTabMotion] = useState<{ section: (typeof sections)[number]; direction?: "left" | "right" }>({
+    section: tabNames[tab],
+  });
+  const setSection = useCallback((next: (typeof sections)[number]) => {
+    setTabMotion(previous => next === previous.section ? previous : {
+      section: next,
+      direction: sections.indexOf(next) > sections.indexOf(previous.section) ? "right" : "left",
+    });
+  }, []);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [inquiryAlert, setInquiryAlert] = useState<Alarm>();
-  const reloadAlerts = alerts.reload;
+  const { reload: reloadAlerts, update: updateAlerts } = alerts;
   const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
   const current = useRef({ section, unread, data: alerts.data });
   useEffect(() => {
     current.current = { section, unread: alerts.data?.filter(item => !item.read).map(item => item.id) ?? [], data: alerts.data };
   }, [section, alerts.data]);
-  const marking = useRef(false);
+  const pendingRead = useRef(new Set<number>());
   const [savingRead, setSavingRead] = useState(false);
-  const markViewed = useCallback(() => {
-    if (!current.current.unread.length || marking.current) return;
-    marking.current = true;
-    setSavingRead(true);
+  const markViewed = useCallback(async () => {
     const previous = current.current.data;
-    if (previous) {
-      const updated = previous.map(item => ({ ...item, read: true }));
-      current.current = { ...current.current, unread: [], data: updated };
-      alerts.update(updated);
-    }
-    void api("alarm/read", "PATCH").then(() => reloadAlerts())
-      .catch(() => {
-        if (previous) alerts.update(previous);
-        void reloadAlerts();
-        notify("알림을 읽음으로 저장하지 못했어요. 다시 확인해 주세요.", true);
-      })
-      .finally(() => {
-        marking.current = false;
-        setSavingRead(false);
+    const pending = pendingRead.current;
+    const ids = current.current.unread.filter(id => !pending.has(id));
+    if (!previous || !ids.length) return;
+    const marked = new Set(ids);
+    ids.forEach(id => pending.add(id));
+    setSavingRead(true);
+    const updated = previous.map(item => marked.has(item.id) ? { ...item, read: true } : item);
+    current.current = { ...current.current, unread: [], data: updated };
+    updateAlerts(updated);
+
+    const failed = new Set<number>();
+    for (let offset = 0; offset < ids.length; offset += 6) {
+      const batch = ids.slice(offset, offset + 6);
+      const results = await Promise.allSettled(batch.map(id => api(`alarm/${id}/read`, "PATCH")));
+      results.forEach((result, index) => {
+        if (result.status === "rejected") failed.add(batch[index]);
       });
-  }, [reloadAlerts, alerts.update]);
+    }
+    if (failed.size) {
+      const latest = current.current.data ?? updated;
+      updateAlerts(latest.map(item => failed.has(item.id) ? { ...item, read: false } : item));
+      notify("일부 알림을 읽음으로 저장하지 못했어요. 다시 확인해 주세요.", true);
+    }
+    ids.forEach(id => pending.delete(id));
+    if (!pending.size) {
+      await reloadAlerts();
+      if (!pending.size) setSavingRead(false);
+    }
+  }, [reloadAlerts, updateAlerts]);
   useEffect(() => () => {
-    if (current.current.section === sections[1]) markViewed();
+    if (current.current.section === sections[1]) void markViewed();
   }, [markViewed]);
   useEffect(() => {
     const onPop = () => {
       const value = new URLSearchParams(window.location.search).get("tab");
       const next = value === "alerts" || value === "history" ? tabNames[value] : sections[0];
-      if (current.current.section === sections[1] && next !== sections[1]) markViewed();
+      if (current.current.section === sections[1] && next !== sections[1]) void markViewed();
+      setInquiryAlert(undefined);
       setSection(next);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [markViewed]);
+  }, [markViewed, setSection]);
 
   function selectSection(label: (typeof sections)[number]) {
-    if (section === sections[1] && label !== section) markViewed();
+    if (section === sections[1] && label !== section) void markViewed();
     if (label !== section) {
       const next = label === sections[1] ? "/mypage?tab=alerts" : label === sections[2] ? "/mypage?tab=history" : "/mypage";
       window.history.pushState(null, "", next);
@@ -163,11 +182,11 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
           onPointerEnter={label === sections[2] ? prepareHistory : undefined}
           onFocus={label === sections[2] ? prepareHistory : undefined}
           onTouchStart={label === sections[2] ? prepareHistory : undefined}
-          onClick={() => selectSection(label)}>{label}
+          onClick={() => { setInquiryAlert(undefined); selectSection(label); }}>{label}
           {label === sections[1] && unread.length > 0 && <span className="account-unread-dot" aria-hidden="true" />}
         </button>)}
       </nav>
-      <div key={section} className="account-section-body" data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
+      <div key={section} className="account-section-body" data-direction={direction} data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
         role="region" aria-label={section + " 내용"}>
       {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} savingRead={savingRead}
         openInquiry={item => { setInquiryAlert(item); selectSection(sections[2]); }} /> : section === sections[2] ? <History alert={inquiryAlert} /> :
@@ -247,7 +266,6 @@ function History({ alert }: { alert?: Alarm }) {
   const selectedCard = useRef<HTMLElement>(null);
   useEffect(() => {
     if (selected == null) return;
-    selectedCard.current?.focus({ preventScroll: true });
     selectedCard.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
   const loading = (!inquiries.data && !inquiries.error) || (!reports.data && !reports.error);
@@ -261,7 +279,7 @@ function History({ alert }: { alert?: Alarm }) {
     {alert && inquiries.data && selected == null && <p className="caption mb-3">아래 문의 목록에서 관리자 답변을 확인할 수 있어요.</p>}
     <div className="space-y-3 text-sm whitespace-pre-wrap">
       {inquiries.data?.map(item => <article key={item.id} ref={item.id === selected ? selectedCard : undefined}
-        tabIndex={item.id === selected ? -1 : undefined} data-highlight={item.id === selected}
+        data-highlight={item.id === selected}
         className="account-history-item rounded-xl bg-slate-50 p-4">
         <p className="caption">문의 · {dateTime(item.createdAt)} · {item.completed ? "완료" : item.answer ? "답변 등록" : "접수"}</p>
         <p>{item.content}</p>
