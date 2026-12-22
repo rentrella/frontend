@@ -22,7 +22,12 @@ body {
   overflow-wrap: anywhere;
 }
 
-.student-compact-header { position: relative; z-index: 6; }
+.student-compact-header { position: relative; z-index: 6; box-shadow: none; border-bottom: 0; }
+.header-alert-link { position: relative; }
+.header-alert-dot {
+  position: absolute; top: 3px; right: 4px; width: 8px; height: 8px;
+  border-radius: 50%; background: #d63d38; border: 1px solid white;
+}
 .student-compact-header > div {
   --header-inset: clamp(16px, calc(10vw - 42px), 64px);
   height: 64px; max-width: none;

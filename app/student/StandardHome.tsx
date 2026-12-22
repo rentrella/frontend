@@ -9,6 +9,7 @@ import type { OpenAction } from "./Dashboard";
 import CloudBank from "./CloudBank";
 import LossReportButton from "./LossReportButton";
 import Precipitation from "./Precipitation";
+import { useScenePerformance } from "./use-scene-performance";
 import "./standard-home.css";
 
 type StandardHomeProps = {
@@ -47,6 +48,7 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
 }
 
 export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading, rentalError, slotsError, initialWeather }: StandardHomeProps) {
+  const scene = useScenePerformance();
   const rental = loadedRental ?? emptyRental;
   const { data: weather, error } = useResource(loadWeather, weatherAge, true, weatherAge, initialWeather);
   const localPreview = useSyncExternalStore(subscribeToHost, isLocalPreview, noPreview);
@@ -103,7 +105,8 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     slots.some(slot => slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId));
   const canRent = !disabled && !rental.hasRental && !rental.locked && rental.status === "AVAILABLE";
 
-  return <>{navigation}<div className="standard-sections" data-screen={screen} data-weather={kind}>
+  return <>{navigation}<div className="standard-sections" data-screen={screen} data-weather={kind}
+    data-scene-quality={scene.light ? "light" : "full"} data-scene-paused={scene.paused || undefined}>
     <Precipitation kind={kind} count={particleCount} />
     <div className="reference-sky" aria-hidden="true">
       <div className="reference-sun" />

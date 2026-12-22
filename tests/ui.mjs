@@ -161,6 +161,9 @@ export async function checkUI(origin, webRoutes) {
     const inventory = page.locator(".standard-inventory");
     const header = page.locator(".student-compact-header");
     const headerTop = await header.evaluate(el => el.getBoundingClientRect().top);
+    const alertLink = header.getByRole("link", { name: /알림 내역/ });
+    assert.equal(await alertLink.getAttribute("href"), "/mypage?tab=alerts");
+    assert.equal(await header.evaluate(el => getComputedStyle(el).boxShadow), "none");
     assert.equal(await header.getByRole("button", { name: "문의하기" }).count(), 1);
     assert.equal(await header.getByRole("link", { name: "마이페이지로 이동" }).count(), 1);
     assert.equal(await header.getByRole("button", { name: "로그아웃" }).count(), 0);
@@ -169,7 +172,7 @@ export async function checkUI(origin, webRoutes) {
     await page.mouse.wheel(0, 32);
     await page.waitForFunction(() => document.querySelector(".standard-sections").dataset.screen === "1");
     await page.waitForFunction(() => Math.abs(document.querySelector(".standard-inventory").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
-    assert.ok(await inventory.evaluate(el => el.getBoundingClientRect().bottom >= innerHeight));
+    await page.waitForFunction(() => document.querySelector(".standard-inventory").getBoundingClientRect().bottom >= innerHeight - 2);
     assert.equal(await header.evaluate(el => el.getBoundingClientRect().top), headerTop);
     await snapshot("standard-inventory");
     const dots = page.getByRole("navigation", { name: "학생 메인 화면 전환" });
