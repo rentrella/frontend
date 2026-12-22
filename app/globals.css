@@ -240,8 +240,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .account-page .account-rental[data-status="OVERDUE"] .account-fields [data-time-field="deadline"] :is(dt, dd) { color: var(--rental-late); }
 .account-page .account-rental .account-fields [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active); }
 .account-page .account-rental .account-fields [data-time-status="overdue"] :is(dt, dd) { color: var(--rental-late); }
-.standard-slot-time [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active); }
-.standard-slot-time [data-time-status="overdue"] :is(dt, dd) { color: var(--rental-late); }
 .standard-slot[data-status="RENTING"] h3,
 .account-page .account-rental[data-status="RENTING"] h3 { color: var(--rental-active); }
 .standard-slot[data-status="OVERDUE"] h3,
@@ -264,5 +262,3 @@ body:has(dialog[open]) { overflow: hidden; }
 .standard-rental[data-status="OVERDUE"] .standard-rental-return:not(:disabled),
 .standard-slot[data-status="OVERDUE"] .primary:not(:disabled),
 .account-rental[data-status="OVERDUE"] .account-return { background: var(--rental-late); color: white; }
-.standard-slot-time { font-size: .75rem; font-weight: 700; }
-.standard-slot-time > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px; }
