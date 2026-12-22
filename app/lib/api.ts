@@ -43,7 +43,7 @@ export function api<T = void>(
   if (method !== "GET") {
     return request<T>(path, method, body).then(result => {
       // Reads started before a successful write may contain the old state.
-      if (["auth/login", "auth/logout", "auth/password/reset"].includes(path)) {
+      if (["auth/login", "auth/logout", "auth/password/reset", "auth/account"].includes(path)) {
         pendingReads.clear();
         clearResourceCache();
         announceSessionChange();
