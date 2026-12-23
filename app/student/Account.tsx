@@ -84,71 +84,44 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
   const localAlerts = useLocalAlerts(profile.email);
   const inquiryRecords = useResource(loadInquiries, 0, section === sections[1], alertAge);
   const derived = buildLocalAlerts(inquiryRecords.data, reports, rental, alerts.data, localAlerts.state, now);
-  const { reload: reloadAlerts, update: updateAlerts } = alerts;
-  const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
-  const current = useRef({ section, unread, data: alerts.data, local: derived });
-  const updateLocal = useRef(localAlerts.update);
-  useEffect(() => { updateLocal.current = localAlerts.update; });
-  useEffect(() => {
-    current.current = { section, unread: alerts.data?.filter(item => !item.read).map(item => item.id) ?? [], data: alerts.data, local: derived };
-  }, [section, alerts.data, derived]);
-  const pendingRead = useRef(new Set<number>());
+  const hasUnread = [...(alerts.data ?? []), ...derived].some(item => !item.read);
+  const readInFlight = useRef(false);
   const [savingRead, setSavingRead] = useState(false);
-  const markViewed = useCallback(async (all = false) => {
-    const localUnread = current.current.local.filter(item => !item.read && item.localKey).map(item => item.localKey!);
-    if (localUnread.length) updateLocal.current("read", localUnread);
-    const previous = current.current.data;
-    const pending = pendingRead.current;
-    const ids = current.current.unread.filter(id => !pending.has(id));
-    if (!previous || !ids.length) return;
-    const marked = new Set(ids);
-    ids.forEach(id => pending.add(id));
-    setSavingRead(true);
-    const updated = previous.map(item => marked.has(item.id) ? { ...item, read: true } : item);
-    current.current = { ...current.current, unread: [], data: updated };
-    updateAlerts(updated);
 
-    const failed = new Set<number>();
-    if (all) {
-      try { await api("alarm/read", "PATCH"); }
-      catch { ids.forEach(id => failed.add(id)); }
-    } else {
-      for (let offset = 0; offset < ids.length; offset += 6) {
-        const batch = ids.slice(offset, offset + 6);
-        const results = await Promise.allSettled(batch.map(id => api(`alarm/${id}/read`, "PATCH")));
-        results.forEach((result, index) => {
-          if (result.status === "rejected") failed.add(batch[index]);
-        });
-      }
+  async function markRead(item?: Alarm) {
+    if (readInFlight.current || item?.read) return;
+    const targets = (item ? [item] : [...(alerts.data ?? []), ...derived]).filter(entry => !entry.read);
+    const localKeys = targets.flatMap(entry => entry.localKey ? [entry.localKey] : []);
+    if (localKeys.length) localAlerts.update("read", localKeys);
+    const serverIds = new Set(targets.filter(entry => !entry.localKey).map(entry => entry.id));
+    if (!serverIds.size) return;
+
+    readInFlight.current = true;
+    setSavingRead(true);
+    try {
+      await api(item ? `alarm/${item.id}/read` : "alarm/read", "PATCH");
+      if (alerts.data) alerts.update(alerts.data.map(entry => serverIds.has(entry.id) ? { ...entry, read: true } : entry));
+      await alerts.reload();
+    } catch (err) {
+      notify(errorMessage(err), true);
+    } finally {
+      readInFlight.current = false;
+      setSavingRead(false);
     }
-    if (failed.size) {
-      const latest = current.current.data ?? updated;
-      updateAlerts(latest.map(item => failed.has(item.id) ? { ...item, read: false } : item));
-      notify("일부 알림을 읽음으로 저장하지 못했어요. 다시 확인해 주세요.", true);
-    }
-    ids.forEach(id => pending.delete(id));
-    if (!pending.size) {
-      await reloadAlerts();
-      if (!pending.size) setSavingRead(false);
-    }
-  }, [reloadAlerts, updateAlerts]);
-  useEffect(() => () => {
-    if (current.current.section === sections[1]) void markViewed();
-  }, [markViewed]);
+  }
+
   useEffect(() => {
     const onPop = () => {
       const value = new URLSearchParams(window.location.search).get("tab");
       const next = value === "alerts" || value === "history" ? tabNames[value] : sections[0];
-      if (current.current.section === sections[1] && next !== sections[1]) void markViewed();
       setInquiryAlert(undefined);
       setSection(next);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [markViewed, setSection]);
+  }, [setSection]);
 
   function selectSection(label: (typeof sections)[number]) {
-    if (section === sections[1] && label !== section) void markViewed();
     if (label !== section) {
       const next = label === sections[1] ? "/mypage?tab=alerts" : label === sections[2] ? "/mypage?tab=history" : "/mypage";
       window.history.pushState(null, "", next);
@@ -198,12 +171,12 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
           onFocus={label === sections[2] ? prepareHistory : undefined}
           onTouchStart={label === sections[2] ? prepareHistory : undefined}
           onClick={() => { setInquiryAlert(undefined); selectSection(label); }}>{label}
-          {label === sections[1] && (unread.length > 0 || derived.some(item => !item.read)) && <span className="account-unread-dot" aria-hidden="true" />}
+          {label === sections[1] && hasUnread && <span className="account-unread-dot" aria-hidden="true" />}
         </button>)}
       </nav>
       <div key={section} className="account-section-body" data-direction={direction} data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
         role="region" aria-label={section + " 내용"}>
-      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} savingRead={savingRead} localEntries={derived} inquiries={inquiryRecords.data} reports={reports} markAll={() => void markViewed(true)}
+      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} savingRead={savingRead} localEntries={derived} inquiries={inquiryRecords.data} reports={reports} markAll={() => void markRead()} markOne={item => void markRead(item)}
         deleteLocal={() => localAlerts.update("deleted", derived.filter(item => item.read && item.localKey).map(item => item.localKey!))}
         openInquiry={item => { setInquiryAlert(item); selectSection(sections[2]); }} /> : section === sections[2] ? <History alert={inquiryAlert} /> :
         <section className="account-card account-information">
@@ -313,27 +286,27 @@ function History({ alert }: { alert?: Alarm }) {
 function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[] | undefined, rental: Rental,
   alarms: Alarm[] | undefined, state: { read: string[]; deleted: string[] }, now: number): Alarm[] {
   const entries: Alarm[] = [];
-  function add(key: string, item: Omit<Alarm, "id" | "read" | "localKey">, acknowledged: boolean) {
+  function add(key: string, item: Omit<Alarm, "id" | "read" | "localKey">) {
     if (state.deleted.includes(key)) return;
-    entries.push({ ...item, id: -entries.length - 1, localKey: key, read: acknowledged || state.read.includes(key) });
+    entries.push({ ...item, id: -entries.length - 1, localKey: key, read: state.read.includes(key) });
   }
   for (const item of inquiries ?? []) {
     add("inquiry:" + item.id, { type: "INQUIRY_RECEIVED", inquiryId: item.id, createdAt: item.createdAt,
-      message: "문의가 등록되었습니다." }, true);
+      message: "문의가 등록되었습니다." });
   }
   for (const item of reports ?? []) {
     add("report:" + item.id, { type: "LOSS_RECEIVED", reportId: item.id, deviceId: item.deviceId,
-      createdAt: item.createdAt, message: "분실 신고가 접수되었습니다." }, true);
+      createdAt: item.createdAt, message: "분실 신고가 접수되었습니다." });
     if (item.resolvedAt) add("report-resolved:" + item.id, { type: "LOSS_RESOLVED", reportId: item.id,
-      deviceId: item.deviceId, createdAt: item.resolvedAt, message: "분실 신고 처리 결과가 등록되었습니다." }, false);
+      deviceId: item.deviceId, createdAt: item.resolvedAt, message: "분실 신고 처리 결과가 등록되었습니다." });
   }
   const reminder = dueReminder(rental, now);
   if (reminder && rental.deviceId != null) add(reminder.key, { type: "DUE_REMINDER", deviceId: rental.deviceId,
-    createdAt: reminder.at, message: "우산 반납 기한이 24시간 이내로 남았습니다." }, false);
+    createdAt: reminder.at, message: "우산 반납 기한이 24시간 이내로 남았습니다." });
   function addRental(deviceId: number, rentedAt: string) {
     const key = "rental:" + deviceId + ":" + rentedAt;
     if (entries.some(item => item.localKey === key)) return;
-    add(key, { type: "RENTAL_STARTED", deviceId, createdAt: rentedAt, message: "우산 대여가 완료되었습니다." }, true);
+    add(key, { type: "RENTAL_STARTED", deviceId, createdAt: rentedAt, message: "우산 대여가 완료되었습니다." });
   }
   if (rental.hasRental && rental.rentedAt && rental.deviceId != null) addRental(rental.deviceId, rental.rentedAt);
   for (const alarm of alarms ?? []) {
@@ -345,7 +318,7 @@ function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[
         if (Number.isFinite(threshold) && asDate(alarm.returnedAt).getTime() >= threshold &&
           !entries.some(item => item.localKey === key)) {
           add(key, { type: "DUE_REMINDER", deviceId: alarm.deviceId,
-            createdAt: new Date(threshold).toISOString(), message: "우산 반납 기한이 24시간 이내로 남았습니다." }, false);
+            createdAt: new Date(threshold).toISOString(), message: "우산 반납 기한이 24시간 이내로 남았습니다." });
         }
       }
     }
@@ -353,9 +326,9 @@ function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[
   return entries;
 }
 
-function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, inquiries, reports, markAll, deleteLocal }: {
+function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, inquiries, reports, markAll, markOne, deleteLocal }: {
   data?: Alarm[]; error: string; reload: () => Promise<void>; savingRead: boolean; openInquiry: (alarm: Alarm) => void;
-  localEntries: Alarm[]; inquiries?: Inquiry[]; reports?: LossReport[]; markAll: () => void; deleteLocal: () => void;
+  localEntries: Alarm[]; inquiries?: Inquiry[]; reports?: LossReport[]; markAll: () => void; markOne: (alarm: Alarm) => void; deleteLocal: () => void;
 }) {
   const entries = [...(data ?? []), ...localEntries].sort((a, b) => asDate(b.createdAt).getTime() - asDate(a.createdAt).getTime());
   const [failure, setFailure] = useState("");
@@ -434,6 +407,8 @@ function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, in
                 <span className="whitespace-pre-wrap">{relatedInquiry.answer}</span>
               </>}
             </span>}
+            {!item.read && <button type="button" className="outline-action justify-self-start"
+              disabled={busy || savingRead} onClick={() => markOne(item)}>읽음 처리</button>}
             {(inquiry || item.reportId != null) && <button type="button" className="outline-action justify-self-start" onClick={() => openInquiry(item)}>
               {item.reportId != null ? "신고 내역 보기" : receipt ? "문의 내역 보기" : "문의 답변 보기"}
             </button>}
