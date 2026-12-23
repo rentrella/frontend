@@ -509,6 +509,34 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await badge("문의 관리", 1).waitFor();
     await badge("분실 신고", 2).waitFor();
     await snapshot("admin");
+    const lockPanel = page.getByRole("region", { name: "우산 칸 잠금 관리" });
+    const lockCount = count => lockPanel.getByText("잠김 " + count + "칸", { exact: true }).waitFor();
+    async function applyBulkLock(locked) {
+      const label = locked ? "전체 잠금" : "전체 해제";
+      await button(label, lockPanel).click();
+      if (!locked) await modal.getByText(/고장이나 점검/).waitFor();
+      const request = page.waitForRequest(req => req.method() === "PATCH" && req.url().endsWith("/api/admin/lock/all"));
+      await button(label, modal).click();
+      assert.deepEqual((await request).postDataJSON(), { locked });
+      await modal.waitFor({ state: "hidden" });
+      await lockCount(locked ? 11 : 0);
+      await lockPanel.getByText("대여 중 1칸", { exact: true }).waitFor();
+    }
+    await lockCount(1);
+    await applyBulkLock(true);
+    await lockPanel.getByText("대여 가능 0칸").waitFor();
+    await snapshot("dashboard-locked");
+    await applyBulkLock(false);
+    await lockPanel.getByText("대여 가능 11칸").waitFor();
+    // A rented slot may have a pending lock even if no slot is visibly locked.
+    assert.equal(await button("전체 해제", lockPanel).isEnabled(), true);
+    await page.route("**/api/umbrella/slots", route => route.abort(), { times: 1 });
+    await button("새로고침").click();
+    await lockPanel.getByRole("alert").waitFor();
+    assert.equal(await button("전체 해제", lockPanel).isDisabled(), true);
+    assert.equal(await button("전체 잠금", lockPanel).isDisabled(), true);
+    await button("다시 확인", lockPanel).click();
+    await lockCount(0);
     await button("잠금 제어").click();
     const incoming = route => route.fulfill({ json: [3, 4].map(id => ({
       id, userId: 1, createdAt: new Date().toISOString(), content: "새 문의", completed: false,
@@ -524,20 +552,26 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("잠금", firstSlot).click();
     await modal.getByLabel("잠금 사유").selectOption("MAINTENANCE");
     await modal.getByRole("textbox").fill("정기 점검 중입니다.");
-    await button("우산 칸 잠금 설정", modal).click();
+    await button("잠금", modal).click();
     await firstSlot.getByText("정기 점검 중입니다.").waitFor();
+    await lockCount(1);
     await button("잠금 해제", firstSlot).click();
-    await button("우산 칸 잠금 설정", modal).click();
+    await button("잠금 해제", modal).click();
     await firstSlot.getByText("대여 가능합니다.").waitFor();
+    await lockCount(0);
     await button("강제 열림").click();
     await confirmOperation("우산 칸 열기");
-    await button("전체 잠금").click();
-    await confirmOperation("전체 잠금 설정");
-    await button("전체 해제").click();
-    await confirmOperation("전체 잠금 설정");
+    await applyBulkLock(true);
+    await button("잠금 해제", firstSlot).waitFor();
+    await button("전체 해제", lockPanel).click();
+    await button("취소", modal).click();
+    await lockCount(11);
     await page.setViewportSize({ width: 375, height: 812 });
     await snapshot("mobile-admin");
+    await applyBulkLock(false);
+    await button("잠금", firstSlot).waitFor();
     await button("대시보드").click();
+    await lockCount(0);
     await snapshot("mobile-dashboard");
     await button("대여 학생").click();
     await snapshot("mobile-students");

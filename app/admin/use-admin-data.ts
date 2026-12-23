@@ -31,5 +31,5 @@ export function useAdminData(tab: Tab) {
     : tab === "대여 학생" ? ["rentals", "overdue"] : tab === "잠금 제어" ? ["slots"]
     : tab === "로그 확인" ? ["events"] : [];
   const reload = () => Promise.all([inquiries.reload(), reports.reload(), ...enabledKeys.map(key => resources[key].reload())]);
-  return { profile, alerts, authorized, data, ready, error, reload };
+  return { profile, alerts, authorized, data, ready, error, reload, reloadSlots: slots.reload };
 }

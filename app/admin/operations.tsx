@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { device, lockReasons, lossStatus, type Inquiry, type LossReport, type Slot } from "../lib/models";
-import { Dialog, Notice } from "../ui";
+import { Dialog } from "../ui";
 import InquiryThread from "../InquiryThread";
 
 export type RentalLog = {
@@ -26,7 +26,7 @@ export type Operation =
 
 const titles = {
   sync: "학생 정보 동기화", message: "수동 메시지 전송", ban: "학생 대여 제한",
-  all: "전체 잠금 설정", open: "우산 칸 열기", lock: "우산 칸 잠금 설정",
+  open: "우산 칸 열기",
   review: "연체 처리 기록", remind: "반납 알림 전송", answer: "문의 답변", complete: "문의 완료", loss: "분실 신고 처리",
 };
 
@@ -41,7 +41,9 @@ async function perform(op: Operation, data: FormData) {
     }
     case "message": await api("admin/message", "POST", { userId, text: note }); break;
     case "ban": await api("admin/lock/user", "PATCH", { userId, endBanned: value("date") }); break;
-    case "all": await api("admin/lock/all", "PATCH", { locked: op.locked }); break;
+    case "all":
+      await api("admin/lock/all", "PATCH", { locked: op.locked });
+      return op.locked ? "전체 잠금 적용 (대여 중인 칸은 반납 후 잠금)" : "전체 잠금 및 반납 후 잠금 예약 해제";
     case "open": await api("admin/open", "PATCH", { deviceId: op.slot.deviceId }); break;
     case "lock":
       if (op.slot.status === "LOCKED") {
@@ -49,7 +51,7 @@ async function perform(op: Operation, data: FormData) {
       } else {
         await api(`umbrella/slots/${op.slot.deviceId}/lock`, "POST", { reason: value("reason"), note });
       }
-      break;
+      return device(op.slot.deviceId) + (op.slot.status === "LOCKED" ? " 잠금 해제" : " 잠금");
     case "remind": await api(`admin/rentals/${op.item.rentalId}/remind`, "POST"); break;
     case "review": await api(`admin/rentals/${op.item.rentalId}/overdue`, "PATCH", { note }); break;
     case "answer": await api(`admin/inquiry/${op.item.id}/answer`, "PUT", { content: note }); break;
@@ -66,11 +68,13 @@ export function OperationDialog({ operation: op, close, done }: {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("IN_PROGRESS");
   const { type } = op;
+  const title = type === "all" ? (op.locked ? "전체 잠금" : "전체 해제")
+    : type === "lock" ? (op.slot.status === "LOCKED" ? "잠금 해제" : "잠금") : titles[type];
   const closing = type === "loss" && status === "RESOLVED";
   const optional = (type === "loss" && !closing) || type === "lock";
   const noteLabel = type === "review" ? "처리 메모" : type === "answer" ? "답변 내용" :
     type === "message" ? "메시지" : closing ? "종결 사유" : type === "loss" || (type === "lock" && op.slot.status !== "LOCKED") ? "메모 (선택)" : null;
-  return <Dialog title={titles[type]} wide busy={busy} onClose={close}>
+  return <Dialog title={title} wide busy={busy} onClose={close}>
     <form className="space-y-4 text-sm" onSubmit={async event => {
       event.preventDefault();
       if (busy) return;
@@ -91,8 +95,12 @@ export function OperationDialog({ operation: op, close, done }: {
         <input className="control mt-2" type="date" name="date" required />
         <span className="caption">제한을 해제하려면 어제 또는 그 이전 날짜를 선택하세요.</span>
       </label>}
-      {type === "all" && <p>{op.locked ? "사용 가능한 칸을 모두 잠급니다. 대여 중인 칸은 반납 후 잠깁니다." :
-        "개별 고장·점검 잠금을 포함해 모든 칸의 잠금을 해제합니다."}</p>}
+      {type === "all" && (op.locked
+        ? <p>대여 가능한 칸을 모두 잠글까요? 대여 중인 칸은 반납 후 잠기며 기존 개별 잠금은 유지됩니다.</p>
+        : <div className="space-y-3">
+          <p>모든 칸의 잠금을 해제하고 반납 후 잠금 예약을 취소할까요?</p>
+          <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">고장이나 점검으로 따로 잠근 칸도 대여할 수 있게 됩니다. 잠가 둘 칸이 있다면 필요한 칸만 개별 해제하세요.</p>
+        </div>)}
       {type === "open" && <p>{device(op.slot.deviceId)} 칸을 지금 열까요? 이 칸의 대기 중인 명령이 취소됩니다.</p>}
       {type === "lock" && <p>{device(op.slot.deviceId)} 칸의 잠금을 {op.slot.status === "LOCKED" ? "해제" : "설정"}할까요?</p>}
       {type === "lock" && op.slot.status !== "LOCKED" &&
@@ -118,10 +126,10 @@ export function OperationDialog({ operation: op, close, done }: {
             type === "loss" ? op.item.resolutionNote ?? "" : ""}
           maxLength={type === "answer" ? 2000 : type === "lock" ? 255 : 1000} />
       </label>}
-      <Notice error>{error}</Notice>
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{error}</p>}
       <div className="grid grid-cols-2 gap-3">
         <button type="button" className="secondary" onClick={close} disabled={busy}>취소</button>
-        <button className="primary" disabled={busy}>{busy ? "처리 중…" : titles[type]}</button>
+        <button className="primary" disabled={busy}>{busy ? "처리 중…" : title}</button>
       </div>
     </form>
   </Dialog>;
