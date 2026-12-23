@@ -303,7 +303,7 @@ body:has(.standard-sections, .account-page, .student-scene) .rental-confirm:not(
   background: var(--white);
   color: var(--black);
 }
-.standard-rental[data-status="OVERDUE"] .standard-rental-badge { background: #ffe9e6; color: #a02b22; }
+.standard-rental[data-status="OVERDUE"] .standard-rental-badge { background: var(--rental-late-soft); color: var(--rental-late-text); }
 .standard-inventory {
   position: relative; z-index: 1; height: var(--stage-height); overflow: hidden; overscroll-behavior: none;
   display: flex; flex-direction: column; min-height: 0;
