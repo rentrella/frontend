@@ -125,3 +125,19 @@
   .account-section-body { overflow: visible; }
   .account-section-body[data-history="false"] > .account-information { min-height: 0; }
 }
+
+.account-shortcuts .account-withdraw { color: #b91c1c; }
+.account-alert-inquiry {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f1f5fa;
+  overflow-wrap: anywhere;
+}
+.account-alert-inquiry-label { font-size: .78rem; font-weight: 700; color: #536b90; }
+.account-alert-inquiry-label:not(:first-child) { margin-top: 6px; }
+@media (max-width: 750px) {
+  .account-sidebar { grid-template-rows: auto auto auto; }
+  .account-profile { display: flex; }
+}

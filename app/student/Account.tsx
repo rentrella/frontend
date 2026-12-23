@@ -6,7 +6,8 @@ import { Dialog, Icon, Notice } from "../ui";
 import InquiryThread from "../InquiryThread";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, koreanDate, lockedReturnMessage, lossCategories, lossStatus, returnBlocked, type Alarm, type Profile, type Rental } from "../lib/models";
+import { asDate, dateTime, device, duration, koreanDate, lockedReturnMessage, lossCategories, lossStatus, returnBlocked,
+  type Alarm, type Inquiry, type Profile, type Rental } from "../lib/models";
 import { alertAge, loadInquiries, loadReports, prepareHistory } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
@@ -155,11 +156,11 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
 
   return <div className="account-layout">
     <aside className="account-sidebar">
-      <AccountRental rental={rental} open={open} />
       <div className="account-card account-profile">
         <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>
         <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>
       </div>
+      <AccountRental rental={rental} open={open} />
       <div className="account-card account-shortcuts">
         <button type="button" role="switch" aria-label="알림 받기" aria-checked={profile.notificationsEnabled}
           disabled={notificationsBusy} onClick={() => setNotifications(!profile.notificationsEnabled)}>
@@ -170,7 +171,7 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
         <button type="button" className="account-logout" onClick={() => open({ type: "logout" })}>
           <LogOut className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 로그아웃
         </button>
-        <button type="button" onClick={() => setWithdrawOpen(true)}>
+        <button type="button" className="account-withdraw" onClick={() => setWithdrawOpen(true)}>
           <UserRoundMinus className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 회원 탈퇴
         </button>
       </div>
@@ -243,21 +244,25 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
   </section>;
 }
 
-function History({ alert }: { alert?: Alarm }) {
-  const inquiries = useResource(loadInquiries, alertAge, true, alertAge);
-  const reports = useResource(loadReports, alertAge, true, alertAge);
-  const refresh = inquiries.reload;
-  useEffect(() => { if (alert) void refresh(); }, [alert, refresh]);
-  const candidates = inquiries.data?.filter(item => {
-    if (!alert) return false;
+// The current alarm API omits inquiry IDs. Match timestamps only when unique.
+function matchingInquiry(alert: Alarm, inquiries?: Inquiry[]) {
+  if (!inquiries) return undefined;
+  const candidates = inquiries.filter(item => {
     if (alert.inquiryId != null) return item.id === alert.inquiryId;
-    // Older alarm responses omit the inquiry ID. Only use a unique timestamp match.
     const timestamp = alert.type === "INQUIRY_COMPLETED" ? item.completedAt : item.answeredAt;
     if (!timestamp) return false;
     const delay = asDate(alert.createdAt).getTime() - asDate(timestamp).getTime();
     return delay >= 0 && delay <= 1000;
   });
-  const selected = candidates?.length === 1 ? candidates[0].id : undefined;
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+function History({ alert }: { alert?: Alarm }) {
+  const inquiries = useResource(loadInquiries, alertAge, true, alertAge);
+  const reports = useResource(loadReports, alertAge, true, alertAge);
+  const refresh = inquiries.reload;
+  useEffect(() => { if (alert) void refresh(); }, [alert, refresh]);
+  const selected = alert ? matchingInquiry(alert, inquiries.data)?.id : undefined;
   const selectedCard = useRef<HTMLElement>(null);
   useEffect(() => {
     if (selected == null) return;
@@ -292,6 +297,7 @@ function History({ alert }: { alert?: Alarm }) {
 function Alerts({ data, error, reload, savingRead, openInquiry }: {
   data?: Alarm[]; error: string; reload: () => Promise<void>; savingRead: boolean; openInquiry: (alarm: Alarm) => void;
 }) {
+  const inquiryDetails = useResource(loadInquiries, 0, !!data?.some(item => item.type.startsWith("INQUIRY")), alertAge);
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -328,6 +334,7 @@ function Alerts({ data, error, reload, savingRead, openInquiry }: {
         const returned = item.type === "RETURNED";
         const inquiry = item.type.startsWith("INQUIRY");
         const end = item.returnedAt || item.dueAt;
+        const relatedInquiry = inquiry ? matchingInquiry(item, inquiryDetails.data) : undefined;
         return <article key={item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "" : "shadow-sm"}`}>
           {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
             <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-[#313131]">
@@ -344,6 +351,14 @@ function Alerts({ data, error, reload, savingRead, openInquiry }: {
             </span>
             {end && item.rentedAt && <strong className="text-sm">대여 기간 {duration(asDate(end).getTime() - asDate(item.rentedAt).getTime())}</strong>}
             <span className="whitespace-pre-wrap">{item.message}</span>
+            {relatedInquiry && <span className="account-alert-inquiry">
+              <span className="account-alert-inquiry-label">문의 내용</span>
+              <span className="whitespace-pre-wrap">{relatedInquiry.content}</span>
+              {relatedInquiry.answer && <>
+                <span className="account-alert-inquiry-label">관리자 답변</span>
+                <span className="whitespace-pre-wrap">{relatedInquiry.answer}</span>
+              </>}
+            </span>}
             {inquiry && <button type="button" className="outline-action justify-self-start" onClick={() => openInquiry(item)}>
               문의 답변 보기
             </button>}
