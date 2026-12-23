@@ -110,3 +110,18 @@
   .account-rental .account-fields > div { padding-block: 5px; }
   .account-theme .outline-action { font-size: .75rem; min-height: 30px; padding-inline: 8px; }
 }
+
+/* On narrow screens let the document scroll as one surface. Keeping a
+   second scrolling region below the sidebar hides content on short devices. */
+@media (max-width: 750px) {
+  .account-page:has(.account-layout) {
+    height: auto;
+    min-height: calc(100dvh - var(--account-header));
+    overflow: visible;
+  }
+  .account-page:has(.account-layout) > .account-layout { flex: none; }
+  .account-layout { grid-template-rows: auto auto; height: auto; }
+  .account-sections { grid-template-rows: auto auto; }
+  .account-section-body { overflow: visible; }
+  .account-section-body[data-history="false"] > .account-information { min-height: 0; }
+}
