@@ -268,11 +268,11 @@ function History({ alert }: { alert?: Alarm }) {
     <div className="space-y-3 text-sm whitespace-pre-wrap">
       {inquiries.data?.map(item => <article key={item.id} ref={item.id === selected ? selectedCard : undefined}
         data-highlight={item.id === selected}
-        className="account-history-item rounded-2xl bg-white p-4 ring-1 ring-inset ring-slate-200">
+        className="account-history-item">
         <InquiryThread item={item} />
       </article>)}
       {reports.data?.map(item => <article key={item.id} ref={item.id === selectedReport ? selectedCard : undefined}
-        data-highlight={item.id === selectedReport} className="account-history-item rounded-xl bg-slate-50 p-4">
+        data-highlight={item.id === selectedReport} className="account-history-item">
         <p className="caption">{device(item.deviceId)} · {lossCategories[item.category ?? "UMBRELLA"]} 분실 · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
         <p>{item.description}</p>
         {item.resolutionNote && <p className="mt-3">처리 내용 · {item.resolutionNote}</p>}
@@ -372,17 +372,20 @@ function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, in
         const end = item.returnedAt || item.dueAt;
         const relatedInquiry = inquiry ? matchingInquiry(item, inquiries) : undefined;
         const relatedReport = reports?.find(report => report.id === item.reportId);
-        return <article key={item.localKey ?? item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "" : "shadow-sm"}`}>
+        const title = item.reportId != null ? "분실 신고 · " + device(item.deviceId!) :
+          item.type === "RENTAL_STARTED" ? "대여 완료 · " + device(item.deviceId!) :
+          item.type === "DUE_REMINDER" ? "반납 임박 · " + device(item.deviceId!) :
+          item.deviceId ? device(item.deviceId) : receipt ? "문의 접수" : inquiry ? "문의 안내" : "서비스 안내";
+        return <article key={item.localKey ?? item.id} className={`relative flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "bg-[#f0f2f5]" : "bg-white"}`}>
+          {!item.read && <button type="button" className="absolute inset-0 z-10 rounded-[inherit] enabled:hover:border enabled:hover:border-slate-400"
+            aria-label={title + " 읽음 처리"} disabled={busy || savingRead} onClick={() => markOne(item)} />}
           {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
             <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-[#313131]">
               <Icon name={inquiry ? "answer" : "notice"} className="size-[18px]" />
             </span>}
           <span className="grid min-w-0 flex-1 gap-2">
             <span className="flex flex-wrap justify-between gap-2">
-              <strong className="text-xl">{item.reportId != null ? "분실 신고 · " + device(item.deviceId!) :
-                item.type === "RENTAL_STARTED" ? "대여 완료 · " + device(item.deviceId!) :
-                item.type === "DUE_REMINDER" ? "반납 임박 · " + device(item.deviceId!) :
-                item.deviceId ? device(item.deviceId) : receipt ? "문의 접수" : inquiry ? "문의 안내" : "서비스 안내"}</strong>
+              <strong className="text-xl">{title}</strong>
               <span className="text-xs text-slate-600">{item.read ? "읽음" : "안 읽음"}</span>
               {(overdue || returned) && <span className={`rounded-full px-3 py-1 text-xs ${overdue ? "bg-red-100 text-red-600" : "bg-green-100 text-green-700"}`}>{overdue ? "연체됨" : "반납 완료"}</span>}
             </span>
@@ -402,14 +405,12 @@ function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, in
             {relatedInquiry && <span className="account-alert-inquiry">
               <span className="account-alert-inquiry-label">문의 내용</span>
               <span className="whitespace-pre-wrap">{relatedInquiry.content}</span>
-              {relatedInquiry.answer && <>
+              {!receipt && relatedInquiry.answer && <>
                 <span className="account-alert-inquiry-label">관리자 답변</span>
                 <span className="whitespace-pre-wrap">{relatedInquiry.answer}</span>
               </>}
             </span>}
-            {!item.read && <button type="button" className="outline-action justify-self-start"
-              disabled={busy || savingRead} onClick={() => markOne(item)}>읽음 처리</button>}
-            {(inquiry || item.reportId != null) && <button type="button" className="outline-action justify-self-start" onClick={() => openInquiry(item)}>
+            {(inquiry || item.reportId != null) && <button type="button" className="outline-action relative z-20 justify-self-start" onClick={() => openInquiry(item)}>
               {item.reportId != null ? "신고 내역 보기" : receipt ? "문의 내역 보기" : "문의 답변 보기"}
             </button>}
           </span>

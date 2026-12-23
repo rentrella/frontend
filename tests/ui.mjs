@@ -438,9 +438,12 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.deepEqual(readRequests, [], "탭 이동은 읽음 요청을 보내면 안 됩니다.");
 
     const individual = page.waitForResponse(response => response.url().endsWith("/api/alarm/5/read") && response.request().method() === "PATCH");
-    await button("읽음 처리", returnedCard).click();
+    assert.equal(await returnedCard.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 255, 255)");
+    await returnedCard.click({ position: { x: 12, y: 12 } });
     assert.equal((await individual).status(), 204);
     await returnedCard.waitFor({ state: "hidden" });
+    const readCard = page.locator(".account-section-body article").filter({ hasText: "우산 반납이 처리되었습니다." });
+    assert.equal(await readCard.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(240, 242, 245)");
     await unreadCards.filter({ hasText: "우산함 점검 안내" }).waitFor();
 
     const bulk = page.waitForResponse(response => response.url().endsWith("/api/alarm/read") && response.request().method() === "PATCH");
@@ -468,6 +471,14 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.route("**/api/inquiry/me", receiveInquiry);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.getByRole("status").filter({ hasText: newAlarm.message }).waitFor();
+    const receipt = page.locator(".account-section-body article").filter({ hasText: "문의가 등록되었습니다." });
+    await receipt.getByText("테스트 문의", { exact: true }).waitFor();
+    assert.equal(await receipt.getByText("테스트 답변", { exact: true }).count(), 0);
+    await button("문의 내역 보기", receipt).waitFor();
+    assert.equal(await receipt.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 255, 255)");
+    await receipt.click({ position: { x: 12, y: 12 } });
+    await receipt.getByText("읽음", { exact: true }).waitFor();
+    assert.equal(await receipt.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(240, 242, 245)");
     await button("문의 답변 보기").click();
     const highlightedInquiry = page.locator('[data-highlight="true"]');
     await highlightedInquiry.getByRole("heading", { name: "내 문의" }).waitFor();
