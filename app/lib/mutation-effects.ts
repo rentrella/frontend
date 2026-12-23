@@ -15,7 +15,7 @@ export function affectedReads(path: string): string[] {
   if (key === "admin/message" || /^admin\/rentals\/\d+\/remind$/.test(key)) return ["alarm"];
   if (key === "admin/students/sync") return ["profile", "admin/umbrella", "admin/rentals/overdue"];
   if (key === "admin/lock/user") return ["profile", "umbrella/me"];
-  if (key.startsWith("admin/lock/") || key === "admin/open" || key === "admin/close" || /^umbrella\/slots\/\d+\/lock$/.test(key)) {
+  if (key.startsWith("admin/lock/") || ["admin/open", "admin/close", "admin/release"].includes(key) || /^umbrella\/slots\/\d+\/lock$/.test(key)) {
     return ["umbrella/slots", "umbrella", "umbrella/me"];
   }
   return [];

@@ -27,6 +27,9 @@ type Open = (op: Operation) => void;
 const menuIcons = ["admin-dot", "admin-students", "lock", "admin-events", "chat"];
 
 function SlotLockButton({ slot, open, disabled }: { slot: Slot; open: Open; disabled: boolean }) {
+  // A managed slot stays closed to students until it is released, whatever its lock state is.
+  if (slot.managed) return <button className={action + " min-h-11 w-full"} disabled={disabled}
+    onClick={() => open({ type: "release", deviceId: slot.deviceId })}>관리 해제</button>;
   const Icon = slot.status === "LOCKED" ? LockKeyholeOpen : LockKeyhole;
   return <button className={action + " flex min-h-11 w-full items-center justify-center gap-1.5"}
     disabled={disabled} onClick={() => open({ type: "lock", slot })}>
@@ -80,10 +83,12 @@ export default function AdminDashboard() {
     "문의 관리": { count: pending.length, label: "답변 대기" },
     "분실 신고": { count: unresolved, label: "미처리" },
   };
-  const locked = slots.filter(row => row.status === "LOCKED").length;
+  // Managed empty slots are reported as LOCKED, so count them apart from real locks.
+  const managed = slots.filter(row => row.managed && row.status !== "RENTED").length;
+  const locked = slots.filter(row => row.status === "LOCKED" && !row.managed).length;
   const rented = slots.filter(row => row.status === "RENTED").length;
-  const lockedRentals = slots.filter(row => row.status === "LOCKED" && row.rentalStatus).length;
-  const available = slots.length - locked - rented;
+  const lockedRentals = slots.filter(row => row.status === "LOCKED" && row.rentalStatus && !row.managed).length;
+  const available = slots.length - locked - rented - managed;
   const locksDisabled = refreshingLocks || !!error("slots") || !slots.length;
   const emphasizeUnlock = available === 0 && locked > 0;
   const stats = [
@@ -149,7 +154,7 @@ export default function AdminDashboard() {
           <p className="text-sm text-[#6b7280]">{koreanDate(new Date())} · 관리자</p>
           <h1 className="mt-1.5 text-2xl font-bold sm:text-[36px] sm:leading-[52px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
           <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">{tab === "잠금 제어"
-            ? "개별 잠금은 대여와 반납을 제한합니다. 문을 열거나 닫아도 대여 기록은 유지됩니다."
+            ? "개별 잠금은 대여와 반납을 제한합니다. 문을 열거나 닫아도 대여 기록은 유지되며, 관리 해제를 해야 학생이 다시 이용할 수 있습니다."
             : "대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -177,11 +182,13 @@ export default function AdminDashboard() {
                 <span className="bg-sky-500" style={{ flex: available }} />
                 <span className="bg-amber-400" style={{ flex: rented }} />
                 <span className="bg-slate-600" style={{ flex: locked }} />
+                <span className="bg-violet-500" style={{ flex: managed }} />
               </div>
               <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold tabular-nums">
                 <span className="text-sky-800">대여 가능 {available}칸</span>
                 <span className="text-amber-800">대여 중 {rented + lockedRentals}칸</span>
                 <span className="text-slate-700">잠김 {locked}칸{lockedRentals > 0 && ` (대여 중 ${lockedRentals}칸 포함)`}</span>
+                {managed > 0 && <span className="text-violet-800">관리 중 {managed}칸</span>}
               </div>
             </>}
           {lastLockAction && <p className="mt-2 text-sm font-medium break-keep text-sky-800">내 최근 요청 · {lastLockAction}</p>}
@@ -194,11 +201,11 @@ export default function AdminDashboard() {
             </button>
             {/* Rented slots can carry a pending lock even when no slot currently reports LOCKED. */}
             <button className={emphasizeUnlock ? primaryBulk : secondaryBulk}
-              disabled={locksDisabled || (!locked && !rented)} onClick={() => open({ type: "all", locked: false })}>
+              disabled={locksDisabled || (!locked && !rented && !managed)} onClick={() => open({ type: "all", locked: false })}>
               <LockKeyholeOpen size={16} aria-hidden="true" />전체 해제
             </button>
           </div>
-          <p className="text-xs leading-5 break-keep text-slate-600">대여 중인 칸은 개별 잠금 시 즉시, 전체 잠금 시 반납 후 잠깁니다. 전체 해제는 개별 잠금과 예약을 모두 해제합니다.</p>
+          <p className="text-xs leading-5 break-keep text-slate-600">대여 중인 칸은 개별 잠금 시 즉시, 전체 잠금 시 반납 후 잠깁니다. 전체 해제는 개별 잠금과 예약을 모두 해제하지만, 관리 중인 칸은 칸마다 관리 해제를 해야 합니다.</p>
         </div>
       </section>}
       {dashboard && <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-6">
@@ -262,12 +269,13 @@ export default function AdminDashboard() {
         {slots.map(slot => <article key={slot.deviceId} className={card + " flex flex-col gap-3"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">{device(slot.deviceId)}</h2>
-            {slot.status === "LOCKED" ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{slot.rentalStatus && "대여 중 · "}잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
+            {slot.managed ? <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800">관리 중{slot.rentalStatus && " · 대여 중"}</span>
+              : slot.status === "LOCKED" ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{slot.rentalStatus && "대여 중 · "}잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
               : slot.status === "RENTED" ? <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">대여 중</span>
               : <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">대여 가능</span>}
           </div>
           <p className="text-sm wrap-anywhere text-slate-600">{slot.lockReason === "ALL_LOCKED" ? "전체 잠금으로 대여가 중지됐습니다." : slotMessage(slot)}</p>
-          {slot.status === "LOCKED" && slot.rentalStatus && <p className="text-sm text-amber-800">
+          {slot.status === "LOCKED" && slot.rentalStatus && !slot.managed && <p className="text-sm text-amber-800">
             {slot.rentalStatus === "OVERDUE" && "연체 중입니다. "}잠금을 해제하면 학생이 반납할 수 있습니다.
           </p>}
           <div className="mt-auto grid gap-2 border-t border-slate-100 pt-3">

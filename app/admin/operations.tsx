@@ -21,7 +21,7 @@ export type Operation =
   | { type: "message"; userId?: number; text?: string }
   | { type: "ban"; userId?: number }
   | { type: "all"; locked: boolean }
-  | { type: "open" | "close"; deviceId: number }
+  | { type: "open" | "close" | "release"; deviceId: number }
   | { type: "lock"; slot: Slot }
   | { type: "review" | "remind"; item: Late }
   | { type: "answer" | "complete"; item: Inquiry }
@@ -29,7 +29,7 @@ export type Operation =
 
 const titles = {
   sync: "학생 정보 동기화", message: "수동 메시지 전송", ban: "학생 대여 제한",
-  open: "우산 칸 강제 열기", close: "우산 칸 강제 닫기",
+  open: "우산 칸 강제 열기", close: "우산 칸 강제 닫기", release: "관리 해제",
   review: "연체 처리 기록", remind: "반납 알림 전송", answer: "문의 답변", complete: "문의 완료", loss: "분실 신고 처리",
 };
 
@@ -55,6 +55,9 @@ async function perform(op: Operation, data: FormData) {
     case "close":
       await api(`admin/${op.type}`, "PATCH", { deviceId: op.deviceId });
       return `${device(op.deviceId)} ${op.type === "open" ? "열기" : "닫기"} 요청을 보냈습니다.`;
+    case "release":
+      await api("admin/release", "PATCH", { deviceId: op.deviceId });
+      return `${device(op.deviceId)} 관리를 해제했습니다.`;
     case "lock":
       if (op.slot.status === "LOCKED") {
         await api("admin/lock/umbrella", "PATCH", { deviceId: op.slot.deviceId, locked: false });
@@ -136,9 +139,14 @@ export function OperationDialog({ operation: op, close, done }: {
           <p>모든 칸의 잠금을 해제하고 반납 후 잠금 예약을 취소할까요?</p>
           <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">고장이나 점검으로 따로 잠근 칸도 대여할 수 있게 됩니다. 잠가 둘 칸이 있다면 필요한 칸만 개별 해제하세요.</p>
         </div>)}
+      {type === "release" && <div className="space-y-3 leading-relaxed">
+        <p><strong>{device(op.deviceId)}</strong> 칸의 관리를 끝내고 학생이 다시 이용할 수 있게 할까요?</p>
+        <p className="rounded-xl bg-amber-50 p-3 text-amber-900">해제해도 문은 움직이지 않습니다. 칸이 열려 있다면 먼저 강제 닫기로 닫아 주세요.</p>
+      </div>}
       {(type === "open" || type === "close") && <div className="space-y-3 leading-relaxed">
         <p><strong>{device(op.deviceId)}</strong> 칸의 문을 지금 {type === "open" ? "열까요?" : "닫을까요?"}</p>
         <p>학생의 대여 기록과 잠금 상태는 유지됩니다. 이 칸에서 대기 중인 명령은 취소됩니다.</p>
+        <p>관리 해제를 하기 전까지 학생은 이 칸에서 대여·반납할 수 없습니다.</p>
         <p className="rounded-xl bg-amber-50 p-3 text-amber-900">{type === "open"
           ? "강제로 연 문은 자동으로 닫히지 않습니다. 확인 후 강제 닫기를 선택하세요."
           : "문에 손이나 물건이 끼지 않도록 주변을 확인한 후 닫아 주세요."}</p>

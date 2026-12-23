@@ -91,7 +91,10 @@ const backend = createServer(async (req, res) => {
     const late = admin && slot.deviceId === overdue.deviceId;
     const rentalStatus = slot.status !== "RENTED" && !slot.lockedDuringRental ? null : late ? "OVERDUE" : mine ? "RENTED_BY_ME" : "RENTED_BY_OTHER";
     const rentalMessage = !rentalStatus ? null : late ? "반납 기한이 지났습니다." : mine ? "내가 대여 중입니다." : "다른 사용자가 대여 중입니다.";
-    return { ...slot, rentalStatus, rentalMessage, message: slot.status === "LOCKED" ? slot.lockNote || "잠김" : rentalMessage ?? "대여 가능합니다." };
+    return { ...slot, managed: !!slot.managed, rentalStatus, rentalMessage,
+      status: slot.managed && slot.status === "AVAILABLE" ? "LOCKED" : slot.status,
+      message: slot.managed ? "관리자가 관리 중인 칸이에요"
+        : slot.status === "LOCKED" ? slot.lockNote || "잠김" : rentalMessage ?? "대여 가능합니다." };
   }));
   const lock = path.match(/^\/umbrella\/slots\/(\d+)\/lock$/);
   if (lock) {
@@ -183,7 +186,11 @@ const backend = createServer(async (req, res) => {
     }
     return send({ status: "success" });
   }
-  if (["/admin/lock/user", "/admin/open", "/admin/close"].includes(path)) return send({ status: "success" });
+  if (["/admin/open", "/admin/close", "/admin/release"].includes(path)) {
+    slots[body.deviceId - 1].managed = path !== "/admin/release";
+    return send({ status: "success" });
+  }
+  if (path === "/admin/lock/user") return send({ status: "success" });
   return send({ msg: "Unexpected upstream request" }, 404);
 });
 backend.listen(0, "127.0.0.1");
@@ -307,6 +314,11 @@ try {
   await check("PATCH", "admin/open", 200, { deviceId: 2 });
   assert.deepEqual(last.body, { deviceId: 2 });
   await check("PATCH", "admin/close", 400, null, null);
+  await check("PATCH", "admin/close", 200, { deviceId: 2 });
+  assert.equal((await check("GET", "umbrella/slots", 200))[1].managed, true);
+  await check("PATCH", "admin/release", 200, { deviceId: 2 });
+  assert.deepEqual(last.body, { deviceId: 2 });
+  assert.equal((await check("GET", "umbrella/slots", 200))[1].managed, false);
   await check("PATCH", "admin/close", 400, { deviceId: -1 }, null);
   await check("PATCH", "admin/close?deviceId=2", 400, { deviceId: 3 }, null);
   await check("PATCH", "admin/close?deviceId=3&deviceId=3", 400, null, null);
@@ -318,6 +330,7 @@ try {
   assert.equal(lockedRental.rentalStatus, "OVERDUE");
   await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 3, locked: false });
   assert.equal((await check("GET", "umbrella/slots", 200))[2].status, "RENTED");
+  await check("PATCH", "admin/release", 200, { deviceId: 3 });
   await check("POST", "umbrella/slots/2/lock", 200, { reason: "BROKEN", note: "점검 중" });
   assert.equal((await check("GET", "umbrella/slots", 200))[1].message, "점검 중");
   await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 2, locked: false });
