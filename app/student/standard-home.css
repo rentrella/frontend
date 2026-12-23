@@ -1,5 +1,3 @@
-@import "../../public/design-preview/assets/design-tokens.css";
-
 body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabled) {
   background: var(--primary);
   color: var(--white);

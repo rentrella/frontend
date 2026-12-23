@@ -11,6 +11,7 @@ import { alertAge, loadInquiries, loadReports, prepareHistory } from "./student-
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
 import LossReportButton from "./LossReportButton";
+import { RentalTime } from "./RentalTime";
 import type { OpenAction } from "./Dashboard";
 
 import "./account.css";
@@ -172,7 +173,6 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
         <button type="button" onClick={() => setWithdrawOpen(true)}>
           <UserRoundMinus className="account-shortcut-icon" strokeWidth={1.75} aria-hidden="true" /> 회원 탈퇴
         </button>
-        {profile.role === "ADMIN" && <Link href="/admin">관리자 페이지 <span aria-hidden="true">›</span></Link>}
       </div>
       {withdrawOpen && <WithdrawalDialog close={() => setWithdrawOpen(false)} />}
     </aside>
@@ -210,17 +210,10 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
 const rentalBadges = { AVAILABLE: "준비됨", RENTING: "대여중", OVERDUE: "연체됨", UNAVAILABLE: "대여불가" };
 
 function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!rental.dueAt) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 30000);
-    return () => window.clearInterval(timer);
-  }, [rental.dueAt]);
   const { status, rentalId, deviceId } = rental;
   const late = status === "OVERDUE";
   const active = rental.hasRental && deviceId != null;
   const unavailable = status === "UNAVAILABLE";
-  const remaining = rental.dueAt ? asDate(rental.dueAt).getTime() - now : null;
   const headline = active ? device(deviceId) + (late ? " 연체 중" : " 대여 중")
     : unavailable ? "지금은 대여할 수 없어요" : "우산 대여가 가능해요!";
   const description = active ? late ? "반납 기한이 지났어요. 우산을 반납해 주세요." : "남은 대여 기간에 맞춰 반납해 주세요."
@@ -237,9 +230,8 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
     </div>
     <dl className="account-fields">
       {active ? <>
-        <div><dt>반납 기한</dt><dd>{rental.dueAt ? dateTime(rental.dueAt) : "—"}</dd></div>
-        {remaining != null && <div><dt>{late || remaining <= 0 ? "연체 시간" : "남은 기간"}</dt>
-          <dd className="account-remaining">{duration(Math.abs(remaining))}</dd></div>}
+        <div data-time-field="deadline"><dt>반납 기한</dt><dd>{rental.dueAt ? dateTime(rental.dueAt) : "—"}</dd></div>
+        <RentalTime dueAt={rental.dueAt} />
       </> : unavailable ? <div><dt>대여 불가 사유</dt><dd>{rental.unavailableReason || (rental.locked ? "계정의 대여가 제한되었어요." : "대여 가능한 우산이 없어요.")}</dd></div> : <>
         <div><dt>대여 가능 우산</dt><dd>{rental.availableCount}개</dd></div>
         <div><dt>전체 우산</dt><dd>{rental.totalCount}개</dd></div>

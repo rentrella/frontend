@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/noto-sans-kr";
+@import "../public/design-preview/assets/design-tokens.css";
 
 :root {
   --background: #eef2f7;
@@ -207,3 +208,60 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+:root {
+  --rental-active: #326b39;
+  --rental-active-text: #1cb454;
+  --rental-active-soft: #d9f5e3;
+  --rental-active-light: #bcebc1;
+  --rental-late: var(--r-1);
+  --rental-late-text: #e63535;
+  --rental-late-soft: #ffe1e4;
+  --time-start: var(--sub-d-4);
+  --time-deadline: var(--p-mulk-1);
+}
+
+[data-rental-icon="RENTING"] { background-color: var(--rental-active); }
+[data-rental-icon="OVERDUE"] { background-color: var(--rental-late); }
+[data-time-status="renting"] dd { color: var(--rental-active-text); }
+[data-time-status="overdue"] dd { color: var(--rental-late-text); }
+.standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active-light); }
+.standard-rental [data-time-status="overdue"] :is(dt, dd) { color: var(--r-3); }
+[data-time-field="started"] :is(dt, dd) { color: var(--time-start); }
+[data-time-field="deadline"] :is(dt, dd) { color: var(--time-deadline); }
+[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--rental-late-text); }
+.standard-rental [data-time-field="started"] :is(dt, dd) { color: var(--sub-l-4); }
+.standard-rental [data-time-field="deadline"] :is(dt, dd) { color: var(--p-l-3); }
+.standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--r-3); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-field="started"] :is(dt, dd) { color: var(--sub-d-3); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-field="deadline"] :is(dt, dd) { color: var(--p-mulk-1); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active-text); }
+.standard-sections[data-weather="sunny"] .standard-rental [data-time-status="overdue"] :is(dt, dd),
+.standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--rental-late-text); }
+.account-page .account-rental .account-fields [data-time-field] :is(dt, dd),
+.account-page .account-rental .account-fields [data-time-status] :is(dt, dd) { font-weight: 650; }
+.account-page .account-rental .account-fields [data-time-field="deadline"] :is(dt, dd) { color: var(--time-deadline); }
+.account-page .account-rental[data-status="OVERDUE"] .account-fields [data-time-field="deadline"] :is(dt, dd) { color: var(--rental-late-text); }
+.account-page .account-rental .account-fields [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active-text); }
+.account-page .account-rental .account-fields [data-time-status="overdue"] :is(dt, dd) { color: var(--rental-late-text); }
+.standard-slot[data-status="RENTING"] h3,
+.account-page .account-rental[data-status="RENTING"] h3 { color: var(--rental-active-text); }
+.standard-slot[data-status="OVERDUE"] h3,
+.account-page .account-rental[data-status="OVERDUE"] h3 { color: var(--rental-late-text); }
+.standard-rental[data-status="RENTING"] h2 { color: var(--rental-active-light); }
+.standard-rental[data-status="OVERDUE"] h2 { color: var(--r-3); }
+.standard-sections[data-weather="sunny"] .standard-rental[data-status="RENTING"] h2 { color: var(--rental-active-text); }
+.standard-sections[data-weather="sunny"] .standard-rental[data-status="OVERDUE"] h2 { color: var(--rental-late-text); }
+.account-page .account-rental[data-status="RENTING"] .account-badge { background: var(--rental-active-soft); color: var(--rental-active-text); }
+.account-page .account-rental[data-status="OVERDUE"] .account-badge { background: var(--rental-late-soft); color: var(--rental-late-text); }
+.standard-rental[data-status="RENTING"] .standard-rental-badge,
+.standard-slot[data-status="RENTING"] .standard-slot-badge,
+.account-rental[data-status="RENTING"] .account-badge { background: var(--rental-active-soft); color: var(--rental-active-text); }
+.standard-rental[data-status="OVERDUE"] .standard-rental-badge,
+.standard-slot[data-status="OVERDUE"] .standard-slot-badge,
+.account-rental[data-status="OVERDUE"] .account-badge { background: var(--rental-late-soft); color: var(--rental-late-text); }
+.standard-rental[data-status="RENTING"] .standard-rental-return:not(:disabled),
+.standard-slot[data-status="RENTING"] .primary:not(:disabled),
+.account-rental[data-status="RENTING"] .account-return { background: var(--rental-active); color: white; }
+.standard-rental[data-status="OVERDUE"] .standard-rental-return:not(:disabled),
+.standard-slot[data-status="OVERDUE"] .primary:not(:disabled),
+.account-rental[data-status="OVERDUE"] .account-return { background: var(--rental-late); color: white; }

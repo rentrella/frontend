@@ -8,6 +8,7 @@ import { loadWeather, weatherAge, type WeatherSeed } from "./student-data";
 import type { OpenAction } from "./Dashboard";
 import CloudBank from "./CloudBank";
 import LossReportButton from "./LossReportButton";
+import { RentalTime } from "./RentalTime";
 import Precipitation from "./Precipitation";
 import type { InventorySummary } from "./home-server";
 import { useScenePerformance } from "./use-scene-performance";
@@ -174,8 +175,9 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
           </div>
           <dl className="standard-rental-details">
             {rental.hasRental ? <>
-              <div><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
-              <div><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
+              <div data-time-field="started"><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
+              <div data-time-field="deadline"><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
+              <RentalTime dueAt={rental.dueAt} />
             </> : <>
               <div><dt>대여 가능 우산</dt><dd>{loadedRental ? rental.availableCount + "개" : "–"}</dd></div>
               <div><dt>전체 우산</dt><dd>{loadedRental ? rental.totalCount + "개" : "–"}</dd></div>
