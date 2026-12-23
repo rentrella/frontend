@@ -268,10 +268,10 @@ body:has(dialog[open]) { overflow: hidden; }
 
 /* Active rental headings stay white on their colored surfaces. */
 .standard-sections .standard-rental[data-status="RENTING"] .standard-rental-summary h2 { color: white; }
-.account-page .account-rental[data-status="RENTING"] .account-rental-summary h3 { color: white; background: var(--rental-active); border-radius: 6px; padding: 2px 8px; width: fit-content; }
+.account-page .account-rental[data-status="RENTING"] .account-rental-summary h3 { color: var(--rental-active-text); }
 
 /* Hero deadlines and countdowns stay white across weather themes. */
 .standard-sections .standard-rental .standard-rental-details [data-time-status] :is(dt, dd),
 .standard-sections .standard-rental .standard-rental-details [data-time-field="deadline"] :is(dt, dd) { color: white; }
 .standard-sections .standard-rental[data-status="OVERDUE"] .standard-rental-summary h2 { color: white; }
-.account-page .account-rental[data-status="OVERDUE"] .account-rental-summary h3 { color: white; background: var(--rental-late); border-radius: 6px; padding: 2px 8px; width: fit-content; }
+.account-page .account-rental[data-status="OVERDUE"] .account-rental-summary h3 { color: var(--rental-late-text); }
