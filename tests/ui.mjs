@@ -96,12 +96,15 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       await page.getByLabel("비밀번호 확인", { exact: true }).fill("test123!");
     };
     await fillPassword();
+    assert.equal(await button("개인정보 안내 보기").count(), 0);
     await button("서비스 이용약관에 동의").click();
-    await modal.getByRole("heading", { name: "5. 파손·분실 시 변상 원칙" }).waitFor();
+    await button("동의합니다", modal).click();
+    await button("개인정보 수집 및 이용에 동의").click();
     await button("동의합니다", modal).click();
     await button("회원가입 하기").click();
-    await page.getByText("서비스 이용약관과 개인정보 수집·이용에 각각 동의해 주세요.").waitFor();
-    await button("개인정보 수집 및 이용에 동의").click();
+    await page.getByText("가입 필수 동의 항목 세 가지에 모두 동의해 주세요.").waitFor();
+    await button("파손·분실 변상 기준에 동의").click();
+    await modal.getByRole("heading", { name: "2. 파손·분실 시 변상 원칙" }).waitFor();
     await button("동의합니다", modal).click();
     const code = page.getByLabel("인증번호", { exact: true });
     for (const [value, status, message] of [
