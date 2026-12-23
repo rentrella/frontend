@@ -6,7 +6,8 @@ import { Dialog, Icon, Notice } from "../ui";
 import InquiryThread from "../InquiryThread";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, type Alarm, type Inquiry, type Profile, type Rental } from "../lib/models";
+import { asDate, dateTime, device, duration, koreanDate, lockedReturnMessage, lossCategories, lossStatus, returnBlocked,
+  type Alarm, type Inquiry, type Profile, type Rental } from "../lib/models";
 import { alertAge, loadInquiries, loadReports, prepareHistory } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
@@ -216,7 +217,8 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
   const unavailable = status === "UNAVAILABLE";
   const headline = active ? device(deviceId) + (late ? " 연체 중" : " 대여 중")
     : unavailable ? "지금은 대여할 수 없어요" : "우산 대여가 가능해요!";
-  const description = active ? late ? "반납 기한이 지났어요. 우산을 반납해 주세요." : "남은 대여 기간에 맞춰 반납해 주세요."
+  const blocked = returnBlocked(rental);
+  const description = blocked ? lockedReturnMessage : active ? late ? "반납 기한이 지났어요. 우산을 반납해 주세요." : "남은 대여 기간에 맞춰 반납해 주세요."
     : unavailable ? "아래 사유를 확인해 주세요." : "대여하면 반납까지 남은 기간을 알려드릴게요.";
   return <section className="account-card account-rental" data-status={status}>
     <div className="account-rental-top">
@@ -237,7 +239,8 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
         <div><dt>전체 우산</dt><dd>{rental.totalCount}개</dd></div>
       </>}
     </dl>
-    {active && <button type="button" className="primary account-return" onClick={() => open({ type: "return", id: deviceId })}>반납하기</button>}
+    {active && <button type="button" className="primary account-return" disabled={blocked}
+      onClick={() => open({ type: "return", id: deviceId })}>{blocked ? "관리자 잠금 중" : "반납하기"}</button>}
   </section>;
 }
 
