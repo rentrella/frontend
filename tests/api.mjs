@@ -89,21 +89,23 @@ const backend = createServer(async (req, res) => {
   if (path === "/umbrella/slots") return send(slots.map(slot => {
     const mine = slot.deviceId === deviceId;
     const late = admin && slot.deviceId === overdue.deviceId;
-    const rentalStatus = slot.status !== "RENTED" ? null : late ? "OVERDUE" : mine ? "RENTED_BY_ME" : "RENTED_BY_OTHER";
+    const rentalStatus = slot.status !== "RENTED" && !slot.lockedDuringRental ? null : late ? "OVERDUE" : mine ? "RENTED_BY_ME" : "RENTED_BY_OTHER";
     const rentalMessage = !rentalStatus ? null : late ? "반납 기한이 지났습니다." : mine ? "내가 대여 중입니다." : "다른 사용자가 대여 중입니다.";
-    return { ...slot, rentalStatus, rentalMessage, message: rentalMessage ?? slot.lockNote ?? "대여 가능합니다." };
+    return { ...slot, rentalStatus, rentalMessage, message: slot.status === "LOCKED" ? slot.lockNote || "잠김" : rentalMessage ?? "대여 가능합니다." };
   }));
   const lock = path.match(/^\/umbrella\/slots\/(\d+)\/lock$/);
   if (lock) {
     const slot = slots[Number(lock[1]) - 1];
-    if (!slot || slot.status !== "AVAILABLE" || !body.reason || body.reason === "ALL_LOCKED") return send({}, 400);
-    return send(Object.assign(slot, { status: "LOCKED", lockReason: body.reason, lockNote: body.note }));
+    if (!slot || slot.status === "LOCKED" || !body.reason || body.reason === "ALL_LOCKED") return send({}, 400);
+    return send(Object.assign(slot, { lockedDuringRental: slot.status === "RENTED", status: "LOCKED", lockReason: body.reason, lockNote: body.note }));
   }
   if (path === "/umbrella/me") return send({ hasRental: !!deviceId, rentalId: deviceId ? 1 : null, deviceId,
     status: deviceId ? "RENTING" : "AVAILABLE", rentedAt: deviceId ? rentedAt : null,
     dueAt: deviceId ? dueAt : null, locked: false, totalCount: slots.length,
+    unavailableReason: deviceId && slots[deviceId - 1].lockedDuringRental ? "SLOT_LOCKED" : null,
     availableCount: slots.filter(s => s.status === "AVAILABLE").length });
   if (path === "/umbrella/rental" || path === "/umbrella/return") {
+    if (slots[body.deviceId - 1].status === "LOCKED") return send({ msg: "관리자가 칸을 잠갔습니다." }, 409);
     deviceId = path === "/umbrella/rental" ? body.deviceId : null;
     slots[body.deviceId-1].status = deviceId ? "RENTED" : "AVAILABLE";
     return send({ status: "success", msg: "명령 접수됨" });
@@ -164,8 +166,10 @@ const backend = createServer(async (req, res) => {
   if (path === "/admin/students/sync") return send({ syncedCount: 2 });
   if (path === "/admin/message" || path === "/admin/rentals/2/remind") return send(null, 202);
   if (path === "/admin/lock/umbrella") {
-    Object.assign(slots[body.deviceId - 1], { status: body.locked ? "LOCKED" : "AVAILABLE",
-      lockReason: body.reason ?? null, lockNote: body.note ?? null });
+    const slot = slots[body.deviceId - 1];
+    const rented = slot.status === "RENTED" || slot.lockedDuringRental;
+    Object.assign(slot, { status: body.locked ? "LOCKED" : rented ? "RENTED" : "AVAILABLE",
+      lockedDuringRental: body.locked && rented, lockReason: body.reason ?? null, lockNote: body.note ?? null });
     return send({ status: "success" });
   }
   if (path === "/admin/lock/all") {
@@ -174,11 +178,12 @@ const backend = createServer(async (req, res) => {
       // The slot API does not expose pending locks until the umbrella is returned.
       if (slot.status === "RENTED") continue;
       if (body.locked && slot.status === "AVAILABLE") Object.assign(slot, { status: "LOCKED", lockReason: "ALL_LOCKED" });
-      if (!body.locked) Object.assign(slot, { status: "AVAILABLE", lockReason: null, lockNote: null });
+      if (!body.locked) Object.assign(slot, { status: slot.lockedDuringRental ? "RENTED" : "AVAILABLE",
+        lockedDuringRental: false, lockReason: null, lockNote: null });
     }
     return send({ status: "success" });
   }
-  if (["/admin/lock/user", "/admin/open"].includes(path)) return send({ status: "success" });
+  if (["/admin/lock/user", "/admin/open", "/admin/close"].includes(path)) return send({ status: "success" });
   return send({ msg: "Unexpected upstream request" }, 404);
 });
 backend.listen(0, "127.0.0.1");
@@ -273,6 +278,7 @@ try {
   await check("POST", "umbrella/slots/2/lock", 403, { reason: "BROKEN" });
   await check("GET", "admin/umbrella/loss-reports", 403);
   await check("GET", "admin/students", 403);
+  await check("PATCH", "admin/close", 403, { deviceId: 3 });
   await check("POST", "inquiry", 200, { content: "test" });
   await check("PATCH", "profile/notifications", 200, { enabled: true });
   await check("POST", "alarm/push-tokens", 204, { token: "test-push-token" });
@@ -300,6 +306,18 @@ try {
   await check("PATCH", "admin/open", 400, { deviceId: 0 }, null);
   await check("PATCH", "admin/open", 200, { deviceId: 2 });
   assert.deepEqual(last.body, { deviceId: 2 });
+  await check("PATCH", "admin/close", 400, null, null);
+  await check("PATCH", "admin/close", 400, { deviceId: -1 }, null);
+  await check("PATCH", "admin/close?deviceId=2", 400, { deviceId: 3 }, null);
+  await check("PATCH", "admin/close?deviceId=3&deviceId=3", 400, null, null);
+  await check("PATCH", "admin/close", 200, { deviceId: 3 });
+  assert.deepEqual(last.body, { deviceId: 3 });
+  await check("POST", "umbrella/slots/3/lock", 200, { reason: "MAINTENANCE", note: "점검 중" });
+  const lockedRental = (await check("GET", "umbrella/slots", 200))[2];
+  assert.equal(lockedRental.status, "LOCKED");
+  assert.equal(lockedRental.rentalStatus, "OVERDUE");
+  await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 3, locked: false });
+  assert.equal((await check("GET", "umbrella/slots", 200))[2].status, "RENTED");
   await check("POST", "umbrella/slots/2/lock", 200, { reason: "BROKEN", note: "점검 중" });
   assert.equal((await check("GET", "umbrella/slots", 200))[1].message, "점검 중");
   await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 2, locked: false });

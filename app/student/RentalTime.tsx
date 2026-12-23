@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { asDate, duration } from "../lib/models";
 
 export function RentalTime({ dueAt, className = "" }: { dueAt: string | null; className?: string }) {
-  const [now, setNow] = useState(() => Date.now());
+  // Use the browser clock only after hydration. Its time can differ from the server's.
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (!dueAt) return;
     const tick = () => setNow(Date.now());
@@ -11,7 +12,7 @@ export function RentalTime({ dueAt, className = "" }: { dueAt: string | null; cl
     document.addEventListener("visibilitychange", tick);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [dueAt]);
-  const difference = dueAt ? asDate(dueAt).getTime() - now : NaN;
+  const difference = dueAt && now !== null ? asDate(dueAt).getTime() - now : NaN;
   if (!Number.isFinite(difference)) return null;
   const late = difference <= 0;
   return <div className={className} data-time-status={late ? "overdue" : "renting"}>

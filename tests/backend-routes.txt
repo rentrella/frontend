@@ -17,6 +17,7 @@ GET /umbrella/loss-reports/me
 GET /umbrella/me
 GET /umbrella/slots
 GET /weather
+PATCH /admin/close
 PATCH /admin/inquiry/complete
 PATCH /admin/lock/all
 PATCH /admin/lock/umbrella

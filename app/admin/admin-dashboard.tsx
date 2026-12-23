@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { FileSearch, LockKeyhole, LockKeyholeOpen, Umbrella } from "lucide-react";
+import { DoorClosed, DoorOpen, FileSearch, LockKeyhole, LockKeyholeOpen, Umbrella } from "lucide-react";
 import { useState } from "react";
 import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
-  type LossCategory, type LossReport } from "../lib/models";
+  type LossCategory, type LossReport, type Slot } from "../lib/models";
 import type { AdminData } from "./admin-data";
 import InquiryThread, { awaitingAnswer } from "../InquiryThread";
 import { useAdminData } from "./use-admin-data";
 import { LogoutDialog } from "../student/Actions";
 import WebPush from "../student/WebPush";
 import { Icon, Notice } from "../ui";
-import { OperationDialog, type Late, type Operation, type RentalLog } from "./operations";
+import { lockActionLabel, OperationDialog, type Late, type Operation, type RentalLog } from "./operations";
 
 const tabs = ["대시보드", "대여 학생", "잠금 제어", "로그 확인", "문의 관리", "분실 신고"] as const;
 type Tab = typeof tabs[number];
@@ -25,6 +25,28 @@ type Data = AdminData;
 type Open = (op: Operation) => void;
 
 const menuIcons = ["admin-dot", "admin-students", "lock", "admin-events", "chat"];
+
+function SlotLockButton({ slot, open, disabled }: { slot: Slot; open: Open; disabled: boolean }) {
+  const Icon = slot.status === "LOCKED" ? LockKeyholeOpen : LockKeyhole;
+  return <button className={action + " flex min-h-11 w-full items-center justify-center gap-1.5"}
+    disabled={disabled} onClick={() => open({ type: "lock", slot })}>
+    <Icon size={16} aria-hidden="true" />{lockActionLabel(slot)}
+  </button>;
+}
+
+function DoorControls({ deviceId, open, disabled = false }: { deviceId: number; open: Open; disabled?: boolean }) {
+  const button = "flex min-h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-bold disabled:opacity-50";
+  return <div role="group" aria-label={device(deviceId) + " 문 제어"} className="grid w-full grid-cols-2 gap-2">
+    <button className={button + " border-slate-200 text-slate-700 hover:bg-slate-50"} disabled={disabled}
+      onClick={() => open({ type: "open", deviceId })}>
+      <DoorOpen size={16} aria-hidden="true" />강제 열기
+    </button>
+    <button className={button + " border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"} disabled={disabled}
+      onClick={() => open({ type: "close", deviceId })}>
+      <DoorClosed size={16} aria-hidden="true" />강제 닫기
+    </button>
+  </div>;
+}
 
 function MessagePreview({ item, open }: { item?: Late; open: Open }) {
   const text = item ? "우산 반납 시간이 지났습니다. 확인 후 반납해주세요." : "우산 반납 기한을 확인해 주세요.";
@@ -60,6 +82,7 @@ export default function AdminDashboard() {
   };
   const locked = slots.filter(row => row.status === "LOCKED").length;
   const rented = slots.filter(row => row.status === "RENTED").length;
+  const lockedRentals = slots.filter(row => row.status === "LOCKED" && row.rentalStatus).length;
   const available = slots.length - locked - rented;
   const locksDisabled = refreshingLocks || !!error("slots") || !slots.length;
   const emphasizeUnlock = available === 0 && locked > 0;
@@ -126,7 +149,7 @@ export default function AdminDashboard() {
           <p className="text-sm text-[#6b7280]">{koreanDate(new Date())} · 관리자</p>
           <h1 className="mt-1.5 text-2xl font-bold sm:text-[36px] sm:leading-[52px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
           <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">{tab === "잠금 제어"
-            ? "잠금 해제는 대여를 허용합니다. 문을 열려면 해당 칸에서 강제 열림을 선택하세요."
+            ? "개별 잠금은 대여와 반납을 제한합니다. 문을 열거나 닫아도 대여 기록은 유지됩니다."
             : "대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -157,8 +180,8 @@ export default function AdminDashboard() {
               </div>
               <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold tabular-nums">
                 <span className="text-sky-800">대여 가능 {available}칸</span>
-                <span className="text-amber-800">대여 중 {rented}칸</span>
-                <span className="text-slate-700">잠김 {locked}칸</span>
+                <span className="text-amber-800">대여 중 {rented + lockedRentals}칸</span>
+                <span className="text-slate-700">잠김 {locked}칸{lockedRentals > 0 && ` (대여 중 ${lockedRentals}칸 포함)`}</span>
               </div>
             </>}
           {lastLockAction && <p className="mt-2 text-sm font-medium break-keep text-sky-800">내 최근 요청 · {lastLockAction}</p>}
@@ -175,7 +198,7 @@ export default function AdminDashboard() {
               <LockKeyholeOpen size={16} aria-hidden="true" />전체 해제
             </button>
           </div>
-          <p className="text-xs leading-5 break-keep text-slate-600">전체 잠금 시 대여 중인 칸은 반납 후 잠깁니다. 전체 해제 시 개별 잠금과 잠금 예약도 해제됩니다.</p>
+          <p className="text-xs leading-5 break-keep text-slate-600">대여 중인 칸은 개별 잠금 시 즉시, 전체 잠금 시 반납 후 잠깁니다. 전체 해제는 개별 잠금과 예약을 모두 해제합니다.</p>
         </div>
       </section>}
       {dashboard && <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-6">
@@ -197,7 +220,7 @@ export default function AdminDashboard() {
           </div>
           {!dashboard && <input className="control mb-4" placeholder="학번, 사용자 ID, 칸 번호 검색" aria-label="대여 기록 검색" value={search} onChange={e => setSearch(e.target.value)} />}
           {status("rentals") || status("overdue") || <Rentals data={data} rows={dashboard ? active.slice(0, 3) : rentals.filter(row =>
-            [row.studentNumber, row.userId, row.deviceId].some(k => k != null && String(k).includes(search.trim())))} open={open} compact={dashboard} />
+            [row.studentNumber, row.userId, row.deviceId].some(k => k != null && String(k).includes(search.trim())))} open={open} compact={dashboard} locksDisabled={locksDisabled} />
           }
           {dashboard && <MessagePreview item={overdue[0]} open={open} />}
         </section>
@@ -206,7 +229,7 @@ export default function AdminDashboard() {
           <p className="mt-2 mb-3 text-[13px] text-[#4b5563]">하드웨어 수동 조절</p>
           <div className="grid gap-3 text-left text-sm font-semibold">
             <button className="flex items-center justify-between rounded-[18px] bg-[#f7fbff] px-5 py-4" onClick={() => navigate("잠금 제어")}>
-              우산 칸 잠금·열기<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">관리</span>
+              우산 칸 잠금·열기·닫기<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">관리</span>
             </button>
             <button className="flex items-center justify-between rounded-[18px] bg-[#f7fbff] px-5 py-4" onClick={() => open({ type: "ban" })}>
               학생 지정 잠금<span className="rounded-full bg-sky-100 px-4 py-1 text-xs text-[#1e88e5]">설정</span>
@@ -239,14 +262,17 @@ export default function AdminDashboard() {
         {slots.map(slot => <article key={slot.deviceId} className={card + " flex flex-col gap-3"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">{device(slot.deviceId)}</h2>
-            {slot.status === "LOCKED" ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
+            {slot.status === "LOCKED" ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{slot.rentalStatus && "대여 중 · "}잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
               : slot.status === "RENTED" ? <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">대여 중</span>
               : <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">대여 가능</span>}
           </div>
           <p className="text-sm wrap-anywhere text-slate-600">{slot.lockReason === "ALL_LOCKED" ? "전체 잠금으로 대여가 중지됐습니다." : slotMessage(slot)}</p>
-          <div className="mt-auto flex flex-wrap gap-2">
-            <button className={action + " min-h-11"} disabled={locksDisabled || slot.status === "RENTED"} onClick={() => open({ type: "lock", slot })}>{slot.status === "LOCKED" ? "잠금 해제" : "잠금"}</button>
-            <button className="min-h-11 rounded-full border border-slate-200 px-4 text-sm font-bold text-slate-600 disabled:opacity-50" disabled={locksDisabled} onClick={() => open({ type: "open", slot })}>강제 열림</button>
+          {slot.status === "LOCKED" && slot.rentalStatus && <p className="text-sm text-amber-800">
+            {slot.rentalStatus === "OVERDUE" && "연체 중입니다. "}잠금을 해제하면 학생이 반납할 수 있습니다.
+          </p>}
+          <div className="mt-auto grid gap-2 border-t border-slate-100 pt-3">
+            <SlotLockButton slot={slot} open={open} disabled={locksDisabled} />
+            <DoorControls deviceId={slot.deviceId} open={open} disabled={locksDisabled} />
           </div>
         </article>)}
       </section>}
@@ -274,6 +300,7 @@ export default function AdminDashboard() {
         setOperation(null);
         if (operation.type === "all" || operation.type === "lock") {
           setLastLockAction(result);
+          if (tab === "대여 학생") setMessage(result + " 완료");
           void refreshLocks();
         } else {
           setMessage(result);
@@ -307,9 +334,12 @@ function LossReports({ reports, open }: { reports: LossReport[]; open: Open }) {
   </section>;
 }
 
-function Rentals({ data, rows, open, compact }: { data: Data; rows: RentalLog[]; open: Open; compact: boolean }) {
+function Rentals({ data, rows, open, compact, locksDisabled }: {
+  data: Data; rows: RentalLog[]; open: Open; compact: boolean; locksDisabled: boolean;
+}) {
   if (!rows.length) return <p className="caption py-12 text-center">표시할 대여 기록이 없습니다.</p>;
   const late = new Map(data.overdue.map(item => [item.rentalId, item]));
+  const slots = new Map(data.slots.map(slot => [slot.deviceId, slot]));
   return <div className="overflow-auto">
     <table className={`w-full text-left text-[13px] max-md:block ${compact ? "md:min-w-[600px] md:[&_td]:p-5 md:[&_th]:px-5" : ""}`}>
       <thead className="bg-[#f7f9fc] text-xs whitespace-nowrap text-[#637ba0] max-md:sr-only">
@@ -318,6 +348,7 @@ function Rentals({ data, rows, open, compact }: { data: Data; rows: RentalLog[];
       </thead>
       <tbody className="max-md:block">{rows.map(row => {
         const item = late.get(row.id);
+          const slot = row.returnedAt ? undefined : slots.get(row.deviceId);
         const due = new Date(asDate(row.rentedAt).getTime() + 7 * 86400000).toISOString();
         return <tr className="border-b border-[#edf2f8] last:border-none max-md:grid max-md:grid-cols-2 max-md:gap-y-3 max-md:py-4" key={row.id}>
           <td className="font-semibold md:px-3 md:py-5">{row.studentNumber ?? "학번 미등록"}{!compact && <small className="block text-[#637ba0]">ID {row.userId}</small>}</td>
@@ -331,7 +362,10 @@ function Rentals({ data, rows, open, compact }: { data: Data; rows: RentalLog[];
             {!compact && item?.reviewNote && <p className="caption">{item.reviewNote}</p>}
             {!compact && item?.reviewedAt && <p className="caption">기록 · {dateTime(item.reviewedAt)}</p>}
           </td>
-          {!compact && <td className="max-md:col-span-2 md:p-3"><div className="flex min-w-40 flex-wrap gap-2">
+          {!compact && <td className="max-md:col-span-2 md:p-3"><div className="flex min-w-52 flex-wrap gap-2">
+            {slot && (slot.status === "RENTED" || (slot.status === "LOCKED" && slot.rentalStatus)) &&
+              <SlotLockButton slot={slot} open={open} disabled={locksDisabled} />}
+            {!row.returnedAt && <DoorControls deviceId={row.deviceId} open={open} />}
             <button className={action} onClick={() => open({ type: "message", userId: row.userId })}>메시지</button>
             <button className={action} onClick={() => open({ type: "ban", userId: row.userId })}>제한</button>
             {item && <>

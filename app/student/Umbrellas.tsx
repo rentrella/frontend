@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, Icon } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { loadWeather, weatherAge, type WeatherSeed } from "./student-data";
-import { asDate, dateTime, device, duration, slotMessage, type Rental, type Slot } from "../lib/models";
+import { asDate, dateTime, device, duration, lockedReturnMessage, returnBlocked, slotMessage, type Rental, type Slot } from "../lib/models";
 import type { OpenAction } from "./Dashboard";
 import LossReportButton from "./LossReportButton";
 
@@ -44,7 +44,7 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
     <div className="flex flex-wrap items-center gap-3">
       <h2 className="text-xl font-bold">현재 상태</h2>
       <Badge status={status} />
-      {hasRental && deviceId != null &&
+      {hasRental && deviceId != null && !returnBlocked(rental) &&
         <button className={`ml-auto min-h-11 rounded-xl px-5 font-bold text-white sm:w-40 ${styles[status][2]}`}
           onClick={() => open({ type: "return", id: deviceId })}>반납하기</button>}
     </div>
@@ -53,7 +53,7 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
         {hasRental && deviceId != null ? <>
           <h3 className="mb-1 text-2xl font-bold sm:text-[32px]">{device(deviceId)}</h3>
           <p>{late ? "우산이 아직 반납되지 않았어요." : "현재 우산을 대여하고 있어요."}</p>
-          <p>{late ? "연체 기간에 따라 이용이 제한될 수 있어요." : "반납 기한에 맞춰 우산을 돌려주세요."}</p>
+          <p>{returnBlocked(rental) ? lockedReturnMessage : late ? "연체 기간에 따라 이용이 제한될 수 있어요." : "반납 기한에 맞춰 우산을 돌려주세요."}</p>
           <p className="mt-2 flex flex-wrap gap-x-2 text-xs text-[#71849f]">
             {dateTime(rental.rentedAt)} ~ <span className={late ? "text-red-600" : "text-green-700"}>{dateTime(dueAt)}</span>
             {remaining != null && <strong>{duration(Math.abs(remaining))} {late || remaining <= 0 ? "연체" : "남음"}</strong>}
@@ -190,18 +190,19 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
       const mine = rental.hasRental && rental.deviceId === slot.deviceId;
       const ready = slot.status === "AVAILABLE" && !!availableIds?.has(slot.deviceId);
       const canRent = ready && rental.status === "AVAILABLE" && !rental.hasRental && !rental.locked;
-      const state = slot.rentalStatus === "OVERDUE" || (mine && rental.status === "OVERDUE") ? "overdue"
+      const blocked = mine && returnBlocked(rental);
+      const state = blocked ? "locked" : slot.rentalStatus === "OVERDUE" || (mine && rental.status === "OVERDUE") ? "overdue"
         : slot.status === "RENTED" || mine ? "rented" : ready ? "ready" : "locked";
       const name = moleName(slot.deviceId);
       const personality = getMolePersonality(slot.deviceId);
-      const description = state === "ready" ? personality.line
+      const description = blocked ? "관리자 잠금 중" : state === "ready" ? personality.line
         : state === "overdue" ? "귀가가 늦어지고 있어요."
         : mine ? "나랑 외출 중!"
         : state === "rented" ? "우산 들고 외출 중!"
         : "잠깐 굴을 비웠어요.";
-      const actionable = mine || canRent;
+      const actionable = (mine && !blocked) || canRent;
       return <div className="station-slot-wrap" key={slot.deviceId}><button type="button" className="station-slot" data-state={state} data-action={actionable ? "rental" : "details"}
-        aria-label={mine ? name + " 반납하기" : canRent ? name + " 대여하기" : name + " " + description}
+        aria-label={mine && !blocked ? name + " 반납하기" : canRent ? name + " 대여하기" : name + " " + description}
         disabled={disabled && actionable}
         onClick={() => actionable ? open({ type: mine ? "return" : "rent", id: slot.deviceId }) : setDetailId(slot.deviceId)}>
         <MoleArt ready={state === "ready"} look={personality.look} boarded={slot.status === "LOCKED"} />
@@ -214,7 +215,8 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
     })}
   </div>
     {details && <Dialog title={moleName(details.deviceId)} onClose={() => setDetailId(undefined)}>
-      <p>{details.status === "AVAILABLE" && availableIds?.has(details.deviceId)
+      <p>{details.deviceId === rental.deviceId && returnBlocked(rental) ? lockedReturnMessage
+        : details.status === "AVAILABLE" && availableIds?.has(details.deviceId)
         ? rental.hasRental ? "한 번에 우산 한 개만 대여할 수 있어요." : "현재 계정으로 대여할 수 없어요."
         : slotMessage(details)}</p>
     </Dialog>}
