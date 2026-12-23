@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
-import { lockedReturnMessage, returnBlocked } from "../lib/models";
+import { returnRestriction } from "../lib/models";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { alertAge, loadAlerts, loadMain, loadProfile, loadReports, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
@@ -46,12 +46,14 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   const data = rentalResource.data && (!account || profileResource.data)
     ? { rental: rentalResource.data.rental, profile: profileResource.data }
     : undefined;
-  const slots = useResource(loadSlots, studentAge, !account, studentAge);
+  // /umbrella/me exposes the lock, but only /umbrella/slots exposes management.
+  const hasRental = !!rentalResource.data?.rental.hasRental;
+  const slotAge = hasRental ? 10_000 : studentAge;
+  const slots = useResource(loadSlots, slotAge, !account || hasRental, slotAge);
   const alerts = useResource(loadAlerts, alertAge, true, alertAge);
   const reports = useResource(loadReports, studentAge, !!profileResource.data, studentAge);
   const localAlerts = useLocalAlerts(profileResource.data?.email ?? "");
   const [now, setNow] = useState(() => Date.now());
-  const hasRental = !!rentalResource.data?.rental.hasRental;
   useEffect(() => {
     if (!hasRental) return;
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
@@ -101,8 +103,11 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     if (!data) return;
     prepareAccountScreen();
   }
-  const rental = data && !account && slots.data
-    ? { ...data.rental, availableCount: slots.data.availableCount } : data?.rental;
+  const rental = data && slots.data ? {
+    ...data.rental,
+    availableCount: slots.data.availableCount,
+    slotManaged: slots.data.slots.find(slot => slot.deviceId === data.rental.deviceId)?.managed,
+  } : data?.rental;
   const reloadRental = rentalResource.reload;
   useEffect(() => {
     if (!rental?.hasRental) return;
@@ -129,13 +134,14 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   };
 
   function refreshRental() {
-    return Promise.all([rentalResource.reload(), ...(!account ? [slots.reload()] : [])]);
+    return Promise.all([rentalResource.reload(), ...(!account || hasRental ? [slots.reload()] : [])]);
   }
 
   async function submit(path: string, method: "POST" | "PATCH", body: unknown, success: string) {
     if (busy) return;
-    if (path === "umbrella/return" && rental && returnBlocked(rental)) {
-      setFailure(lockedReturnMessage);
+    const restriction = rental && returnRestriction(rental);
+    if (path === "umbrella/return" && restriction) {
+      setFailure(restriction.message);
       return;
     }
     setBusy(true);
@@ -207,7 +213,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {data && <>
       {message && <Notice>{message}</Notice>}
       {account && !action && failure && <Notice error>{failure}</Notice>}
-      {account && data.profile ? <Account tab={tab} alerts={alerts} reports={reports.data} now={now} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
+      {account && data.profile ? <Account tab={tab} alerts={alerts} reports={reports.data} now={now} profile={data.profile} rental={rental!} open={open} clearMessage={() => setMessage("")}
         notificationsBusy={busy} setNotifications={enabled => {
           if (enabled) {
             sessionStorage.removeItem("rentrella-push-dismissed");

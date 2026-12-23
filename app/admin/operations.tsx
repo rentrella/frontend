@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { api, errorMessage } from "../lib/api";
+import { api, ApiError, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
 import { loadMessageRecipients } from "./admin-data";
-import { device, lockReasons, lossStatus, type Inquiry, type LossReport, type Slot } from "../lib/models";
+import { device, isSlotLocked, lockReasons, lossStatus, type Inquiry, type LossReport, type Slot } from "../lib/models";
 import { Dialog } from "../ui";
 import InquiryThread from "../InquiryThread";
 
@@ -21,8 +21,8 @@ export type Operation =
   | { type: "message"; userId?: number; text?: string }
   | { type: "ban"; userId?: number }
   | { type: "all"; locked: boolean }
-  | { type: "open" | "close" | "release"; deviceId: number }
-  | { type: "lock"; slot: Slot }
+  | { type: "open" | "close"; deviceId: number }
+  | { type: "lock" | "release"; slot: Slot }
   | { type: "review" | "remind"; item: Late }
   | { type: "answer" | "complete"; item: Inquiry }
   | { type: "loss"; item: LossReport };
@@ -34,7 +34,7 @@ const titles = {
 };
 
 export function lockActionLabel(slot: Slot) {
-  return slot.status === "LOCKED" ? "잠금 해제" : slot.status === "RENTED" ? "즉시 잠금" : "잠금";
+  return isSlotLocked(slot) ? "잠금 해제" : slot.status === "RENTED" ? "즉시 잠금" : "잠금";
 }
 
 async function perform(op: Operation, data: FormData) {
@@ -55,11 +55,18 @@ async function perform(op: Operation, data: FormData) {
     case "close":
       await api(`admin/${op.type}`, "PATCH", { deviceId: op.deviceId });
       return `${device(op.deviceId)} ${op.type === "open" ? "열기" : "닫기"} 요청을 보냈습니다.`;
-    case "release":
-      await api("admin/release", "PATCH", { deviceId: op.deviceId });
-      return `${device(op.deviceId)} 관리를 해제했습니다.`;
+    case "release": {
+      const slots = await api<Slot[]>("umbrella/slots");
+      const current = slots.find(row => row.deviceId === op.slot.deviceId);
+      if (!current?.managed || current.closing) {
+        throw new ApiError(current?.closing ? "문이 닫히는 중입니다. 닫힌 뒤 다시 확인해 주세요."
+          : "관리 상태가 바뀌었습니다. 새로고침 후 확인해 주세요.", 409);
+      }
+      await api("admin/release", "PATCH", { deviceId: op.slot.deviceId });
+      return `${device(op.slot.deviceId)} 관리를 해제했습니다.`;
+    }
     case "lock":
-      if (op.slot.status === "LOCKED") {
+      if (isSlotLocked(op.slot)) {
         await api("admin/lock/umbrella", "PATCH", { deviceId: op.slot.deviceId, locked: false });
       } else {
         await api(`umbrella/slots/${op.slot.deviceId}/lock`, "POST", { reason: value("reason"), note });
@@ -84,13 +91,16 @@ export function OperationDialog({ operation: op, close, done }: {
   const recipients = useResource(loadMessageRecipients, 0, type === "message");
   const [recipientId, setRecipientId] = useState(type === "message" ? op.userId : undefined);
   const recipient = recipients.data?.find(student => student.userId === recipientId);
-  const canSend = type !== "message" || (!!recipient && !recipients.error);
+  const [doorChecked, setDoorChecked] = useState(false);
+  const canSend = type === "release" ? doorChecked && !op.slot.closing
+    : type !== "message" || (!!recipient && !recipients.error);
+  const unlocking = type === "lock" && isSlotLocked(op.slot);
   const title = type === "all" ? (op.locked ? "전체 잠금" : "전체 해제")
     : type === "lock" ? lockActionLabel(op.slot) : titles[type];
   const closing = type === "loss" && status === "RESOLVED";
   const optional = (type === "loss" && !closing) || type === "lock";
   const noteLabel = type === "review" ? "처리 메모" : type === "answer" ? "답변 내용" :
-    type === "message" ? "메시지" : closing ? "종결 사유" : type === "loss" || (type === "lock" && op.slot.status !== "LOCKED") ? "메모 (선택)" : null;
+    type === "message" ? "메시지" : closing ? "종결 사유" : type === "loss" || (type === "lock" && !unlocking) ? "메모 (선택)" : null;
   return <Dialog title={title} wide busy={busy} onClose={close}>
     <form className="space-y-4 text-sm" onSubmit={async event => {
       event.preventDefault();
@@ -101,7 +111,11 @@ export function OperationDialog({ operation: op, close, done }: {
       }
       setBusy(true);
       try { done(await perform(op, data)); }
-      catch (err) { setError(errorMessage(err)); setBusy(false); }
+      catch (err) {
+        if (type === "release") setDoorChecked(false);
+        setError(errorMessage(err));
+        setBusy(false);
+      }
     }}>
       {type === "sync" && <p>학교의 최신 학적 정보로 전체 학생 정보를 갱신합니다.</p>}
       {type === "message" && <div className="space-y-2">
@@ -137,11 +151,16 @@ export function OperationDialog({ operation: op, close, done }: {
         ? <p>대여 가능한 칸을 모두 잠글까요? 대여 중인 칸은 반납 후 잠기며 기존 개별 잠금은 유지됩니다.</p>
         : <div className="space-y-3">
           <p>모든 칸의 잠금을 해제하고 반납 후 잠금 예약을 취소할까요?</p>
-          <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">고장이나 점검으로 따로 잠근 칸도 대여할 수 있게 됩니다. 잠가 둘 칸이 있다면 필요한 칸만 개별 해제하세요.</p>
+          <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">고장이나 점검으로 따로 잠근 칸도 잠금이 풀립니다. 관리 중인 칸은 별도로 관리 해제를 해야 합니다.</p>
         </div>)}
       {type === "release" && <div className="space-y-3 leading-relaxed">
-        <p><strong>{device(op.deviceId)}</strong> 칸의 관리를 끝내고 학생이 다시 이용할 수 있게 할까요?</p>
-        <p className="rounded-xl bg-amber-50 p-3 text-amber-900">해제해도 문은 움직이지 않습니다. 칸이 열려 있다면 먼저 강제 닫기로 닫아 주세요.</p>
+        <p><strong>{device(op.slot.deviceId)}</strong> 칸의 관리를 끝낼까요?</p>
+        <p className="rounded-xl bg-amber-50 p-3 text-amber-900">관리 해제는 문을 닫지 않습니다. 열려 있다면 취소하고 먼저 강제 닫기를 눌러 주세요.</p>
+        {isSlotLocked(op.slot) && <p>이 칸은 잠겨 있습니다. 학생이 이용하려면 잠금도 별도로 해제해 주세요.</p>}
+        <label className="flex min-h-11 items-center gap-2 font-semibold">
+          <input type="checkbox" className="size-5" required checked={doorChecked} disabled={busy}
+            onChange={event => setDoorChecked(event.target.checked)} />문이 닫힌 것을 확인했습니다.
+        </label>
       </div>}
       {(type === "open" || type === "close") && <div className="space-y-3 leading-relaxed">
         <p><strong>{device(op.deviceId)}</strong> 칸의 문을 지금 {type === "open" ? "열까요?" : "닫을까요?"}</p>
@@ -151,12 +170,13 @@ export function OperationDialog({ operation: op, close, done }: {
           ? "강제로 연 문은 자동으로 닫히지 않습니다. 확인 후 강제 닫기를 선택하세요."
           : "문에 손이나 물건이 끼지 않도록 주변을 확인한 후 닫아 주세요."}</p>
       </div>}
-      {type === "lock" && <p>{device(op.slot.deviceId)} 칸의 잠금을 {op.slot.status === "LOCKED" ? "해제" : "설정"}할까요?</p>}
+      {type === "lock" && <p>{device(op.slot.deviceId)} 칸의 잠금을 {unlocking ? "해제" : "설정"}할까요?</p>}
+      {type === "lock" && op.slot.managed && <p className="rounded-xl bg-violet-50 p-3 text-violet-900">잠금을 변경해도 관리 중 상태는 유지됩니다. 관리를 끝낼 때는 관리 해제를 따로 눌러 주세요.</p>}
       {type === "lock" && op.slot.status === "RENTED" && <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">
         대여 기록은 유지되며 지금부터 잠금을 해제할 때까지 학생이 반납할 수 없습니다. 열린 문을 닫으려면 강제 닫기를 선택하세요.
       </p>}
-      {type === "lock" && op.slot.status === "LOCKED" && op.slot.rentalStatus && <p>대여는 유지되고 학생이 다시 반납할 수 있습니다.</p>}
-      {type === "lock" && op.slot.status !== "LOCKED" &&
+      {type === "lock" && unlocking && op.slot.rentalStatus && !op.slot.managed && <p>대여는 유지되고 학생이 다시 반납할 수 있습니다.</p>}
+      {type === "lock" && !unlocking &&
         <label className="block">잠금 사유<select name="reason" className="control mt-2">
           {Object.entries(lockReasons).filter(([k]) => k !== "ALL_LOCKED").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select></label>}
