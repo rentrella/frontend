@@ -21,7 +21,8 @@ export type Operation =
   | { type: "message"; userId?: number; text?: string }
   | { type: "ban"; userId?: number }
   | { type: "all"; locked: boolean }
-  | { type: "open" | "close" | "release" | "lock"; slot: Slot }
+  | { type: "open" | "close" | "release"; deviceId: number }
+  | { type: "lock"; slot: Slot }
   | { type: "review" | "remind"; item: Late }
   | { type: "answer" | "complete"; item: Inquiry }
   | { type: "loss"; item: LossReport };
@@ -31,6 +32,10 @@ const titles = {
   open: "우산 칸 강제 열기", close: "우산 칸 강제 닫기", release: "관리 해제",
   review: "연체 처리 기록", remind: "반납 알림 전송", answer: "문의 답변", complete: "문의 완료", loss: "분실 신고 처리",
 };
+
+export function lockActionLabel(slot: Slot) {
+  return slot.status === "LOCKED" ? "잠금 해제" : slot.status === "RENTED" ? "즉시 잠금" : "잠금";
+}
 
 async function perform(op: Operation, data: FormData) {
   const value = (key: string) => String(data.get(key) ?? "").trim();
@@ -46,16 +51,20 @@ async function perform(op: Operation, data: FormData) {
     case "all":
       await api("admin/lock/all", "PATCH", { locked: op.locked });
       return op.locked ? "전체 잠금 적용 (대여 중인 칸은 반납 후 잠금)" : "전체 잠금 및 반납 후 잠금 예약 해제";
-    case "open": await api("admin/open", "PATCH", { deviceId: op.slot.deviceId }); break;
-    case "close": await api("admin/close", "PATCH", { deviceId: op.slot.deviceId }); break;
-    case "release": await api("admin/release", "PATCH", { deviceId: op.slot.deviceId }); break;
+    case "open":
+    case "close":
+      await api(`admin/${op.type}`, "PATCH", { deviceId: op.deviceId });
+      return `${device(op.deviceId)} ${op.type === "open" ? "열기" : "닫기"} 요청을 보냈습니다.`;
+    case "release":
+      await api("admin/release", "PATCH", { deviceId: op.deviceId });
+      return `${device(op.deviceId)} 관리를 해제했습니다.`;
     case "lock":
       if (op.slot.status === "LOCKED") {
         await api("admin/lock/umbrella", "PATCH", { deviceId: op.slot.deviceId, locked: false });
       } else {
         await api(`umbrella/slots/${op.slot.deviceId}/lock`, "POST", { reason: value("reason"), note });
       }
-      return device(op.slot.deviceId) + (op.slot.status === "LOCKED" ? " 잠금 해제" : " 잠금");
+      return device(op.slot.deviceId) + " " + lockActionLabel(op.slot);
     case "remind": await api(`admin/rentals/${op.item.rentalId}/remind`, "POST"); break;
     case "review": await api(`admin/rentals/${op.item.rentalId}/overdue`, "PATCH", { note }); break;
     case "answer": await api(`admin/inquiry/${op.item.id}/answer`, "PUT", { content: note }); break;
@@ -77,7 +86,7 @@ export function OperationDialog({ operation: op, close, done }: {
   const recipient = recipients.data?.find(student => student.userId === recipientId);
   const canSend = type !== "message" || (!!recipient && !recipients.error);
   const title = type === "all" ? (op.locked ? "전체 잠금" : "전체 해제")
-    : type === "lock" ? (op.slot.status === "LOCKED" ? "잠금 해제" : "잠금") : titles[type];
+    : type === "lock" ? lockActionLabel(op.slot) : titles[type];
   const closing = type === "loss" && status === "RESOLVED";
   const optional = (type === "loss" && !closing) || type === "lock";
   const noteLabel = type === "review" ? "처리 메모" : type === "answer" ? "답변 내용" :
@@ -130,13 +139,23 @@ export function OperationDialog({ operation: op, close, done }: {
           <p>모든 칸의 잠금을 해제하고 반납 후 잠금 예약을 취소할까요?</p>
           <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">고장이나 점검으로 따로 잠근 칸도 대여할 수 있게 됩니다. 잠가 둘 칸이 있다면 필요한 칸만 개별 해제하세요.</p>
         </div>)}
-      {type === "open" && <p>{device(op.slot.deviceId)} 칸을 지금 열까요? 대여 중이거나 잠긴 칸도 열리며, 강제로 닫기 전까지 자동으로 닫히지 않습니다. 관리 해제를 하기 전까지 학생은 이 칸에서 대여·반납할 수 없습니다.</p>}
-      {type === "close" && <p>{device(op.slot.deviceId)} 칸을 지금 닫을까요? 대여 중이거나 잠긴 칸도 닫히며, 대여 상태는 바뀌지 않습니다. 관리 해제를 하기 전까지 학생은 이 칸에서 대여·반납할 수 없습니다.</p>}
-      {type === "release" && <div className="space-y-3">
-        <p>{device(op.slot.deviceId)} 칸의 관리를 끝내고 학생이 다시 이용할 수 있게 할까요?</p>
-        <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">해제해도 문은 움직이지 않습니다. 칸이 열려 있다면 먼저 강제 닫힘으로 닫아 주세요.</p>
+      {type === "release" && <div className="space-y-3 leading-relaxed">
+        <p><strong>{device(op.deviceId)}</strong> 칸의 관리를 끝내고 학생이 다시 이용할 수 있게 할까요?</p>
+        <p className="rounded-xl bg-amber-50 p-3 text-amber-900">해제해도 문은 움직이지 않습니다. 칸이 열려 있다면 먼저 강제 닫기로 닫아 주세요.</p>
+      </div>}
+      {(type === "open" || type === "close") && <div className="space-y-3 leading-relaxed">
+        <p><strong>{device(op.deviceId)}</strong> 칸의 문을 지금 {type === "open" ? "열까요?" : "닫을까요?"}</p>
+        <p>학생의 대여 기록과 잠금 상태는 유지됩니다. 이 칸에서 대기 중인 명령은 취소됩니다.</p>
+        <p>관리 해제를 하기 전까지 학생은 이 칸에서 대여·반납할 수 없습니다.</p>
+        <p className="rounded-xl bg-amber-50 p-3 text-amber-900">{type === "open"
+          ? "강제로 연 문은 자동으로 닫히지 않습니다. 확인 후 강제 닫기를 선택하세요."
+          : "문에 손이나 물건이 끼지 않도록 주변을 확인한 후 닫아 주세요."}</p>
       </div>}
       {type === "lock" && <p>{device(op.slot.deviceId)} 칸의 잠금을 {op.slot.status === "LOCKED" ? "해제" : "설정"}할까요?</p>}
+      {type === "lock" && op.slot.status === "RENTED" && <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">
+        대여 기록은 유지되며 지금부터 잠금을 해제할 때까지 학생이 반납할 수 없습니다. 열린 문을 닫으려면 강제 닫기를 선택하세요.
+      </p>}
+      {type === "lock" && op.slot.status === "LOCKED" && op.slot.rentalStatus && <p>대여는 유지되고 학생이 다시 반납할 수 있습니다.</p>}
       {type === "lock" && op.slot.status !== "LOCKED" &&
         <label className="block">잠금 사유<select name="reason" className="control mt-2">
           {Object.entries(lockReasons).filter(([k]) => k !== "ALL_LOCKED").map(([k, v]) => <option key={k} value={k}>{v}</option>)}

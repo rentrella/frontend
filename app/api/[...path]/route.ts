@@ -9,7 +9,7 @@ const endpoints = {
     "auth/logout", "auth/reissue", "inquiry", "umbrella/rental", "umbrella/return",
     "umbrella/slots/:id/lock", "umbrella/loss-reports", "admin/message", "admin/rentals/:id/remind",
     "admin/students/sync"],
-  PATCH: ["profile/notifications", "alarm/:id/read", "alarm/read", "admin/lock/all", "admin/close", "admin/release",
+  PATCH: ["profile/notifications", "alarm/:id/read", "alarm/read", "admin/lock/all", "admin/release",
     "admin/inquiry/complete", "admin/rentals/:id/overdue", "admin/umbrella/loss-reports/:id"],
   PUT: ["admin/inquiry/:id/answer"],
   DELETE: ["alarm/read", "alarm/push-tokens", "auth/account"],

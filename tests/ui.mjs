@@ -172,18 +172,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.equal(await header.getByRole("link", { name: "마이페이지로 이동" }).count(), 1);
     assert.equal(await header.getByRole("button", { name: "로그아웃" }).count(), 0);
     assert.ok(await inventory.evaluate(el => el.getBoundingClientRect().top >= innerHeight - 2));
-    await page.mouse.move(450, 350);
-    await page.mouse.wheel(0, 32);
-    await page.waitForFunction(() => document.querySelector(".standard-sections").dataset.screen === "1");
-    await page.waitForFunction(() => document.querySelector(".standard-stage-track").getAnimations()
-      .some(animation => animation.transitionProperty === "transform"));
-    await page.waitForFunction(() => Math.abs(document.querySelector(".standard-inventory").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
-    await page.waitForFunction(() => document.querySelector(".standard-inventory").getBoundingClientRect().bottom >= innerHeight - 2);
-    assert.equal(await header.evaluate(el => el.getBoundingClientRect().top), headerTop);
-    await snapshot("standard-inventory");
-    const dots = page.getByRole("navigation", { name: "학생 메인 화면 전환" });
-    assert.equal(await dots.getByRole("button").count(), 2);
-    assert.equal(await button("우산 목록 보기", dots).getAttribute("aria-current"), "page");
+    // The weather selector is only rendered on the first screen.
     const weatherPreview = page.getByRole("group", { name: "테스트 날씨" });
     for (const [label, kind] of [["맑음", "sunny"], ["흐림", "cloudy"], ["비", "rain"], ["눈", "snow"]]) {
       await button(label, weatherPreview).click();
@@ -202,6 +191,18 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       }
     }
     await button("실제", weatherPreview).click();
+    await page.mouse.move(450, 350);
+    await page.mouse.wheel(0, 32);
+    await page.waitForFunction(() => document.querySelector(".standard-sections").dataset.screen === "1");
+    await page.waitForFunction(() => document.querySelector(".standard-stage-track").getAnimations()
+      .some(animation => animation.transitionProperty === "transform"));
+    await page.waitForFunction(() => Math.abs(document.querySelector(".standard-inventory").getBoundingClientRect().top - document.querySelector(".student-compact-header").getBoundingClientRect().bottom) <= 3);
+    await page.waitForFunction(() => document.querySelector(".standard-inventory").getBoundingClientRect().bottom >= innerHeight - 2);
+    assert.equal(await header.evaluate(el => el.getBoundingClientRect().top), headerTop);
+    await snapshot("standard-inventory");
+    const dots = page.getByRole("navigation", { name: "학생 메인 화면 전환" });
+    assert.equal(await dots.getByRole("button").count(), 2);
+    assert.equal(await button("우산 목록 보기", dots).getAttribute("aria-current"), "page");
     await page.mouse.wheel(0, 120);
     assert.equal(await page.locator(".standard-sections").getAttribute("data-screen"), "1");
     assert.ok(await inventory.evaluate(el => el.scrollHeight <= el.clientHeight + 1));
@@ -232,12 +233,18 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("취소", modal).click();
     assert.equal(await inventory.getByRole("button", { name: "고장·빈 칸 신고" }).count(), 0);
     await page.setViewportSize({ width: 390, height: 844 });
+    const scrollable = await inventory.evaluate(el => el.scrollHeight > el.clientHeight + 1);
     await inventory.evaluate(target => {
       const start = new Touch({ identifier: 1, target, clientX: 190, clientY: 260 });
       const end = new Touch({ identifier: 1, target, clientX: 190, clientY: 400 });
       target.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [start] }));
       target.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [end] }));
     });
+    if (scrollable) {
+      // A scrollable list consumes the gesture. Use the screen selector to leave it.
+      assert.equal(await page.locator(".standard-sections").getAttribute("data-screen"), "1");
+      await button("대여 현황", dots).click();
+    }
     await page.waitForFunction(() => document.querySelector(".standard-sections").dataset.screen === "0" &&
       document.querySelector(".standard-stage-track").getAnimations().some(animation => animation.transitionProperty === "transform"));
     await page.setViewportSize({ width: 1440, height: 1024 });
@@ -589,24 +596,55 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("잠금 해제", modal).click();
     await firstSlot.getByText("대여 가능합니다.").waitFor();
     await lockCount(0);
-    // 대여 중인 칸도 강제로 열고 닫을 수 있어야 한다.
     const rentedSlot = page.getByRole("article").filter({ hasText: "우산 #03" });
-    await button("강제 열림", rentedSlot).click();
-    await confirmOperation("우산 칸 강제 열기");
-    await button("강제 닫힘", rentedSlot).click();
-    await confirmOperation("우산 칸 강제 닫기");
-    // 관리 중인 칸은 잠김과 따로 세고, 관리 해제를 해야 원래 상태로 돌아온다.
+    async function moveDoor(scope, opening, id = 3) {
+      const label = opening ? "열기" : "닫기";
+      const path = opening ? "/api/admin/open" : "/api/admin/close";
+      await button(opening ? "강제 열기" : "강제 닫기", scope).click();
+      await modal.getByText(`우산 #0${id}`, { exact: true }).waitFor();
+      await modal.getByText(/대여 기록과 잠금 상태는 유지/).waitFor();
+      const request = page.waitForRequest(req => req.method() === "PATCH" && req.url().endsWith(path));
+      await button("우산 칸 강제 " + label, modal).click();
+      assert.deepEqual((await request).postDataJSON(), { deviceId: id });
+      await modal.waitFor({ state: "hidden" });
+      await page.getByText(`우산 #0${id} ` + label + " 요청을 보냈습니다.").first().waitFor();
+    }
+    async function release(scope, id = 3) {
+      await button("관리 해제", scope).click();
+      await button("관리 해제", modal).click();
+      await modal.waitFor({ state: "hidden" });
+      await page.getByText(`우산 #0${id} 관리를 해제했습니다.`).first().waitFor();
+      await button("관리 해제", scope).waitFor({ state: "detached" });
+    }
+    await snapshot("admin-rented-unlocked");
+    await moveDoor(rentedSlot, true);
+    // 강제로 열거나 닫은 칸은 관리 중이 되고, 관리 해제를 해야 다시 잠그거나 이용할 수 있다.
     await rentedSlot.getByText("관리 중 · 대여 중").waitFor();
-    await button("강제 열림", firstSlot).click();
-    await confirmOperation("우산 칸 강제 열기");
+    await moveDoor(firstSlot, true, 1);
     await lockPanel.getByText("관리 중 1칸", { exact: true }).waitFor();
     await lockCount(0);
     await snapshot("admin-managed");
-    for (const slot of [firstSlot, rentedSlot]) {
-      await button("관리 해제", slot).click();
-      await confirmOperation("관리 해제");
-    }
+    await release(firstSlot, 1);
     await firstSlot.getByText("대여 가능합니다.").waitFor();
+    await release(rentedSlot);
+    await button("즉시 잠금", rentedSlot).click();
+    await modal.getByText(/학생이 반납할 수 없습니다/).waitFor();
+    await modal.getByLabel("잠금 사유").selectOption("MAINTENANCE");
+    await modal.getByRole("textbox").fill("안전 점검");
+    const lockRequest = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/api/umbrella/slots/3/lock"));
+    await button("즉시 잠금", modal).click();
+    assert.deepEqual((await lockRequest).postDataJSON(), { reason: "MAINTENANCE", note: "안전 점검" });
+    await rentedSlot.getByText("대여 중 · 잠김 · 점검 중").waitFor();
+    await lockPanel.getByText("잠김 1칸 (대여 중 1칸 포함)").waitFor();
+    await firstSlot.getByText("대여 가능합니다.").waitFor();
+    await moveDoor(rentedSlot, false);
+    await release(rentedSlot);
+    await button("새로고침").click();
+    await button("잠금 해제", rentedSlot).waitFor();
+    await snapshot("admin-door-controls");
+    await button("잠금 해제", rentedSlot).click();
+    await button("잠금 해제", modal).click();
+    await rentedSlot.getByText("대여 중", { exact: true }).waitFor();
     await rentedSlot.getByText("반납 기한이 지났습니다.").waitFor();
     await applyBulkLock(true);
     await button("잠금 해제", firstSlot).waitFor();
@@ -621,7 +659,17 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await lockCount(0);
     await snapshot("mobile-dashboard");
     await button("대여 학생").click();
+    await page.getByRole("group", { name: "우산 #03 문 제어" }).scrollIntoViewIfNeeded();
     await snapshot("mobile-students");
+    const activeRental = page.getByRole("row").filter({ has: page.getByRole("group", { name: "우산 #03 문 제어" }) });
+    await button("즉시 잠금", activeRental).click();
+    await button("즉시 잠금", modal).click();
+    await button("잠금 해제", activeRental).waitFor();
+    await moveDoor(page.getByRole("group", { name: "우산 #03 문 제어" }), false);
+    await release(activeRental);
+    await button("잠금 해제", activeRental).click();
+    await button("잠금 해제", modal).click();
+    await button("즉시 잠금", activeRental).waitFor();
     await button("학생 정보 동기화").click();
     await button("학생 정보 동기화", modal).click();
     await page.getByText("학생 2명의 정보를 동기화했습니다.").waitFor();
@@ -705,8 +753,21 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("대여하기", modal).click();
     await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
     await page.getByText("남은 기간", { exact: true }).first().waitFor();
+    const setSlotLock = locked => page.request.patch(origin + "/api/admin/lock/umbrella", { data: { deviceId: 1, locked } });
+    assert.ok((await setSlotLock(true)).ok());
+    await page.clock.fastForward(10_001);
+    await button("관리자 잠금 중").waitFor();
+    await page.reload();
+    await button("관리자 잠금 중").waitFor();
+    assert.ok(await button("관리자 잠금 중").isDisabled());
+    assert.ok(await button("우산 #01 반납하기").isDisabled());
+    await snapshot("mobile-student-locked");
+    assert.equal((await page.request.post(origin + "/api/umbrella/return", { data: { deviceId: 1 } })).status(), 409);
     await link("마이페이지로 이동").click();
     await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
+    assert.ok(await button("관리자 잠금 중").isDisabled());
+    assert.ok((await setSlotLock(false)).ok());
+    await page.clock.fastForward(10_001);
     await button("반납하기").click();
     await button("반납하기", modal).click();
     await page.getByRole("heading", { name: "우산 대여가 가능해요!" }).waitFor();

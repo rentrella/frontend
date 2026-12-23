@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
+import { lockedReturnMessage, returnBlocked } from "../lib/models";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { alertAge, loadAlerts, loadMain, loadProfile, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
@@ -67,6 +68,18 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   }
   const rental = data && !account && slots.data
     ? { ...data.rental, availableCount: slots.data.availableCount } : data?.rental;
+  const reloadRental = rentalResource.reload;
+  useEffect(() => {
+    if (!rental?.hasRental) return;
+    // Only an active borrower needs frequent updates about an admin lock on their slot.
+    const refresh = () => { if (!document.hidden) void reloadRental(); };
+    const timer = window.setInterval(refresh, 10_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [rental?.hasRental, reloadRental]);
   const [action, setAction] = useState<Action | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +99,10 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
   async function submit(path: string, method: "POST" | "PATCH", body: unknown, success: string) {
     if (busy) return;
+    if (path === "umbrella/return" && rental && returnBlocked(rental)) {
+      setFailure(lockedReturnMessage);
+      return;
+    }
     setBusy(true);
     setReturning(path === "umbrella/return");
     setMessage("");
