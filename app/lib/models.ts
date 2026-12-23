@@ -12,6 +12,13 @@ export type Rental = {
   totalCount: number; availableCount: number;
 };
 
+// rental.locked is the student's account restriction, which must still allow returns.
+export function returnBlocked(rental: Rental) {
+  return rental.hasRental && rental.unavailableReason === "SLOT_LOCKED";
+}
+
+export const lockedReturnMessage = "관리자가 칸을 잠갔어요. 반납하려면 관리자에게 문의해 주세요.";
+
 export const lockReasons = {
   BROKEN: "우산 파손", NO_UMBRELLA: "우산 없음", MAINTENANCE: "점검 중",
   ALL_LOCKED: "전체 잠금", ETC: "기타",
@@ -42,6 +49,7 @@ export function slotMessage(slot: Slot) {
 export type Alarm = {
   id: number; type: string; message: string; createdAt: string; read: boolean;
   inquiryId?: number;
+  localKey?: string; reportId?: number;
   deviceId?: number; rentedAt?: string; dueAt?: string; returnedAt?: string;
 };
 

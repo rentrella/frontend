@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
+import { lockedReturnMessage, returnBlocked } from "../lib/models";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
-import { alertAge, loadAlerts, loadMain, loadProfile, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
+import { alertAge, loadAlerts, loadMain, loadProfile, loadReports, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
 import type { AccountTab } from "./Account";
 import WebPush from "./WebPush";
+import { useLocalAlerts } from "./use-local-alerts";
+import { dueReminder } from "./local-alert-rules";
+import { notify } from "../Toast";
 import type { Action } from "./Actions";
 import type { InventorySummary, RentalSeed } from "./home-server";
 import "./student-scene.css";
@@ -44,7 +48,39 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     : undefined;
   const slots = useResource(loadSlots, studentAge, !account, studentAge);
   const alerts = useResource(loadAlerts, alertAge, true, alertAge);
-  const unreadAlerts = alerts.data?.some(alert => !alert.read) ?? false;
+  const reports = useResource(loadReports, studentAge, !!profileResource.data, studentAge);
+  const localAlerts = useLocalAlerts(profileResource.data?.email ?? "");
+  const [now, setNow] = useState(() => Date.now());
+  const hasRental = !!rentalResource.data?.rental.hasRental;
+  useEffect(() => {
+    if (!hasRental) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [hasRental]);
+  const reminder = dueReminder(rentalResource.data?.rental, now);
+  const reminderUnread = !!reminder && !localAlerts.state.read.includes(reminder.key) && !localAlerts.state.deleted.includes(reminder.key);
+  useEffect(() => {
+    if (!reminder?.key || !reminderUnread || !profileResource.data?.notificationsEnabled) return;
+    try {
+      const key = "rentrella-reminder-shown:" + profileResource.data.email + ":" + reminder.key;
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+      notify("우산 반납 기한이 24시간 이내로 남았습니다.");
+    } catch { /* Storage may be unavailable. */ }
+  }, [reminder?.key, reminderUnread, profileResource.data]);
+  const resolvedUnread = reports.data?.some(report => report.resolvedAt &&
+    !localAlerts.state.read.includes("report-resolved:" + report.id) &&
+    !localAlerts.state.deleted.includes("report-resolved:" + report.id)) ?? false;
+  const unreadAlerts = (alerts.data?.some(alert => !alert.read) ?? false) || resolvedUnread || reminderUnread;
+  const seenReports = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (!reports.data || !profileResource.data) return;
+    const resolved = reports.data.filter(report => report.resolvedAt);
+    const previous = seenReports.current;
+    seenReports.current = new Set(resolved.map(report => report.id));
+    if (previous && profileResource.data.notificationsEnabled &&
+      resolved.some(report => !previous.has(report.id))) notify("분실 신고 처리 결과가 등록되었습니다.");
+  }, [reports.data, profileResource.data]);
   const hasData = data !== undefined;
   useEffect(() => {
     if (!hasData) return;
@@ -67,6 +103,18 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   }
   const rental = data && !account && slots.data
     ? { ...data.rental, availableCount: slots.data.availableCount } : data?.rental;
+  const reloadRental = rentalResource.reload;
+  useEffect(() => {
+    if (!rental?.hasRental) return;
+    // Only an active borrower needs frequent updates about an admin lock on their slot.
+    const refresh = () => { if (!document.hidden) void reloadRental(); };
+    const timer = window.setInterval(refresh, 10_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [rental?.hasRental, reloadRental]);
   const [action, setAction] = useState<Action | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +134,10 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
   async function submit(path: string, method: "POST" | "PATCH", body: unknown, success: string) {
     if (busy) return;
+    if (path === "umbrella/return" && rental && returnBlocked(rental)) {
+      setFailure(lockedReturnMessage);
+      return;
+    }
     setBusy(true);
     setReturning(path === "umbrella/return");
     setMessage("");
@@ -155,7 +207,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {data && <>
       {message && <Notice>{message}</Notice>}
       {account && !action && failure && <Notice error>{failure}</Notice>}
-      {account && data.profile ? <Account tab={tab} alerts={alerts} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
+      {account && data.profile ? <Account tab={tab} alerts={alerts} reports={reports.data} now={now} profile={data.profile} rental={data.rental} open={open} clearMessage={() => setMessage("")}
         notificationsBusy={busy} setNotifications={enabled => {
           if (enabled) {
             sessionStorage.removeItem("rentrella-push-dismissed");
