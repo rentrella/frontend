@@ -231,7 +231,7 @@ export default function AdminDashboard() {
           <span className="shrink-0 rounded-full bg-[#e0f2fe] px-5 py-2.5 text-[13px] font-semibold text-[#1e88e5]">응답</span>
         </button>
         <button className={card + " flex items-start justify-between gap-3 text-left"} onClick={() => open({ type: "message" })}>
-          <span><strong className="text-xl">수동 메시지 전송</strong><span className="mt-2 block text-[13px]">지정 학생에게 반납 요청 발송</span></span>
+          <span><strong className="text-xl">수동 메시지 전송</strong><span className="mt-2 block text-[13px]">학번과 이름으로 받는 학생 선택</span></span>
           <span className="shrink-0 rounded-full bg-[#38bdf8] px-5 py-4 text-[13px] font-bold text-white">전송</span>
         </button>
       </section>}

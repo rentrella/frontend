@@ -156,6 +156,11 @@ const backend = createServer(async (req, res) => {
     inquiry.completed = true;
     return send({ status: "success" });
   }
+  if (path === "/admin/students" && req.method === "GET") return send([
+    { userId: 27, studentNumber: "1203", name: "김하늘", registered: true },
+    { userId: 1, studentNumber: "2112", name: student.name, registered: true },
+    { userId: 42, studentNumber: "3104", name: "김하늘", registered: false },
+  ]);
   if (path === "/admin/students/sync") return send({ syncedCount: 2 });
   if (path === "/admin/message" || path === "/admin/rentals/2/remind") return send(null, 202);
   if (path === "/admin/lock/umbrella") {
@@ -267,6 +272,7 @@ try {
   assert.equal((await check("GET", "umbrella/me", 200)).hasRental, false);
   await check("POST", "umbrella/slots/2/lock", 403, { reason: "BROKEN" });
   await check("GET", "admin/umbrella/loss-reports", 403);
+  await check("GET", "admin/students", 403);
   await check("POST", "inquiry", 200, { content: "test" });
   await check("PATCH", "profile/notifications", 200, { enabled: true });
   await check("POST", "alarm/push-tokens", 204, { token: "test-push-token" });
@@ -284,6 +290,8 @@ try {
   assert.equal((await check("GET", "profile", 200)).role, "ADMIN");
   for (const path of ["umbrella", "umbrella/events", "rentals/overdue", "inquiry", "umbrella/loss-reports"]) await check("GET", "admin/" + path, 200);
   await check("POST", "admin/students", 200, null, "admin/students/sync");
+  const recipients = await check("GET", "admin/students", 200);
+  assert.deepEqual(recipients[0], { userId: 27, studentNumber: "1203", name: "김하늘", registered: true });
   assert.equal((await check("POST", "admin/students/sync", 200)).syncedCount, 2);
   await check("PATCH", "admin/open?deviceId=2", 200, null, "admin/open");
   assert.deepEqual(last.body, { deviceId: 2 });

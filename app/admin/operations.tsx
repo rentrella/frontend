@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
+import { useResource } from "../lib/use-resource";
+import { loadMessageRecipients } from "./admin-data";
 import { device, lockReasons, lossStatus, type Inquiry, type LossReport, type Slot } from "../lib/models";
 import { Dialog } from "../ui";
 import InquiryThread from "../InquiryThread";
@@ -68,6 +70,10 @@ export function OperationDialog({ operation: op, close, done }: {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("IN_PROGRESS");
   const { type } = op;
+  const recipients = useResource(loadMessageRecipients, 0, type === "message");
+  const [recipientId, setRecipientId] = useState(type === "message" ? op.userId : undefined);
+  const recipient = recipients.data?.find(student => student.userId === recipientId);
+  const canSend = type !== "message" || (!!recipient && !recipients.error);
   const title = type === "all" ? (op.locked ? "전체 잠금" : "전체 해제")
     : type === "lock" ? (op.slot.status === "LOCKED" ? "잠금 해제" : "잠금") : titles[type];
   const closing = type === "loss" && status === "RESOLVED";
@@ -77,7 +83,7 @@ export function OperationDialog({ operation: op, close, done }: {
   return <Dialog title={title} wide busy={busy} onClose={close}>
     <form className="space-y-4 text-sm" onSubmit={async event => {
       event.preventDefault();
-      if (busy) return;
+      if (busy || !canSend) return;
       const data = new FormData(event.currentTarget);
       if (noteLabel && !optional && !String(data.get("note") || "").trim()) {
         setError(closing ? "종결 사유를 입력해 주세요." : "내용을 입력해 주세요."); return;
@@ -87,7 +93,28 @@ export function OperationDialog({ operation: op, close, done }: {
       catch (err) { setError(errorMessage(err)); setBusy(false); }
     }}>
       {type === "sync" && <p>학교의 최신 학적 정보로 전체 학생 정보를 갱신합니다.</p>}
-      {(type === "message" || type === "ban") &&
+      {type === "message" && <div className="space-y-2">
+        <label className="block font-semibold" htmlFor="message-recipient">받는 학생</label>
+        <select id="message-recipient" name="userId" required
+          className="control disabled:bg-slate-50 disabled:text-slate-500"
+          disabled={busy || !!recipients.error || !recipients.data?.length}
+          value={recipient?.userId ?? ""}
+          onChange={event => { setRecipientId(Number(event.target.value)); setError(""); }}>
+          <option value="" disabled>{recipients.error ? "학생 목록을 불러오지 못했어요"
+            : !recipients.data ? "학생 목록을 불러오는 중…"
+            : !recipients.data.length ? "등록된 학생이 없어요" : "학번 · 이름 선택"}</option>
+          {recipients.data?.map(student => <option key={student.userId} value={student.userId}>
+            {student.studentNumber || "학번 미등록"} · {student.name}{student.registered === false ? " (미가입)" : ""}
+          </option>)}
+        </select>
+        {recipients.error || recipients.data?.length === 0 ? <div className="flex items-center justify-between gap-2 text-sm">
+          <p role="status">{recipients.error || "대여 학생 화면에서 학생 정보를 동기화해 주세요."}</p>
+          <button type="button" className="action-link shrink-0" onClick={recipients.reload}>다시 시도</button>
+        </div> : recipients.data && recipientId && !recipient
+          ? <p role="alert" className="text-amber-800">기존 수신자가 목록에 없습니다. 받는 학생을 다시 선택해 주세요.</p>
+          : null}
+      </div>}
+      {type === "ban" &&
         <label className="block">사용자 ID
           <input className="control mt-2" name="userId" type="number" min="1" required defaultValue={op.userId} />
         </label>}
@@ -129,7 +156,7 @@ export function OperationDialog({ operation: op, close, done }: {
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{error}</p>}
       <div className="grid grid-cols-2 gap-3">
         <button type="button" className="secondary" onClick={close} disabled={busy}>취소</button>
-        <button className="primary" disabled={busy}>{busy ? "처리 중…" : title}</button>
+        <button className="primary" disabled={busy || !canSend}>{busy ? "처리 중…" : title}</button>
       </div>
     </form>
   </Dialog>;
