@@ -19,7 +19,14 @@
 .account-section-body { min-height: 0; }
 .account-section-body { overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .account-empty { margin-top: 12px; padding: 16px; border-radius: 12px; background: #f4f7fb; color: #536278; font-size: .875rem; }
-.account-history-item { overflow-wrap: anywhere; border: 1px solid transparent; scroll-margin: 8px; }
+.account-history-item {
+  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+  border-radius: var(--r16);
+  background: #f0f2f5;
+  padding: var(--s16);
+  scroll-margin: 8px;
+}
 @media (prefers-reduced-motion: no-preference) {
   .account-history-item[data-highlight="true"] { animation: account-inquiry-highlight 850ms ease-out; }
   @keyframes account-inquiry-highlight {
