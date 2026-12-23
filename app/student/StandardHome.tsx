@@ -85,6 +85,12 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.defaultPrevented || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       if (document.querySelector("dialog[open]")) return;
+      const inventory = sceneRoot?.querySelector<HTMLElement>(".standard-inventory");
+      if (screen === 1 && inventory && event.target instanceof Node && inventory.contains(event.target)) {
+        const canScrollDown = inventory.scrollTop + inventory.clientHeight < inventory.scrollHeight - 1;
+        const canScrollUp = inventory.scrollTop > 1;
+        if (event.deltaY > 0 ? canScrollDown : canScrollUp) return;
+      }
       event.preventDefault();
       move(event.deltaY);
     };
@@ -98,6 +104,8 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
       const end = Array.from(event.changedTouches).find(touch => touch.identifier === start.identifier);
       if (!end) return;
       const distance = start.clientY - end.clientY;
+      const inventory = sceneRoot?.querySelector<HTMLElement>(".standard-inventory");
+      if (screen === 1 && inventory && inventory.scrollHeight > inventory.clientHeight + 1) return;
       if (Math.abs(distance) >= 32 && Math.abs(distance) > Math.abs(start.clientX - end.clientX)) move(distance);
     };
     const cancelTouch = () => { touchStart = undefined; };
@@ -240,7 +248,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
       <button type="button" aria-label="대여 현황" aria-current={screen === 0 ? "page" : undefined} onClick={event => navigateWithKeyboard(0, event.detail === 0)} />
       <button type="button" aria-label="우산 목록 보기" aria-current={screen === 1 ? "page" : undefined} onClick={event => navigateWithKeyboard(1, event.detail === 0)} />
     </nav>
-    {localPreview && <div className="standard-weather-preview" role="group" aria-label="테스트 날씨">
+    {localPreview && screen === 0 && <div className="standard-weather-preview" role="group" aria-label="테스트 날씨">
       <button type="button" aria-pressed={weatherOverride === null} onClick={() => setWeatherOverride(null)}>실제</button>
       {previewWeather.map(value => <button type="button" key={value} aria-pressed={weatherOverride === value}
         onClick={() => setWeatherOverride(value)}>{weatherLabels[value]}</button>)}
