@@ -10,6 +10,8 @@ import { notify } from "../Toast";
 import { useResource } from "../lib/use-resource";
 import { loadProfile, studentAge } from "../student/student-data";
 
+const requiredPolicies = ["terms", "privacy", "damage"] as const;
+
 const codeMinutes = Number(process.env.NEXT_PUBLIC_EMAIL_CODE_VALIDITY_MINUTES) || 3;
 
 function Countdown({ sentAt }: { sentAt: number }) {
@@ -34,8 +36,8 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [openPolicy, setOpenPolicy] = useState<SignupPolicy | null>(null);
-  const [agreements, setAgreements] = useState({ terms: false, privacy: false });
-  const agreed = agreements.terms && agreements.privacy;
+  const [agreements, setAgreements] = useState<Record<SignupPolicy, boolean>>({ terms: false, privacy: false, damage: false });
+  const agreed = requiredPolicies.every(policy => agreements[policy]);
   const [busy, setBusy] = useState<"send" | "submit" | null>(null);
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
@@ -110,7 +112,7 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           if (!validEmail || !sent || code.length !== 6 || !agreed) {
             setError(!validEmail ? "학교 이메일을 확인해 주세요."
               : !sent ? "이메일 인증번호를 받아 주세요."
-              : code.length !== 6 ? "인증코드 6자리를 입력해 주세요." : "서비스 이용약관과 개인정보 수집·이용에 각각 동의해 주세요.");
+              : code.length !== 6 ? "인증코드 6자리를 입력해 주세요." : "가입 필수 동의 항목 세 가지에 모두 동의해 주세요.");
             return;
           }
         } else if (!canReset) return;
@@ -135,10 +137,6 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           onBlur={() => setEmailBlurred(true)} error={emailMessage}
           hint={sent && <span className="text-[#16a34a]" role="status">✓ 인증번호를 보냈어요. 메일을 확인해 주세요.</span>} />
         {fromSettings && <Notice error>{profile.error}</Notice>}
-        {signup && <p className="-mt-4 text-xs leading-relaxed text-slate-600">
-          인증번호 발송에 학교 이메일을 사용합니다.{" "}
-          <button type="button" className="underline underline-offset-2" onClick={() => setOpenPolicy("privacy")}>개인정보 안내 보기</button>
-        </p>}
         <Field label="인증번호" placeholder="인증번호 6자리를 입력해 주세요" autoComplete="one-time-code"
           value={code} onChange={v => { setCode(v); setError(""); }} disabled={!sent || !!busy}
           suffix={sent && <Countdown key={sentAt} sentAt={sentAt} />}
@@ -174,7 +172,7 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           autoComplete="new-password" placeholder="비밀번호를 다시 입력해 주세요" />
         {signup && <fieldset className="space-y-3 rounded-xl border border-gray-200 p-4 text-sm">
           <legend className="px-1 font-semibold">가입 필수 동의</legend>
-          {(["terms", "privacy"] as const).map(policy => <div key={policy} className="flex items-start gap-2.5">
+          {requiredPolicies.map(policy => <div key={policy} className="flex items-start gap-2.5">
             <input aria-label={signupPolicies[policy].label} type="checkbox" checked={agreements[policy]}
               onChange={() => {
                 if (agreements[policy]) setAgreements(previous => ({ ...previous, [policy]: false }));
@@ -183,7 +181,6 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
             <button type="button" className="text-left font-medium underline-offset-4 hover:underline"
               onClick={() => setOpenPolicy(policy)}>{signupPolicies[policy].label}</button>
           </div>)}
-          <p className="text-slate-600">대여는 7일간 가능하며, 파손·분실 변상은 책임과 실제 손해를 확인한 뒤 판단합니다.</p>
         </fieldset>}
         {!invalidCode && !emailMessage && <Notice error>{error}</Notice>}
         <div className="auth-bottom">
