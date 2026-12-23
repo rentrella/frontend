@@ -49,6 +49,7 @@ export function slotMessage(slot: Slot) {
 export type Alarm = {
   id: number; type: string; message: string; createdAt: string; read: boolean;
   inquiryId?: number;
+  localKey?: string; reportId?: number;
   deviceId?: number; rentedAt?: string; dueAt?: string; returnedAt?: string;
 };
 
