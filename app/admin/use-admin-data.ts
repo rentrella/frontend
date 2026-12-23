@@ -17,9 +17,9 @@ export function useAdminData(tab: Tab) {
   const rentals = useResource(loadRentals, adminAge, authorized && (dashboard || tab === "대여 학생"), adminAge);
   const overdue = useResource(loadOverdue, adminAge, authorized && (dashboard || tab === "대여 학생"), adminAge);
   const slots = useResource(loadAdminSlots, adminAge, authorized && (dashboard || tab === "잠금 제어"), adminAge);
-  const inquiries = useResource(loadAdminInquiries, inboxAge, authorized && (dashboard || tab === "문의 관리"), inboxAge);
+  const inquiries = useResource(loadAdminInquiries, inboxAge, authorized, inboxAge);
   const events = useResource(loadEvents, adminAge, authorized && (dashboard || tab === "로그 확인"), adminAge);
-  const reports = useResource(loadAdminReports, inboxAge, authorized && (dashboard || tab === "분실 신고"), inboxAge);
+  const reports = useResource(loadAdminReports, inboxAge, authorized, inboxAge);
   const resources = { rentals, overdue, slots, inquiries, events, reports };
   const data: AdminData = {
     rentals: rentals.data ?? [], overdue: overdue.data ?? [], slots: slots.data ?? [],
@@ -27,9 +27,9 @@ export function useAdminData(tab: Tab) {
   };
   const ready = (key: Key) => resources[key].data !== undefined;
   const error = (key: Key) => resources[key].error;
-  const enabledKeys: Key[] = dashboard ? ["rentals", "overdue", "slots", "inquiries", "events", "reports"]
+  const enabledKeys: Key[] = dashboard ? ["rentals", "overdue", "slots", "events"]
     : tab === "대여 학생" ? ["rentals", "overdue"] : tab === "잠금 제어" ? ["slots"]
-    : tab === "로그 확인" ? ["events"] : tab === "문의 관리" ? ["inquiries"] : ["reports"];
-  const reload = () => Promise.all(enabledKeys.map(key => resources[key].reload()));
-  return { profile, alerts, authorized, data, ready, error, reload };
+    : tab === "로그 확인" ? ["events"] : [];
+  const reload = () => Promise.all([inquiries.reload(), reports.reload(), ...enabledKeys.map(key => resources[key].reload())]);
+  return { profile, alerts, authorized, data, ready, error, reload, reloadSlots: slots.reload };
 }

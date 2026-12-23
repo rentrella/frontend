@@ -163,7 +163,17 @@ const backend = createServer(async (req, res) => {
       lockReason: body.reason ?? null, lockNote: body.note ?? null });
     return send({ status: "success" });
   }
-  if (["/admin/lock/all", "/admin/lock/user", "/admin/open"].includes(path)) return send({ status: "success" });
+  if (path === "/admin/lock/all") {
+    if (typeof body.locked !== "boolean") return send({}, 400);
+    for (const slot of slots) {
+      // The slot API does not expose pending locks until the umbrella is returned.
+      if (slot.status === "RENTED") continue;
+      if (body.locked && slot.status === "AVAILABLE") Object.assign(slot, { status: "LOCKED", lockReason: "ALL_LOCKED" });
+      if (!body.locked) Object.assign(slot, { status: "AVAILABLE", lockReason: null, lockNote: null });
+    }
+    return send({ status: "success" });
+  }
+  if (["/admin/lock/user", "/admin/open"].includes(path)) return send({ status: "success" });
   return send({ msg: "Unexpected upstream request" }, 404);
 });
 backend.listen(0, "127.0.0.1");
@@ -286,7 +296,14 @@ try {
   assert.equal((await check("GET", "umbrella/slots", 200))[1].message, "점검 중");
   await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 2, locked: false });
   assert.equal(last.body.locked, false);
+  await check("PATCH", "admin/lock/all", 200, { locked: true });
+  const lockedSlots = await check("GET", "umbrella/slots", 200);
+  assert.equal(lockedSlots[2].status, "RENTED");
+  assert.equal(lockedSlots[3].lockReason, "BROKEN");
+  assert.equal(lockedSlots[0].lockReason, "ALL_LOCKED");
   await check("PATCH", "admin/lock/all", 200, { locked: false });
+  assert.equal((await check("GET", "umbrella/slots", 200)).some(slot => slot.status === "LOCKED"), false);
+  await check("POST", "umbrella/slots/4/lock", 200, { reason: "BROKEN", note: "손잡이 교체 중" });
   await check("PATCH", "admin/lock/user", 200, { userId: 1, endBanned: "2026-12-20" });
   assert.equal(last.body.endBanned, "2026-12-20");
   await check("POST", "admin/message", 202, { userId: 1, text: "test" });

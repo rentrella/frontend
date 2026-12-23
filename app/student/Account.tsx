@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { Bell, LockKeyhole, LogOut, UserRoundMinus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, Icon, Notice } from "../ui";
+import InquiryThread from "../InquiryThread";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
 import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, type Alarm, type Profile, type Rental } from "../lib/models";
@@ -272,10 +273,8 @@ function History({ alert }: { alert?: Alarm }) {
     <div className="space-y-3 text-sm whitespace-pre-wrap">
       {inquiries.data?.map(item => <article key={item.id} ref={item.id === selected ? selectedCard : undefined}
         data-highlight={item.id === selected}
-        className="account-history-item rounded-xl bg-slate-50 p-4">
-        <p className="caption">문의 · {dateTime(item.createdAt)} · {item.completed ? "완료" : item.answer ? "답변 등록" : "접수"}</p>
-        <p>{item.content}</p>
-        {item.answer && <p className="mt-3 border-t border-slate-200 pt-3">관리자 답변 · {item.answer}</p>}
+        className="account-history-item rounded-2xl bg-white p-4 ring-1 ring-inset ring-slate-200">
+        <InquiryThread item={item} />
       </article>)}
       {reports.data?.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
         <p className="caption">{device(item.deviceId)} · {lossCategories[item.category ?? "UMBRELLA"]} 분실 · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
