@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { Dialog, Notice } from "../ui";
 import { AuthPage, Field, schoolEmail } from "./AuthShell";
+import { signupPolicies, type SignupPolicy } from "./signup-policies";
 import { notify } from "../Toast";
 import { useResource } from "../lib/use-resource";
 import { loadProfile, studentAge } from "../student/student-data";
@@ -32,8 +33,9 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [privacy, setPrivacy] = useState(false);
-  const [agreed, setAgreed] = useState(false);
+  const [openPolicy, setOpenPolicy] = useState<SignupPolicy | null>(null);
+  const [agreements, setAgreements] = useState({ terms: false, privacy: false });
+  const agreed = agreements.terms && agreements.privacy;
   const [busy, setBusy] = useState<"send" | "submit" | null>(null);
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
@@ -108,7 +110,7 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           if (!validEmail || !sent || code.length !== 6 || !agreed) {
             setError(!validEmail ? "학교 이메일을 확인해 주세요."
               : !sent ? "이메일 인증번호를 받아 주세요."
-              : code.length !== 6 ? "인증코드 6자리를 입력해 주세요." : "개인정보 수집 및 이용에 동의해 주세요.");
+              : code.length !== 6 ? "인증코드 6자리를 입력해 주세요." : "서비스 이용약관과 개인정보 수집·이용에 각각 동의해 주세요.");
             return;
           }
         } else if (!canReset) return;
@@ -133,6 +135,10 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           onBlur={() => setEmailBlurred(true)} error={emailMessage}
           hint={sent && <span className="text-[#16a34a]" role="status">✓ 인증번호를 보냈어요. 메일을 확인해 주세요.</span>} />
         {fromSettings && <Notice error>{profile.error}</Notice>}
+        {signup && <p className="-mt-4 text-xs leading-relaxed text-slate-600">
+          인증번호 발송에 학교 이메일을 사용합니다.{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => setOpenPolicy("privacy")}>개인정보 안내 보기</button>
+        </p>}
         <Field label="인증번호" placeholder="인증번호 6자리를 입력해 주세요" autoComplete="one-time-code"
           value={code} onChange={v => { setCode(v); setError(""); }} disabled={!sent || !!busy}
           suffix={sent && <Countdown key={sentAt} sentAt={sentAt} />}
@@ -166,11 +172,19 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           setSignupConfirmationError("");
         }} error={confirmationError}
           autoComplete="new-password" placeholder="비밀번호를 다시 입력해 주세요" />
-        {signup && <div className="flex items-center gap-2.5 text-[15px] leading-[21px] font-medium max-sm:rounded-xl max-sm:border max-sm:border-gray-200 max-sm:p-4">
-          <input aria-label="개인정보 수집 및 이용에 동의" type="checkbox" checked={agreed}
-            onChange={() => agreed ? setAgreed(false) : setPrivacy(true)} />
-          <button type="button" className="text-left hover:underline" onClick={() => setPrivacy(true)}>개인정보 수집 및 이용에 동의</button>
-        </div>}
+        {signup && <fieldset className="space-y-3 rounded-xl border border-gray-200 p-4 text-sm">
+          <legend className="px-1 font-semibold">가입 필수 동의</legend>
+          {(["terms", "privacy"] as const).map(policy => <div key={policy} className="flex items-start gap-2.5">
+            <input aria-label={signupPolicies[policy].label} type="checkbox" checked={agreements[policy]}
+              onChange={() => {
+                if (agreements[policy]) setAgreements(previous => ({ ...previous, [policy]: false }));
+                else setOpenPolicy(policy);
+              }} />
+            <button type="button" className="text-left font-medium underline-offset-4 hover:underline"
+              onClick={() => setOpenPolicy(policy)}>{signupPolicies[policy].label}</button>
+          </div>)}
+          <p className="text-slate-600">대여는 7일간 가능하며, 파손·분실 변상은 책임과 실제 손해를 확인한 뒤 판단합니다.</p>
+        </fieldset>}
         {!invalidCode && !emailMessage && <Notice error>{error}</Notice>}
         <div className="auth-bottom">
           <button className="primary auth-submit" disabled={!!busy || (!signup && !canReset)}>
@@ -182,69 +196,28 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
           </p>
         </div>
       </form>
-      {privacy && <Privacy onClose={() => setPrivacy(false)} onAgree={() => { setAgreed(true); setPrivacy(false); }} />}
+      {openPolicy && <PolicyDialog key={openPolicy} policy={openPolicy} onClose={() => setOpenPolicy(null)}
+        onAgree={() => {
+          setAgreements(previous => ({ ...previous, [openPolicy]: true }));
+          setOpenPolicy(null);
+          setError("");
+        }} />}
     </AuthPage>
   );
 }
 
-function Privacy({ onClose, onAgree }: { onClose: () => void; onAgree: () => void }) {
-  const [read, setRead] = useState(false);
-  const terms = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = terms.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => {
-      if (element.clientHeight > 0 && element.clientHeight >= element.scrollHeight) setRead(true);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return <Dialog wide title="개인정보 수집 및 이용 동의" onClose={onClose}>
-    <p className="mb-5 text-sm text-[#9aa8bc]">내용을 끝까지 확인해야 동의 버튼을 누를 수 있습니다.</p>
-    <div className="h-[309px] max-h-[45dvh] overflow-y-auto border-t border-[#eef3f9] px-3 py-3.5 text-sm leading-[1.6] text-gray-700"
-      tabIndex={0} ref={terms} onScroll={event => {
-        const element = event.currentTarget;
-        if (element.scrollTop + element.clientHeight >= element.scrollHeight - 8) setRead(true);
-      }}>
-      <p className="text-[15px] leading-[21px] font-bold text-[#111827]">1. 수집하는 개인정보 항목</p>
-      <p className="mt-2">
-        Rentrella는 회원가입 및 우산 대여 서비스 제공을 위해 학교 이메일,
-        비밀번호, 서비스 이용 기록, 우산 대여 및 반납 기록을 수집합니다.
-      </p>
-
-      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">2. 개인정보 수집 목적</p>
-      <p className="mt-2">
-        수집된 정보는 회원 식별, 학교 구성원 확인, 우산 대여 가능 여부 확인,
-        반납 관리, 연체 상태 안내, 문의 응대 목적으로만 사용됩니다.
-      </p>
-
-      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">3. 보관 및 이용 기간</p>
-      <p className="mt-2">
-        회원 정보는 서비스 이용 기간 동안 보관되며, 회원 탈퇴 또는 서비스
-        이용 종료 요청 시 지체 없이 삭제됩니다. 단, 대여 및 반납 기록은
-        분쟁 방지와 운영 기록 확인을 위해 필요한 기간 동안 보관될 수 있습니다.
-      </p>
-
-      <p className="mt-6 text-[15px] leading-[21px] font-bold text-[#111827]">4. 동의 거부 권리</p>
-      <p className="mt-2">
-        사용자는 개인정보 수집 및 이용에 동의하지 않을 수 있습니다. 다만,
-        필수 정보 수집에 동의하지 않을 경우 Rentrella 회원가입 및 우산 대여
-        서비스를 이용할 수 없습니다.
-      </p>
-
-      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">5. 개인정보 보호</p>
-      <p className="mt-2">
-        Rentrella는 수집된 개인정보가 외부에 임의로 공개되지 않도록 관리하며,
-        서비스 운영 목적 외의 용도로 사용하지 않습니다. 개인정보 접근은 서비스
-        운영에 필요한 범위로 제한됩니다.
-      </p>
-
-      <p className="mt-3.5 text-[15px] leading-[21px] font-bold text-[#111827]">6. 문의</p>
-      <p className="mt-2">
-        개인정보 처리와 관련된 문의는 서비스 내 문의하기 기능을 통해 접수할 수
-        있습니다. 접수된 문의는 확인 후 필요한 안내를 제공합니다.
-      </p>
+function PolicyDialog({ policy, onClose, onAgree }: {
+  policy: SignupPolicy; onClose: () => void; onAgree: () => void;
+}) {
+  const document = signupPolicies[policy];
+  return <Dialog wide title={document.title} onClose={onClose}>
+    <div className="max-h-[45dvh] space-y-4 overflow-y-auto border-t border-[#eef3f9] px-2 py-4 text-sm leading-relaxed text-slate-700"
+      tabIndex={0} role="region" aria-label={document.title + " 본문"}>
+      {document.sections.map(([title, body]) => <section key={title}>
+        <h3 className="font-bold text-slate-900">{title}</h3>
+        <p className="mt-1.5">{body}</p>
+      </section>)}
     </div>
-    <button className="primary mt-5 min-h-[54px] w-full text-[17px]" disabled={!read} onClick={onAgree}>확인했습니다</button>
+    <button type="button" className="primary mt-4 w-full" onClick={onAgree}>동의합니다</button>
   </Dialog>;
 }

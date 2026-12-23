@@ -96,9 +96,13 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       await page.getByLabel("비밀번호 확인", { exact: true }).fill("test123!");
     };
     await fillPassword();
+    await button("서비스 이용약관에 동의").click();
+    await modal.getByRole("heading", { name: "5. 파손·분실 시 변상 원칙" }).waitFor();
+    await button("동의합니다", modal).click();
+    await button("회원가입 하기").click();
+    await page.getByText("서비스 이용약관과 개인정보 수집·이용에 각각 동의해 주세요.").waitFor();
     await button("개인정보 수집 및 이용에 동의").click();
-    await modal.locator('[tabindex="0"]').press("End");
-    await button("확인했습니다", modal).click();
+    await button("동의합니다", modal).click();
     const code = page.getByLabel("인증번호", { exact: true });
     for (const [value, status, message] of [
       ["001111", 400, "인증코드가 올바르지 않거나 만료되었습니다."],
