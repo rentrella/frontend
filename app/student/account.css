@@ -37,8 +37,8 @@
 .account-rental-top h2 { margin-right: auto; font-weight: 750; }
 .account-rental-top .outline-action { display: grid; place-items: center; padding: 0; width: 32px; min-height: 32px; color: #b93529; }
 .account-badge { flex: none; border-radius: 999px; padding: 5px 11px; font-size: .78rem; font-weight: 750; color: #3267a6; background: #eaf4fc; }
-.account-rental[data-status="RENTING"] .account-badge { color: #287138; background: #e0f6e2; }
-.account-rental[data-status="OVERDUE"] .account-badge { color: #b53228; background: #fae5e2; }
+.account-rental[data-status="RENTING"] .account-badge { color: var(--rental-active-text); background: var(--rental-active-soft); }
+.account-rental[data-status="OVERDUE"] .account-badge { color: var(--rental-late-text); background: var(--rental-late-soft); }
 .account-rental[data-status="UNAVAILABLE"] .account-badge { color: #4f5d72; background: #e2e7ef; }
 .account-rental-summary { margin-top: 11px; align-items: center; }
 .account-rental-summary > span { width: 44px; height: 44px; border-radius: 11px; }

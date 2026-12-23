@@ -9,8 +9,8 @@ import LossReportButton from "./LossReportButton";
 const styles = {
   AVAILABLE: ["ready", "준비됨", "bg-[#5daeea]", "bg-[#ebf8ff] text-[#1678bf]"],
   UNAVAILABLE: ["unavailable", "대여불가", "bg-[#9aa8bc]", "bg-[#d9e1ec] text-[#535f70]"],
-  OVERDUE: ["overdue", "연체됨", "bg-[#dc2626]", "bg-red-100 text-red-600"],
-  RENTING: ["renting", "대여중", "bg-[#16a34a]", "bg-green-100 text-green-700"],
+  OVERDUE: ["overdue", "연체됨", "bg-[#dc2626]", "bg-[var(--rental-late-soft)] text-[var(--rental-late-text)]"],
+  RENTING: ["renting", "대여중", "bg-[#16a34a]", "bg-[var(--rental-active-soft)] text-[var(--rental-active-text)]"],
 };
 
 export function UmbrellaIcon({ status, large = false }: { status: Rental["status"]; large?: boolean }) {

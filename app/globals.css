@@ -209,13 +209,13 @@ body:has(dialog[open]) { overflow: hidden; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 :root {
-  --rental-active: #326b39;
-  --rental-active-text: #1cb454;
+  --rental-active: #16a34a;
+  --rental-active-text: #16a34a;
   --rental-active-soft: #d9f5e3;
   --rental-active-light: #bcebc1;
-  --rental-late: var(--r-1);
-  --rental-late-text: #e63535;
-  --rental-late-soft: #ffe1e4;
+  --rental-late: #dc2626;
+  --rental-late-text: #dc2626;
+  --rental-late-soft: #fee2e2;
   --time-start: var(--sub-d-4);
   --time-deadline: var(--p-mulk-1);
 }
@@ -224,8 +224,8 @@ body:has(dialog[open]) { overflow: hidden; }
 [data-rental-icon="OVERDUE"] { background-color: var(--rental-late); }
 [data-time-status="renting"] dd { color: var(--rental-active-text); }
 [data-time-status="overdue"] dd { color: var(--rental-late-text); }
-.standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active-light); }
-.standard-rental [data-time-status="overdue"] :is(dt, dd) { color: var(--r-3); }
+.standard-rental [data-time-status="renting"] :is(dt, dd) { color: var(--rental-active-text); }
+.standard-rental [data-time-status="overdue"] :is(dt, dd) { color: var(--rental-late-text); }
 [data-time-field="started"] :is(dt, dd) { color: var(--time-start); }
 [data-time-field="deadline"] :is(dt, dd) { color: var(--time-deadline); }
 [data-status="OVERDUE"] [data-time-field="deadline"] :is(dt, dd) { color: var(--rental-late-text); }
@@ -265,3 +265,13 @@ body:has(dialog[open]) { overflow: hidden; }
 .standard-rental[data-status="OVERDUE"] .standard-rental-return:not(:disabled),
 .standard-slot[data-status="OVERDUE"] .primary:not(:disabled),
 .account-rental[data-status="OVERDUE"] .account-return { background: var(--rental-late); color: white; }
+
+/* Active rental headings stay white on their colored surfaces. */
+.standard-sections .standard-rental[data-status="RENTING"] .standard-rental-summary h2 { color: white; }
+.account-page .account-rental[data-status="RENTING"] .account-rental-summary h3 { color: white; background: var(--rental-active); border-radius: 6px; padding: 2px 8px; width: fit-content; }
+
+/* Hero deadlines and countdowns stay white across weather themes. */
+.standard-sections .standard-rental .standard-rental-details [data-time-status] :is(dt, dd),
+.standard-sections .standard-rental .standard-rental-details [data-time-field="deadline"] :is(dt, dd) { color: white; }
+.standard-sections .standard-rental[data-status="OVERDUE"] .standard-rental-summary h2 { color: white; }
+.account-page .account-rental[data-status="OVERDUE"] .account-rental-summary h3 { color: white; background: var(--rental-late); border-radius: 6px; padding: 2px 8px; width: fit-content; }
