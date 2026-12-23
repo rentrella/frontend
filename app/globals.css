@@ -275,3 +275,23 @@ body:has(dialog[open]) { overflow: hidden; }
 .standard-sections .standard-rental .standard-rental-details [data-time-field="deadline"] :is(dt, dd) { color: white; }
 .standard-sections .standard-rental[data-status="OVERDUE"] .standard-rental-summary h2 { color: white; }
 .account-page .account-rental[data-status="OVERDUE"] .account-rental-summary h3 { color: var(--rental-late-text); }
+
+/* Flat surfaces throughout the interface. Scene artwork uses CSS shapes,
+   including shadows as drawing primitives, and is kept intact. */
+*:not(:where(.student-scene *, .standard-sections *, input:-webkit-autofill)),
+*:not(:where(.student-scene *, .standard-sections *))::before,
+*:not(:where(.student-scene *, .standard-sections *))::after,
+:is(.standard-slot, .standard-slot *, .standard-rental, .standard-rental *,
+    .standard-screen-dots, .standard-weather-preview, .reference-sun) {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+*:not(:where(.student-scene *, .standard-sections *)) {
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-inset-shadow: 0 0 #0000 !important;
+}
+
+/* Keep the themed controls flat as well. */
+.student-scene .mole-cloud,
+.student-scene .mole-scene-notice,
+dialog.mole-scroll { box-shadow: none !important; text-shadow: none !important; }

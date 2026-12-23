@@ -23,8 +23,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .account-history-item[data-highlight="true"] { animation: account-inquiry-highlight 850ms ease-out; }
   @keyframes account-inquiry-highlight {
-    0% { box-shadow: 0 0 0 3px #5b8dc99c; }
-    100% { box-shadow: 0 0 0 0 #5b8dc900; }
+    0% { outline: 3px solid #5b8dc99c; }
+    100% { outline: 0 solid #5b8dc900; }
   }
 }
 .account-card { border-radius: 14px; background: white; padding: clamp(15px, 2.7dvh, 28px); box-shadow: 0 2px 7px #243a5410, 0 7px 20px #243a540b; }

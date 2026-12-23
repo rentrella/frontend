@@ -6,13 +6,14 @@ import { Dialog, Icon, Notice } from "../ui";
 import InquiryThread from "../InquiryThread";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, koreanDate, lockedReturnMessage, lossCategories, lossStatus, returnBlocked,
-  type Alarm, type Inquiry, type Profile, type Rental } from "../lib/models";
+import { asDate, dateTime, device, duration, koreanDate, lockedReturnMessage, lossCategories, lossStatus, returnBlocked, type Alarm, type Inquiry, type LossReport, type Profile, type Rental } from "../lib/models";
 import { alertAge, loadInquiries, loadReports, prepareHistory } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
 import LossReportButton from "./LossReportButton";
 import { RentalTime } from "./RentalTime";
+import { useLocalAlerts } from "./use-local-alerts";
+import { dueReminder } from "./local-alert-rules";
 import type { OpenAction } from "./Dashboard";
 
 import "./account.css";
@@ -64,10 +65,10 @@ function WithdrawalDialog({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy, alerts, tab = "profile" }: {
+export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy, alerts, reports, now, tab = "profile" }: {
   profile: Profile; rental: Rental; open: OpenAction; clearMessage: () => void;
   setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
-  alerts: ReturnType<typeof useResource<Alarm[]>>;
+  alerts: ReturnType<typeof useResource<Alarm[]>>; reports?: LossReport[]; now: number;
 }) {
   const [{ section, direction }, setTabMotion] = useState<{ section: (typeof sections)[number]; direction?: "left" | "right" }>({
     section: tabNames[tab],
@@ -80,15 +81,22 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
   }, []);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [inquiryAlert, setInquiryAlert] = useState<Alarm>();
+  const localAlerts = useLocalAlerts(profile.email);
+  const inquiryRecords = useResource(loadInquiries, 0, section === sections[1], alertAge);
+  const derived = buildLocalAlerts(inquiryRecords.data, reports, rental, alerts.data, localAlerts.state, now);
   const { reload: reloadAlerts, update: updateAlerts } = alerts;
   const unread = alerts.data?.filter(item => !item.read).map(item => item.id) ?? [];
-  const current = useRef({ section, unread, data: alerts.data });
+  const current = useRef({ section, unread, data: alerts.data, local: derived });
+  const updateLocal = useRef(localAlerts.update);
+  useEffect(() => { updateLocal.current = localAlerts.update; });
   useEffect(() => {
-    current.current = { section, unread: alerts.data?.filter(item => !item.read).map(item => item.id) ?? [], data: alerts.data };
-  }, [section, alerts.data]);
+    current.current = { section, unread: alerts.data?.filter(item => !item.read).map(item => item.id) ?? [], data: alerts.data, local: derived };
+  }, [section, alerts.data, derived]);
   const pendingRead = useRef(new Set<number>());
   const [savingRead, setSavingRead] = useState(false);
-  const markViewed = useCallback(async () => {
+  const markViewed = useCallback(async (all = false) => {
+    const localUnread = current.current.local.filter(item => !item.read && item.localKey).map(item => item.localKey!);
+    if (localUnread.length) updateLocal.current("read", localUnread);
     const previous = current.current.data;
     const pending = pendingRead.current;
     const ids = current.current.unread.filter(id => !pending.has(id));
@@ -101,12 +109,17 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
     updateAlerts(updated);
 
     const failed = new Set<number>();
-    for (let offset = 0; offset < ids.length; offset += 6) {
-      const batch = ids.slice(offset, offset + 6);
-      const results = await Promise.allSettled(batch.map(id => api(`alarm/${id}/read`, "PATCH")));
-      results.forEach((result, index) => {
-        if (result.status === "rejected") failed.add(batch[index]);
-      });
+    if (all) {
+      try { await api("alarm/read", "PATCH"); }
+      catch { ids.forEach(id => failed.add(id)); }
+    } else {
+      for (let offset = 0; offset < ids.length; offset += 6) {
+        const batch = ids.slice(offset, offset + 6);
+        const results = await Promise.allSettled(batch.map(id => api(`alarm/${id}/read`, "PATCH")));
+        results.forEach((result, index) => {
+          if (result.status === "rejected") failed.add(batch[index]);
+        });
+      }
     }
     if (failed.size) {
       const latest = current.current.data ?? updated;
@@ -185,12 +198,13 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
           onFocus={label === sections[2] ? prepareHistory : undefined}
           onTouchStart={label === sections[2] ? prepareHistory : undefined}
           onClick={() => { setInquiryAlert(undefined); selectSection(label); }}>{label}
-          {label === sections[1] && unread.length > 0 && <span className="account-unread-dot" aria-hidden="true" />}
+          {label === sections[1] && (unread.length > 0 || derived.some(item => !item.read)) && <span className="account-unread-dot" aria-hidden="true" />}
         </button>)}
       </nav>
       <div key={section} className="account-section-body" data-direction={direction} data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
         role="region" aria-label={section + " 내용"}>
-      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} savingRead={savingRead}
+      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} savingRead={savingRead} localEntries={derived} inquiries={inquiryRecords.data} reports={reports} markAll={() => void markViewed(true)}
+        deleteLocal={() => localAlerts.update("deleted", derived.filter(item => item.read && item.localKey).map(item => item.localKey!))}
         openInquiry={item => { setInquiryAlert(item); selectSection(sections[2]); }} /> : section === sections[2] ? <History alert={inquiryAlert} /> :
         <section className="account-card account-information">
           <h2>인증된 계정 정보</h2>
@@ -262,12 +276,13 @@ function History({ alert }: { alert?: Alarm }) {
   const reports = useResource(loadReports, alertAge, true, alertAge);
   const refresh = inquiries.reload;
   useEffect(() => { if (alert) void refresh(); }, [alert, refresh]);
-  const selected = alert ? matchingInquiry(alert, inquiries.data)?.id : undefined;
+  const selected = alert?.type.startsWith("INQUIRY") ? matchingInquiry(alert, inquiries.data)?.id : undefined;
   const selectedCard = useRef<HTMLElement>(null);
+  const selectedReport = alert?.reportId;
   useEffect(() => {
-    if (selected == null) return;
+    if (selected == null && selectedReport == null) return;
     selectedCard.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  }, [selected, selectedReport]);
   const loading = (!inquiries.data && !inquiries.error) || (!reports.data && !reports.error);
   const empty = inquiries.data?.length === 0 && reports.data?.length === 0;
   return <section className="account-card account-information">
@@ -276,14 +291,15 @@ function History({ alert }: { alert?: Alarm }) {
     <Notice error>{reports.error}</Notice>
     {loading && <p className="caption" role="status">나머지 내역을 불러오는 중이에요.</p>}
     {empty && <div className="account-empty"><p>등록한 문의와 분실 신고가 없어요.</p></div>}
-    {alert && inquiries.data && selected == null && <p className="caption mb-3">아래 문의 목록에서 관리자 답변을 확인할 수 있어요.</p>}
+    {alert?.type.startsWith("INQUIRY") && inquiries.data && selected == null && <p className="caption mb-3">아래 문의 목록에서 관리자 답변을 확인할 수 있어요.</p>}
     <div className="space-y-3 text-sm whitespace-pre-wrap">
       {inquiries.data?.map(item => <article key={item.id} ref={item.id === selected ? selectedCard : undefined}
         data-highlight={item.id === selected}
         className="account-history-item rounded-2xl bg-white p-4 ring-1 ring-inset ring-slate-200">
         <InquiryThread item={item} />
       </article>)}
-      {reports.data?.map(item => <article key={item.id} className="rounded-xl bg-slate-50 p-4">
+      {reports.data?.map(item => <article key={item.id} ref={item.id === selectedReport ? selectedCard : undefined}
+        data-highlight={item.id === selectedReport} className="account-history-item rounded-xl bg-slate-50 p-4">
         <p className="caption">{device(item.deviceId)} · {lossCategories[item.category ?? "UMBRELLA"]} 분실 · {dateTime(item.createdAt)} · {lossStatus[item.status]}</p>
         <p>{item.description}</p>
         {item.resolutionNote && <p className="mt-3">처리 내용 · {item.resolutionNote}</p>}
@@ -294,14 +310,58 @@ function History({ alert }: { alert?: Alarm }) {
 }
 
 
-function Alerts({ data, error, reload, savingRead, openInquiry }: {
+function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[] | undefined, rental: Rental,
+  alarms: Alarm[] | undefined, state: { read: string[]; deleted: string[] }, now: number): Alarm[] {
+  const entries: Alarm[] = [];
+  function add(key: string, item: Omit<Alarm, "id" | "read" | "localKey">, acknowledged: boolean) {
+    if (state.deleted.includes(key)) return;
+    entries.push({ ...item, id: -entries.length - 1, localKey: key, read: acknowledged || state.read.includes(key) });
+  }
+  for (const item of inquiries ?? []) {
+    add("inquiry:" + item.id, { type: "INQUIRY_RECEIVED", inquiryId: item.id, createdAt: item.createdAt,
+      message: "문의가 등록되었습니다." }, true);
+  }
+  for (const item of reports ?? []) {
+    add("report:" + item.id, { type: "LOSS_RECEIVED", reportId: item.id, deviceId: item.deviceId,
+      createdAt: item.createdAt, message: "분실 신고가 접수되었습니다." }, true);
+    if (item.resolvedAt) add("report-resolved:" + item.id, { type: "LOSS_RESOLVED", reportId: item.id,
+      deviceId: item.deviceId, createdAt: item.resolvedAt, message: "분실 신고 처리 결과가 등록되었습니다." }, false);
+  }
+  const reminder = dueReminder(rental, now);
+  if (reminder && rental.deviceId != null) add(reminder.key, { type: "DUE_REMINDER", deviceId: rental.deviceId,
+    createdAt: reminder.at, message: "우산 반납 기한이 24시간 이내로 남았습니다." }, false);
+  function addRental(deviceId: number, rentedAt: string) {
+    const key = "rental:" + deviceId + ":" + rentedAt;
+    if (entries.some(item => item.localKey === key)) return;
+    add(key, { type: "RENTAL_STARTED", deviceId, createdAt: rentedAt, message: "우산 대여가 완료되었습니다." }, true);
+  }
+  if (rental.hasRental && rental.rentedAt && rental.deviceId != null) addRental(rental.deviceId, rental.rentedAt);
+  for (const alarm of alarms ?? []) {
+    if (alarm.type === "RETURNED" && alarm.deviceId != null && alarm.rentedAt) {
+      addRental(alarm.deviceId, alarm.rentedAt);
+      if (alarm.dueAt && alarm.returnedAt) {
+        const threshold = asDate(alarm.dueAt).getTime() - 86400000;
+        const key = "due:" + alarm.deviceId + ":" + alarm.rentedAt;
+        if (Number.isFinite(threshold) && asDate(alarm.returnedAt).getTime() >= threshold &&
+          !entries.some(item => item.localKey === key)) {
+          add(key, { type: "DUE_REMINDER", deviceId: alarm.deviceId,
+            createdAt: new Date(threshold).toISOString(), message: "우산 반납 기한이 24시간 이내로 남았습니다." }, false);
+        }
+      }
+    }
+  }
+  return entries;
+}
+
+function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, inquiries, reports, markAll, deleteLocal }: {
   data?: Alarm[]; error: string; reload: () => Promise<void>; savingRead: boolean; openInquiry: (alarm: Alarm) => void;
+  localEntries: Alarm[]; inquiries?: Inquiry[]; reports?: LossReport[]; markAll: () => void; deleteLocal: () => void;
 }) {
-  const inquiryDetails = useResource(loadInquiries, 0, !!data?.some(item => item.type.startsWith("INQUIRY")), alertAge);
+  const entries = [...(data ?? []), ...localEntries].sort((a, b) => asDate(b.createdAt).getTime() - asDate(a.createdAt).getTime());
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const unread = data?.filter(item => !item.read).length ?? 0;
+  const unread = entries.filter(item => !item.read).length;
 
   async function removeRead() {
     if (busy || savingRead) return;
@@ -310,6 +370,7 @@ function Alerts({ data, error, reload, savingRead, openInquiry }: {
     setFailure("");
     try {
       await api("alarm/read", "DELETE");
+      deleteLocal();
       notify("읽은 알림을 삭제했어요.");
       await reload();
     } catch (err) { setFailure(errorMessage(err)); }
@@ -322,27 +383,33 @@ function Alerts({ data, error, reload, savingRead, openInquiry }: {
     {!data && !error && <p>알림을 불러오는 중입니다…</p>}
     {data && <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-xl font-semibold">전체 알림 {data.length}개</p>
+        <p className="text-xl font-semibold">전체 알림 {entries.length}개</p>
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-2 text-sm font-bold text-[#208ee9]">미확인 {unread}개</span>
-          <button disabled={busy || savingRead || data.length === unread} className="outline-action" onClick={() => setConfirm(true)}>읽은 알림 전체 삭제</button>
+          <button disabled={busy || savingRead || !unread} className="outline-action" onClick={markAll}>모두 읽기</button>
+          <button disabled={busy || savingRead || !entries.some(item => item.read)} className="outline-action" onClick={() => setConfirm(true)}>읽은 알림 전체 삭제</button>
         </div>
       </div>
-      {!data.length && <div className="account-empty"><p>아직 받은 알림이 없어요.</p></div>}
-      {data.map(item => {
+      {!entries.length && <div className="account-empty"><p>아직 받은 알림이 없어요.</p></div>}
+      {entries.map(item => {
         const overdue = item.type === "OVERDUE";
         const returned = item.type === "RETURNED";
         const inquiry = item.type.startsWith("INQUIRY");
+        const receipt = item.type === "INQUIRY_RECEIVED";
         const end = item.returnedAt || item.dueAt;
-        const relatedInquiry = inquiry ? matchingInquiry(item, inquiryDetails.data) : undefined;
-        return <article key={item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "" : "shadow-sm"}`}>
+        const relatedInquiry = inquiry ? matchingInquiry(item, inquiries) : undefined;
+        const relatedReport = reports?.find(report => report.id === item.reportId);
+        return <article key={item.localKey ?? item.id} className={`flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "" : "shadow-sm"}`}>
           {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
             <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-[#313131]">
               <Icon name={inquiry ? "answer" : "notice"} className="size-[18px]" />
             </span>}
           <span className="grid min-w-0 flex-1 gap-2">
             <span className="flex flex-wrap justify-between gap-2">
-              <strong className="text-xl">{item.deviceId ? device(item.deviceId) : inquiry ? "문의 안내" : "서비스 안내"}</strong>
+              <strong className="text-xl">{item.reportId != null ? "분실 신고 · " + device(item.deviceId!) :
+                item.type === "RENTAL_STARTED" ? "대여 완료 · " + device(item.deviceId!) :
+                item.type === "DUE_REMINDER" ? "반납 임박 · " + device(item.deviceId!) :
+                item.deviceId ? device(item.deviceId) : receipt ? "문의 접수" : inquiry ? "문의 안내" : "서비스 안내"}</strong>
               <span className="text-xs text-slate-600">{item.read ? "읽음" : "안 읽음"}</span>
               {(overdue || returned) && <span className={`rounded-full px-3 py-1 text-xs ${overdue ? "bg-red-100 text-red-600" : "bg-green-100 text-green-700"}`}>{overdue ? "연체됨" : "반납 완료"}</span>}
             </span>
@@ -351,6 +418,14 @@ function Alerts({ data, error, reload, savingRead, openInquiry }: {
             </span>
             {end && item.rentedAt && <strong className="text-sm">대여 기간 {duration(asDate(end).getTime() - asDate(item.rentedAt).getTime())}</strong>}
             <span className="whitespace-pre-wrap">{item.message}</span>
+            {relatedReport && <span className="account-alert-inquiry">
+              <span className="account-alert-inquiry-label">신고 내용</span>
+              <span className="whitespace-pre-wrap">{relatedReport.description}</span>
+              {item.type === "LOSS_RESOLVED" && relatedReport.resolutionNote && <>
+                <span className="account-alert-inquiry-label">처리 결과</span>
+                <span className="whitespace-pre-wrap">{relatedReport.resolutionNote}</span>
+              </>}
+            </span>}
             {relatedInquiry && <span className="account-alert-inquiry">
               <span className="account-alert-inquiry-label">문의 내용</span>
               <span className="whitespace-pre-wrap">{relatedInquiry.content}</span>
@@ -359,8 +434,8 @@ function Alerts({ data, error, reload, savingRead, openInquiry }: {
                 <span className="whitespace-pre-wrap">{relatedInquiry.answer}</span>
               </>}
             </span>}
-            {inquiry && <button type="button" className="outline-action justify-self-start" onClick={() => openInquiry(item)}>
-              문의 답변 보기
+            {(inquiry || item.reportId != null) && <button type="button" className="outline-action justify-self-start" onClick={() => openInquiry(item)}>
+              {item.reportId != null ? "신고 내역 보기" : receipt ? "문의 내역 보기" : "문의 답변 보기"}
             </button>}
           </span>
         </article>;
