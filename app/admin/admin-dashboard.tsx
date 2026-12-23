@@ -6,6 +6,7 @@ import { useState } from "react";
 import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
   type LossCategory, type LossReport } from "../lib/models";
 import type { AdminData } from "./admin-data";
+import InquiryThread, { awaitingAnswer } from "../InquiryThread";
 import { useAdminData } from "./use-admin-data";
 import { LogoutDialog } from "../student/Actions";
 import WebPush from "../student/WebPush";
@@ -46,12 +47,17 @@ export default function AdminDashboard() {
 
   const { rentals, overdue, slots, inquiries, events, reports } = data;
   const active = rentals.filter(row => !row.returnedAt);
-  const pending = inquiries.filter(row => !row.completed);
+  const pending = inquiries.filter(awaitingAnswer);
+  const unresolved = reports.filter(row => row.status !== "RESOLVED").length;
+  const badges = {
+    "문의 관리": { count: pending.length, label: "답변 대기" },
+    "분실 신고": { count: unresolved, label: "미처리" },
+  };
   const locked = slots.filter(row => row.status === "LOCKED");
   const stats = [
     ["현재 대여중", active.length, "명", "renting", "대여 학생"],
     ["미반납 기간 초과", overdue.length, "건", "error", "대여 학생"],
-    ["새 문의", pending.length, "개", "chat", "문의 관리"],
+    ["답변 대기 문의", pending.length, "건", "chat", "문의 관리"],
     ["잠긴 우산 칸", locked.length, "개", "lock", "잠금 제어"],
   ] as const;
   const allLocked = slots.length > 0 && locked.length === slots.length;
@@ -75,12 +81,22 @@ export default function AdminDashboard() {
         <div><b className="text-xl leading-[29px]">Rentrella</b><p className="text-xs text-[#6380a3]">관리자 콘솔</p></div>
       </Link>
       <nav className="grid grid-cols-3 gap-1 sm:grid-cols-6 lg:flex lg:flex-col lg:gap-3">
-        {tabs.map((item, index) => <button key={item} className="flex shrink-0 flex-col items-center gap-1 rounded-[16px] py-2 text-xs font-semibold text-[#536b8d] aria-[current=page]:bg-[#e0f3ff] aria-[current=page]:text-[#088ccf] lg:min-h-[49px] lg:flex-row lg:gap-3 lg:px-[18px] lg:text-[15px] lg:font-medium lg:text-[#111827]"
+        {tabs.map((item, index) => {
+          const badge = item === "문의 관리" || item === "분실 신고" ? badges[item] : undefined;
+          return <button key={item} className="relative flex shrink-0 flex-col items-center gap-1 rounded-[16px] py-2 text-xs font-semibold text-[#536b8d] aria-[current=page]:bg-[#e0f3ff] aria-[current=page]:text-[#088ccf] lg:min-h-[49px] lg:flex-row lg:gap-3 lg:px-[18px] lg:text-[15px] lg:font-medium lg:text-[#111827]"
+          aria-label={item} aria-describedby={badge ? `inbox-${index}` : undefined}
           aria-current={tab === item ? "page" : undefined} onClick={() => navigate(item)}>
           <span className={`grid size-6 place-items-center ${tab !== item ? "lg:hidden" : ""}`}>
             {index < 5 ? <Icon name={tab === item ? "admin-dot" : menuIcons[index]} className="size-[19px]" /> :
               <FileSearch size={20} />}</span>{item}
-        </button>)}
+          {badge && <span id={`inbox-${index}`} aria-live="polite" aria-atomic="true"
+            className="absolute top-0 left-[calc(50%+6px)] lg:static lg:ml-auto">
+            <span className="sr-only">{item} {badge.label} {badge.count}건</span>
+            {badge.count > 0 && <span aria-hidden="true" className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white tabular-nums ring-2 ring-white">
+              {badge.count > 99 ? "99+" : badge.count}
+            </span>}
+          </span>}
+        </button>})}
       </nav>
       <div className="mt-auto flex flex-wrap gap-4 text-sm">
         <button onClick={() => setLogout(true)}>로그아웃</button>
@@ -102,8 +118,8 @@ export default function AdminDashboard() {
           <Link href="/main" className="outline-action min-h-11">
             <Umbrella size={17} aria-hidden="true" />내 우산 대여·반납
           </Link>
-          <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="30초마다 동기화 · 지금 새로고침" onClick={reload}>
-            <Icon name="admin-sync" className="size-5" />30초마다 동기화
+          <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="문의·분실 신고는 10초마다, 대여 정보는 30초마다 동기화" onClick={reload}>
+            <Icon name="admin-sync" className="size-5" />새로고침
           </button>
         </div>
       </header>
@@ -169,7 +185,7 @@ export default function AdminDashboard() {
             </button>
             <button className="rounded-[18px] bg-[#fff4ec] px-5 py-4 text-left text-orange-700" onClick={() => navigate("분실 신고")}>
               미처리 분실 신고
-              <span className="mt-1.5 block text-xs">{ready("reports") ? reports.filter(r => r.status !== "RESOLVED").length + "건 · 처리 내역 확인" : "상태 확인 중"}</span>
+              <span className="mt-1.5 block text-xs">{ready("reports") ? unresolved + "건 · 처리 내역 확인" : "상태 확인 중"}</span>
             </button>
           </div>
         </section>
@@ -211,13 +227,11 @@ export default function AdminDashboard() {
         {!events.length && <p>대여·반납 기록이 없습니다.</p>}
       </section>)}
       {tab === "문의 관리" && (status("inquiries") || <section className="space-y-3">
-        {inquiries.map(item => <article key={item.id} className={card + " space-y-3 whitespace-pre-wrap wrap-anywhere"}>
-          <p className="caption">사용자 {item.userId} · {dateTime(item.createdAt)} · {item.completed ? "완료" : item.answer ? "답변 등록" : "답변 대기"}</p>
-          <h2 className="font-bold">{item.content}</h2>
-          {item.answer && <p>{item.answer}</p>}
-          {!item.completed && <div className="flex flex-wrap gap-3">
-            <button className={action} onClick={() => open({ type: "answer", item })}>{item.answer ? "답변 수정" : "답변하기"}</button>
-            <button className={action} onClick={() => open({ type: "complete", item })}>처리 완료</button>
+        {inquiries.map(item => <article key={item.id} className={card + " space-y-4"}>
+          <InquiryThread item={item} admin />
+          {!item.completed && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+            <button className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600" onClick={() => open({ type: "complete", item })}>처리 완료</button>
+            <button className="rounded-full bg-sky-700 px-5 py-2 text-sm font-bold text-white hover:bg-sky-800" onClick={() => open({ type: "answer", item })}>{item.answer ? "답변 수정" : "답변하기"}</button>
           </div>}
         </article>)}
         {!inquiries.length && <p className={card + " caption"}>접수된 문의가 없어요.</p>}

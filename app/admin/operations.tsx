@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { device, lockReasons, lossStatus, type Inquiry, type LossReport, type Slot } from "../lib/models";
 import { Dialog, Notice } from "../ui";
+import InquiryThread from "../InquiryThread";
 
 export type RentalLog = {
   id: number; userId: number; studentNumber: string | null; deviceId: number;
@@ -100,7 +101,7 @@ export function OperationDialog({ operation: op, close, done }: {
         </select></label>}
       {(type === "remind" || type === "review") && <p>사용자 {op.item.userId} · {device(op.item.deviceId)}
         {type === "remind" && " 반납 요청 알림을 보냅니다."}</p>}
-      {(type === "answer" || type === "complete") && <p className="whitespace-pre-wrap">{op.item.content}</p>}
+      {(type === "answer" || type === "complete") && <InquiryThread item={op.item} admin editing={type === "answer"} />}
       {type === "loss" && <>
         <p>{op.item.description}</p>
         <label className="block">처리 상태<select className="control mt-2" name="status" value={status}

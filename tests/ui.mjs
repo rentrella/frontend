@@ -454,6 +454,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.getByRole("status").filter({ hasText: newAlarm.message }).waitFor();
     await button("문의 답변 보기").click();
     const highlightedInquiry = page.locator('[data-highlight="true"]');
+    await highlightedInquiry.getByRole("heading", { name: "내 문의" }).waitFor();
+    await highlightedInquiry.getByRole("heading", { name: "관리자 답변" }).waitFor();
     await highlightedInquiry.getByText(/테스트 답변/).waitFor();
     await highlightedInquiry.evaluate(async card => {
       const animation = card.getAnimations().find(item => item.animationName === "account-inquiry-highlight");
@@ -503,8 +505,20 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     }
     await (await adminReportResponse).finished();
     await page.unroute("**/api/admin/umbrella/loss-reports", holdAdminReports);
+    const badge = (tab, count) => button(tab).getByText(String(count), { exact: true });
+    await badge("문의 관리", 1).waitFor();
+    await badge("분실 신고", 2).waitFor();
     await snapshot("admin");
     await button("잠금 제어").click();
+    const incoming = route => route.fulfill({ json: [3, 4].map(id => ({
+      id, userId: 1, createdAt: new Date().toISOString(), content: "새 문의", completed: false,
+    })) });
+    await page.route("**/api/admin/inquiry", incoming);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await badge("문의 관리", 2).waitFor();
+    await page.unroute("**/api/admin/inquiry", incoming);
+    await button("새로고침").click();
+    await badge("문의 관리", 1).waitFor();
     await page.getByText("반납 기한이 지났습니다.").waitFor();
     const firstSlot = page.getByRole("article").filter({ hasText: "우산 #01" });
     await button("잠금", firstSlot).click();
@@ -573,20 +587,30 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await note.fill("키 회수 완료");
     await button("분실 신고 처리", modal).click();
     await page.getByText("처리 내용 · 키 회수 완료").waitFor();
+    await badge("분실 신고", 1).waitFor();
     assert.equal(await button("처리 상태 변경").count(), 0);
     await page.getByLabel("분실 유형").selectOption("UMBRELLA");
     await page.getByText("우산 분실", { exact: true }).waitFor();
     assert.equal(await page.getByText("열쇠 분실", { exact: true }).count(), 0);
     await button("문의 관리").click();
+    await page.getByText("답변 대기", { exact: true }).waitFor();
     await button("답변하기").click();
     await modal.waitFor();
     await snapshot("mobile-answer");
     await modal.getByLabel("답변 내용").fill("확인했습니다.");
     await confirmOperation("문의 답변");
     await page.getByText("확인했습니다.").waitFor();
+    await badge("문의 관리", 1).waitFor({ state: "hidden" });
+    const answered = page.getByRole("article").filter({ hasText: "이용 방법 문의 테스트" });
+    await answered.getByRole("heading", { name: "학생 문의" }).waitFor();
+    await answered.getByRole("heading", { name: "관리자 답변" }).waitFor();
+    await answered.getByText("답변 완료").waitFor();
+    await snapshot("mobile-answered");
     await button("처리 완료").click();
     await confirmOperation("문의 완료");
     await button("처리 완료").waitFor({ state: "hidden" });
+    await answered.getByText("처리 완료").waitFor();
+    await answered.getByText("확인했습니다.").waitFor();
     await link("내 우산 대여·반납").click();
     await page.waitForURL("**/main");
     await button("우산 대여하기").click();
