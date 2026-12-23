@@ -23,7 +23,7 @@ export type Slot = {
   deviceId: number; status: "AVAILABLE" | "RENTED" | "LOCKED";
   lockReason: keyof typeof lockReasons | null; lockNote: string | null;
   rentalStatus: "RENTED_BY_ME" | "RENTED_BY_OTHER" | "OVERDUE" | "RENTED" | null;
-  message: string; rentalMessage: string | null;
+  message: string; rentalMessage: string | null; managed?: boolean;
 };
 
 export function slotMessage(slot: Slot) {

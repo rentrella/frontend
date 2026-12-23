@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { FileSearch, Umbrella } from "lucide-react";
+import { FileSearch, LockKeyhole, LockKeyholeOpen, Umbrella } from "lucide-react";
 import { useState } from "react";
 import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
   type LossCategory, type LossReport } from "../lib/models";
 import type { AdminData } from "./admin-data";
+import InquiryThread, { awaitingAnswer } from "../InquiryThread";
 import { useAdminData } from "./use-admin-data";
 import { LogoutDialog } from "../student/Actions";
 import WebPush from "../student/WebPush";
@@ -16,6 +17,9 @@ const tabs = ["대시보드", "대여 학생", "잠금 제어", "로그 확인",
 type Tab = typeof tabs[number];
 const card = "rounded-[24px] bg-white p-5 shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:rounded-[28px] xl:px-8 xl:py-7";
 const action = "rounded-full bg-[#def3ff] px-4 py-2 text-sm font-bold text-[#087db9] disabled:opacity-50";
+const bulkAction = "flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border text-sm font-bold disabled:opacity-40 ";
+const primaryBulk = bulkAction + "border-sky-700 bg-sky-700 text-white hover:bg-sky-800";
+const secondaryBulk = bulkAction + "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100";
 
 type Data = AdminData;
 type Open = (op: Operation) => void;
@@ -34,7 +38,9 @@ function MessagePreview({ item, open }: { item?: Late; open: Open }) {
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>("대시보드");
-  const { profile, alerts, authorized, data, ready, error, reload } = useAdminData(tab);
+  const { profile, alerts, authorized, data, ready, error, reload, reloadSlots } = useAdminData(tab);
+  const [refreshingLocks, setRefreshingLocks] = useState(false);
+  const [lastLockAction, setLastLockAction] = useState("");
   const [operation, setOperation] = useState<Operation | null>(null);
   const [message, setMessage] = useState("");
   const [logout, setLogout] = useState(false);
@@ -46,15 +52,25 @@ export default function AdminDashboard() {
 
   const { rentals, overdue, slots, inquiries, events, reports } = data;
   const active = rentals.filter(row => !row.returnedAt);
-  const pending = inquiries.filter(row => !row.completed);
-  const locked = slots.filter(row => row.status === "LOCKED");
+  const pending = inquiries.filter(awaitingAnswer);
+  const unresolved = reports.filter(row => row.status !== "RESOLVED").length;
+  const badges = {
+    "문의 관리": { count: pending.length, label: "답변 대기" },
+    "분실 신고": { count: unresolved, label: "미처리" },
+  };
+  // Managed empty slots are reported as LOCKED, so count them apart from real locks.
+  const managed = slots.filter(row => row.managed && row.status !== "RENTED").length;
+  const locked = slots.filter(row => row.status === "LOCKED" && !row.managed).length;
+  const rented = slots.filter(row => row.status === "RENTED").length;
+  const available = slots.length - locked - rented - managed;
+  const locksDisabled = refreshingLocks || !!error("slots") || !slots.length;
+  const emphasizeUnlock = available === 0 && locked > 0;
   const stats = [
     ["현재 대여중", active.length, "명", "renting", "대여 학생"],
     ["미반납 기간 초과", overdue.length, "건", "error", "대여 학생"],
-    ["새 문의", pending.length, "개", "chat", "문의 관리"],
-    ["잠긴 우산 칸", locked.length, "개", "lock", "잠금 제어"],
+    ["답변 대기 문의", pending.length, "건", "chat", "문의 관리"],
+    ["잠긴 우산 칸", locked, "개", "lock", "잠금 제어"],
   ] as const;
-  const allLocked = slots.length > 0 && locked.length === slots.length;
   const dashboard = tab === "대시보드";
   function status(key: keyof Data) {
     if (error(key) && !ready(key)) return <div className={card}>
@@ -66,6 +82,11 @@ export default function AdminDashboard() {
   }
   function navigate(next: Tab) { setTab(next); setMessage(""); setSearch(""); }
   const open: Open = op => { setMessage(""); setOperation(op); };
+  async function refreshLocks() {
+    setRefreshingLocks(true);
+    try { await reloadSlots(); }
+    finally { setRefreshingLocks(false); }
+  }
 
   return <main className="mx-auto grid min-h-screen w-full max-w-[1440px] grid-cols-1 content-start gap-6 bg-gradient-to-br from-[#f7fbff] to-[#eef6fd] p-4 text-[#111827] lg:grid-cols-[222px_minmax(0,1fr)] lg:px-6 lg:py-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8 xl:pr-10">
     <WebPush enabled={profile.data?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} />
@@ -75,12 +96,22 @@ export default function AdminDashboard() {
         <div><b className="text-xl leading-[29px]">Rentrella</b><p className="text-xs text-[#6380a3]">관리자 콘솔</p></div>
       </Link>
       <nav className="grid grid-cols-3 gap-1 sm:grid-cols-6 lg:flex lg:flex-col lg:gap-3">
-        {tabs.map((item, index) => <button key={item} className="flex shrink-0 flex-col items-center gap-1 rounded-[16px] py-2 text-xs font-semibold text-[#536b8d] aria-[current=page]:bg-[#e0f3ff] aria-[current=page]:text-[#088ccf] lg:min-h-[49px] lg:flex-row lg:gap-3 lg:px-[18px] lg:text-[15px] lg:font-medium lg:text-[#111827]"
+        {tabs.map((item, index) => {
+          const badge = item === "문의 관리" || item === "분실 신고" ? badges[item] : undefined;
+          return <button key={item} className="relative flex shrink-0 flex-col items-center gap-1 rounded-[16px] py-2 text-xs font-semibold text-[#536b8d] aria-[current=page]:bg-[#e0f3ff] aria-[current=page]:text-[#088ccf] lg:min-h-[49px] lg:flex-row lg:gap-3 lg:px-[18px] lg:text-[15px] lg:font-medium lg:text-[#111827]"
+          aria-label={item} aria-describedby={badge ? `inbox-${index}` : undefined}
           aria-current={tab === item ? "page" : undefined} onClick={() => navigate(item)}>
           <span className={`grid size-6 place-items-center ${tab !== item ? "lg:hidden" : ""}`}>
             {index < 5 ? <Icon name={tab === item ? "admin-dot" : menuIcons[index]} className="size-[19px]" /> :
               <FileSearch size={20} />}</span>{item}
-        </button>)}
+          {badge && <span id={`inbox-${index}`} aria-live="polite" aria-atomic="true"
+            className="absolute top-0 left-[calc(50%+6px)] lg:static lg:ml-auto">
+            <span className="sr-only">{item} {badge.label} {badge.count}건</span>
+            {badge.count > 0 && <span aria-hidden="true" className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white tabular-nums ring-2 ring-white">
+              {badge.count > 99 ? "99+" : badge.count}
+            </span>}
+          </span>}
+        </button>})}
       </nav>
       <div className="mt-auto flex flex-wrap gap-4 text-sm">
         <button onClick={() => setLogout(true)}>로그아웃</button>
@@ -96,50 +127,67 @@ export default function AdminDashboard() {
         <div>
           <p className="text-sm text-[#6b7280]">{koreanDate(new Date())} · 관리자</p>
           <h1 className="mt-1.5 text-2xl font-bold sm:text-[36px] sm:leading-[52px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
-          <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다.</p>
+          <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">{tab === "잠금 제어"
+            ? "잠금 해제는 대여를 허용합니다. 문은 대여 중이어도 해당 칸의 강제 열림·강제 닫힘으로 열고 닫을 수 있으며, 관리 해제를 해야 학생이 다시 이용할 수 있습니다."
+            : "대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/main" className="outline-action min-h-11">
             <Umbrella size={17} aria-hidden="true" />내 우산 대여·반납
           </Link>
-          <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="30초마다 동기화 · 지금 새로고침" onClick={reload}>
-            <Icon name="admin-sync" className="size-5" />30초마다 동기화
+          <button className="flex items-center gap-3 rounded-full bg-[#eff4f9] px-6 py-3.5 text-sm font-bold" title="문의·분실 신고는 10초마다, 대여 정보는 30초마다 동기화" onClick={reload}>
+            <Icon name="admin-sync" className="size-5" />새로고침
           </button>
         </div>
       </header>
       <Notice>{message}</Notice>
-      {dashboard && (["rentals", "overdue", "slots", "inquiries", "events", "reports"] as const)
+      {dashboard && (["rentals", "overdue", "inquiries", "events", "reports"] as const)
         .filter(key => error(key)).map(key => <Notice key={key} error>{error(key)}</Notice>)}
-      {(dashboard || tab === "잠금 제어") && <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_324px]">
-        <section className="flex min-h-[175px] items-center justify-between gap-4 rounded-[32px] bg-linear-135 from-[#38bdf8] to-[#5daeea] px-7 py-6 text-white xl:px-10">
-          <div className="space-y-2.5 text-[15px] leading-[21px]">
-            <p className="font-bold">보안 관리 · 대여 현황 통합</p>
-            <h2 className="text-2xl leading-[1.2] font-bold xl:text-[34px]">필요한 제어를 빠르게 실행하세요</h2>
-            <p className="font-semibold">전체 잠금, 학생 지정 잠금, 미반납 메시지를 관리자 권한으로 처리할 수 있습니다.</p>
+      {(dashboard || tab === "잠금 제어") && <section aria-label="우산 칸 잠금 관리"
+        className={card + " grid items-center gap-5 md:grid-cols-[1fr_auto] md:gap-x-8"}>
+        <div className="min-w-0" aria-live="polite" aria-atomic="true">
+          <h2 className="text-xl font-bold">우산 칸 잠금 관리</h2>
+          {error("slots") ? <div className="mt-2 text-sm text-red-700" role="alert">
+            최신 잠금 상태를 확인하지 못했습니다.{" "}
+            <button className="font-bold underline" disabled={refreshingLocks} onClick={refreshLocks}>다시 확인</button>
+          </div> : !ready("slots") || refreshingLocks ? <p className="caption mt-2">잠금 상태 확인 중…</p>
+            : !slots.length ? <p className="caption mt-2">등록된 우산 칸이 없습니다.</p> : <>
+              <div aria-hidden="true" className="mt-4 flex h-2 overflow-hidden rounded-full">
+                <span className="bg-sky-500" style={{ flex: available }} />
+                <span className="bg-amber-400" style={{ flex: rented }} />
+                <span className="bg-slate-600" style={{ flex: locked }} />
+                <span className="bg-violet-500" style={{ flex: managed }} />
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold tabular-nums">
+                <span className="text-sky-800">대여 가능 {available}칸</span>
+                <span className="text-amber-800">대여 중 {rented}칸</span>
+                <span className="text-slate-700">잠김 {locked}칸</span>
+                {managed > 0 && <span className="text-violet-800">관리 중 {managed}칸</span>}
+              </div>
+            </>}
+          {lastLockAction && <p className="mt-2 text-sm font-medium break-keep text-sky-800">내 최근 요청 · {lastLockAction}</p>}
+        </div>
+        <div className="space-y-2.5 md:w-[288px]">
+          <div className="grid grid-cols-2 gap-2">
+            <button className={emphasizeUnlock ? secondaryBulk : primaryBulk}
+              disabled={locksDisabled || locked === slots.length} onClick={() => open({ type: "all", locked: true })}>
+              <LockKeyhole size={16} aria-hidden="true" />전체 잠금
+            </button>
+            {/* Rented slots can carry a pending lock even when no slot currently reports LOCKED. */}
+            <button className={emphasizeUnlock ? primaryBulk : secondaryBulk}
+              disabled={locksDisabled || (!locked && !rented && !managed)} onClick={() => open({ type: "all", locked: false })}>
+              <LockKeyholeOpen size={16} aria-hidden="true" />전체 해제
+            </button>
           </div>
-          <span className="hidden size-[92px] shrink-0 place-items-center rounded-3xl bg-white/35 md:grid"><Icon name="renting" className="size-[52px]" /></span>
-        </section>
-        <section className={card}>
-          <h2 className="text-xl font-bold">전체 잠금 상태</h2>
-          <p className="mt-2 text-[13px] leading-[19px] text-[#4b5563]">모든 대여함 하드웨어 제어</p>
-          {dashboard ? <button className="mt-3 flex items-center gap-4 text-sm font-bold text-[#1e88e5]"
-            role="switch" aria-label="전체 잠금" aria-checked={allLocked} disabled={!ready("slots") || !slots.length}
-            onClick={() => open({ type: "all", locked: !allLocked })}>
-            <span className={`flex h-11 w-[110px] rounded-full px-3 py-1 ${allLocked ? "justify-end bg-[#1e88e5]" : "bg-[#e0f3ff]"}`}>
-              <span className={`size-9 rounded-full shadow-sm ${allLocked ? "bg-white" : "bg-[#42bafa]"}`} />
-            </span>
-            {!ready("slots") ? "상태 확인 중" : !slots.length ? "등록된 칸 없음" : allLocked ? "잠김" : locked.length ? `일부 잠김 (${locked.length}칸)` : "해제됨"}
-          </button> : <div className="mt-5 flex flex-wrap gap-2">
-            <button className={action} disabled={!ready("slots") || !slots.length} onClick={() => open({ type: "all", locked: true })}>전체 잠금</button>
-            <button className={action} disabled={!ready("slots") || !slots.length} onClick={() => open({ type: "all", locked: false })}>전체 해제</button>
-          </div>}
-        </section>
-      </div>}
+          <p className="text-xs leading-5 break-keep text-slate-600">전체 잠금 시 대여 중인 칸은 반납 후 잠깁니다. 전체 해제 시 개별 잠금과 잠금 예약도 해제되지만, 관리 중인 칸은 칸마다 관리 해제를 해야 합니다.</p>
+        </div>
+      </section>}
       {dashboard && <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-6">
         {stats.map(([label, count, unit, icon, dest]) => <button key={icon} className="flex items-start justify-between gap-1 rounded-3xl bg-white p-4 text-left shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:min-h-[127px]"
           onClick={() => navigate(dest)}>
           <span><span className="block text-xs text-[#6b7280] sm:text-[13px] sm:leading-[19px]">{label}</span>
-            <strong className="mt-2 mr-1 inline-block text-3xl sm:text-4xl sm:leading-[52px]">{ready(icon === "renting" ? "rentals" : icon === "error" ? "overdue" : icon === "chat" ? "inquiries" : "slots") ? count : "—"}</strong><span className="text-xs">{unit}</span></span>
+            <strong className="mt-2 mr-1 inline-block text-3xl sm:text-4xl sm:leading-[52px]">{ready(icon === "renting" ? "rentals" : icon === "error" ? "overdue" : icon === "chat" ? "inquiries" : "slots") &&
+              !(icon === "lock" && (refreshingLocks || error("slots"))) ? count : "—"}</strong><span className="text-xs">{unit}</span></span>
           <span className={`hidden size-12 shrink-0 place-items-center rounded-[14px] sm:grid ${icon === "error" ? "bg-[#fef3c7]" : icon === "renting" ? "bg-[#bae6fd]" : icon === "lock" ? "bg-[#eef3f9]" : "bg-[#e0f2fe]"}`}><Icon name={icon} className="size-6" /></span>
         </button>)}
       </section>}
@@ -169,7 +217,7 @@ export default function AdminDashboard() {
             </button>
             <button className="rounded-[18px] bg-[#fff4ec] px-5 py-4 text-left text-orange-700" onClick={() => navigate("분실 신고")}>
               미처리 분실 신고
-              <span className="mt-1.5 block text-xs">{ready("reports") ? reports.filter(r => r.status !== "RESOLVED").length + "건 · 처리 내역 확인" : "상태 확인 중"}</span>
+              <span className="mt-1.5 block text-xs">{ready("reports") ? unresolved + "건 · 처리 내역 확인" : "상태 확인 중"}</span>
             </button>
           </div>
         </section>
@@ -187,23 +235,28 @@ export default function AdminDashboard() {
           <span className="shrink-0 rounded-full bg-[#e0f2fe] px-5 py-2.5 text-[13px] font-semibold text-[#1e88e5]">응답</span>
         </button>
         <button className={card + " flex items-start justify-between gap-3 text-left"} onClick={() => open({ type: "message" })}>
-          <span><strong className="text-xl">수동 메시지 전송</strong><span className="mt-2 block text-[13px]">지정 학생에게 반납 요청 발송</span></span>
+          <span><strong className="text-xl">수동 메시지 전송</strong><span className="mt-2 block text-[13px]">학번과 이름으로 받는 학생 선택</span></span>
           <span className="shrink-0 rounded-full bg-[#38bdf8] px-5 py-4 text-[13px] font-bold text-white">전송</span>
         </button>
       </section>}
-      {tab === "잠금 제어" && (status("slots") || <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {slots.map(slot => <article key={slot.deviceId} className={card + " space-y-3"}>
-          <h2 className="text-lg font-bold">{device(slot.deviceId)}</h2>
-          {slot.status === "LOCKED" && <p>잠금 · {lockReasons[slot.lockReason ?? "ETC"]}</p>}
-          <p className="break-words">{slotMessage(slot)}</p>
-          <div className="flex flex-wrap gap-2">
-            <button className={action} disabled={slot.status === "RENTED"} onClick={() => open({ type: "lock", slot })}>{slot.status === "LOCKED" ? "잠금 해제" : "잠금"}</button>
-            <button className={action} onClick={() => open({ type: "open", slot })}>강제 열림</button>
-            <button className={action} onClick={() => open({ type: "close", slot })}>강제 닫힘</button>
+      {tab === "잠금 제어" && ready("slots") && !error("slots") && <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {slots.map(slot => <article key={slot.deviceId} className={card + " flex flex-col gap-3"}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">{device(slot.deviceId)}</h2>
+            {slot.managed ? <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800">관리 중{slot.status === "RENTED" ? " · 대여 중" : ""}</span>
+              : slot.status === "LOCKED" ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
+              : slot.status === "RENTED" ? <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">대여 중</span>
+              : <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">대여 가능</span>}
+          </div>
+          <p className="text-sm wrap-anywhere text-slate-600">{slot.lockReason === "ALL_LOCKED" ? "전체 잠금으로 대여가 중지됐습니다." : slotMessage(slot)}</p>
+          <div className="mt-auto flex flex-wrap gap-2">
+            {slot.managed ? <button className={action + " min-h-11"} disabled={locksDisabled} onClick={() => open({ type: "release", slot })}>관리 해제</button>
+              : <button className={action + " min-h-11"} disabled={locksDisabled || slot.status === "RENTED"} onClick={() => open({ type: "lock", slot })}>{slot.status === "LOCKED" ? "잠금 해제" : "잠금"}</button>}
+            <button className="min-h-11 rounded-full border border-slate-200 px-4 text-sm font-bold text-slate-600 disabled:opacity-50" disabled={locksDisabled} onClick={() => open({ type: "open", slot })}>강제 열림</button>
+            <button className="min-h-11 rounded-full border border-slate-200 px-4 text-sm font-bold text-slate-600 disabled:opacity-50" disabled={locksDisabled} onClick={() => open({ type: "close", slot })}>강제 닫힘</button>
           </div>
         </article>)}
-        {!slots.length && <p className={card + " col-span-full caption"}>등록된 우산 칸이 없어요.</p>}
-      </section>)}
+      </section>}
       {tab === "로그 확인" && (status("events") || <section className={card + " divide-y divide-slate-100"}>
         {events.map(row => <p className="flex flex-wrap justify-between gap-2 py-4" key={row.logId}>
           <strong>{device(row.deviceId)} · {row.status === "BORROW" ? "대여" : "반납"}</strong>
@@ -212,13 +265,11 @@ export default function AdminDashboard() {
         {!events.length && <p>대여·반납 기록이 없습니다.</p>}
       </section>)}
       {tab === "문의 관리" && (status("inquiries") || <section className="space-y-3">
-        {inquiries.map(item => <article key={item.id} className={card + " space-y-3 whitespace-pre-wrap wrap-anywhere"}>
-          <p className="caption">사용자 {item.userId} · {dateTime(item.createdAt)} · {item.completed ? "완료" : item.answer ? "답변 등록" : "답변 대기"}</p>
-          <h2 className="font-bold">{item.content}</h2>
-          {item.answer && <p>{item.answer}</p>}
-          {!item.completed && <div className="flex flex-wrap gap-3">
-            <button className={action} onClick={() => open({ type: "answer", item })}>{item.answer ? "답변 수정" : "답변하기"}</button>
-            <button className={action} onClick={() => open({ type: "complete", item })}>처리 완료</button>
+        {inquiries.map(item => <article key={item.id} className={card + " space-y-4"}>
+          <InquiryThread item={item} admin />
+          {!item.completed && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+            <button className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600" onClick={() => open({ type: "complete", item })}>처리 완료</button>
+            <button className="rounded-full bg-sky-700 px-5 py-2 text-sm font-bold text-white hover:bg-sky-800" onClick={() => open({ type: "answer", item })}>{item.answer ? "답변 수정" : "답변하기"}</button>
           </div>}
         </article>)}
         {!inquiries.length && <p className={card + " caption"}>접수된 문의가 없어요.</p>}
@@ -226,7 +277,16 @@ export default function AdminDashboard() {
       {tab === "분실 신고" && (status("reports") || <LossReports reports={reports} open={open} />)}
     </div>
     {operation && <OperationDialog operation={operation} close={() => setOperation(null)}
-      done={result => { setMessage(result); setOperation(null); void reload(); }} />}
+      done={result => {
+        setOperation(null);
+        if (operation.type === "all" || operation.type === "lock") {
+          setLastLockAction(result);
+          void refreshLocks();
+        } else {
+          setMessage(result);
+          void reload();
+        }
+      }} />}
     {logout && <LogoutDialog close={() => setLogout(false)} />}
   </main>;
 }

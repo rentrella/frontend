@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
+import { useResource } from "../lib/use-resource";
+import { loadMessageRecipients } from "./admin-data";
 import { device, lockReasons, lossStatus, type Inquiry, type LossReport, type Slot } from "../lib/models";
-import { Dialog, Notice } from "../ui";
+import { Dialog } from "../ui";
+import InquiryThread from "../InquiryThread";
 
 export type RentalLog = {
   id: number; userId: number; studentNumber: string | null; deviceId: number;
@@ -18,14 +21,14 @@ export type Operation =
   | { type: "message"; userId?: number; text?: string }
   | { type: "ban"; userId?: number }
   | { type: "all"; locked: boolean }
-  | { type: "open" | "close" | "lock"; slot: Slot }
+  | { type: "open" | "close" | "release" | "lock"; slot: Slot }
   | { type: "review" | "remind"; item: Late }
   | { type: "answer" | "complete"; item: Inquiry }
   | { type: "loss"; item: LossReport };
 
 const titles = {
   sync: "학생 정보 동기화", message: "수동 메시지 전송", ban: "학생 대여 제한",
-  all: "전체 잠금 설정", open: "우산 칸 강제 열기", close: "우산 칸 강제 닫기", lock: "우산 칸 잠금 설정",
+  open: "우산 칸 강제 열기", close: "우산 칸 강제 닫기", release: "관리 해제",
   review: "연체 처리 기록", remind: "반납 알림 전송", answer: "문의 답변", complete: "문의 완료", loss: "분실 신고 처리",
 };
 
@@ -40,16 +43,19 @@ async function perform(op: Operation, data: FormData) {
     }
     case "message": await api("admin/message", "POST", { userId, text: note }); break;
     case "ban": await api("admin/lock/user", "PATCH", { userId, endBanned: value("date") }); break;
-    case "all": await api("admin/lock/all", "PATCH", { locked: op.locked }); break;
+    case "all":
+      await api("admin/lock/all", "PATCH", { locked: op.locked });
+      return op.locked ? "전체 잠금 적용 (대여 중인 칸은 반납 후 잠금)" : "전체 잠금 및 반납 후 잠금 예약 해제";
     case "open": await api("admin/open", "PATCH", { deviceId: op.slot.deviceId }); break;
     case "close": await api("admin/close", "PATCH", { deviceId: op.slot.deviceId }); break;
+    case "release": await api("admin/release", "PATCH", { deviceId: op.slot.deviceId }); break;
     case "lock":
       if (op.slot.status === "LOCKED") {
         await api("admin/lock/umbrella", "PATCH", { deviceId: op.slot.deviceId, locked: false });
       } else {
         await api(`umbrella/slots/${op.slot.deviceId}/lock`, "POST", { reason: value("reason"), note });
       }
-      break;
+      return device(op.slot.deviceId) + (op.slot.status === "LOCKED" ? " 잠금 해제" : " 잠금");
     case "remind": await api(`admin/rentals/${op.item.rentalId}/remind`, "POST"); break;
     case "review": await api(`admin/rentals/${op.item.rentalId}/overdue`, "PATCH", { note }); break;
     case "answer": await api(`admin/inquiry/${op.item.id}/answer`, "PUT", { content: note }); break;
@@ -66,14 +72,20 @@ export function OperationDialog({ operation: op, close, done }: {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("IN_PROGRESS");
   const { type } = op;
+  const recipients = useResource(loadMessageRecipients, 0, type === "message");
+  const [recipientId, setRecipientId] = useState(type === "message" ? op.userId : undefined);
+  const recipient = recipients.data?.find(student => student.userId === recipientId);
+  const canSend = type !== "message" || (!!recipient && !recipients.error);
+  const title = type === "all" ? (op.locked ? "전체 잠금" : "전체 해제")
+    : type === "lock" ? (op.slot.status === "LOCKED" ? "잠금 해제" : "잠금") : titles[type];
   const closing = type === "loss" && status === "RESOLVED";
   const optional = (type === "loss" && !closing) || type === "lock";
   const noteLabel = type === "review" ? "처리 메모" : type === "answer" ? "답변 내용" :
     type === "message" ? "메시지" : closing ? "종결 사유" : type === "loss" || (type === "lock" && op.slot.status !== "LOCKED") ? "메모 (선택)" : null;
-  return <Dialog title={titles[type]} wide busy={busy} onClose={close}>
+  return <Dialog title={title} wide busy={busy} onClose={close}>
     <form className="space-y-4 text-sm" onSubmit={async event => {
       event.preventDefault();
-      if (busy) return;
+      if (busy || !canSend) return;
       const data = new FormData(event.currentTarget);
       if (noteLabel && !optional && !String(data.get("note") || "").trim()) {
         setError(closing ? "종결 사유를 입력해 주세요." : "내용을 입력해 주세요."); return;
@@ -83,7 +95,28 @@ export function OperationDialog({ operation: op, close, done }: {
       catch (err) { setError(errorMessage(err)); setBusy(false); }
     }}>
       {type === "sync" && <p>학교의 최신 학적 정보로 전체 학생 정보를 갱신합니다.</p>}
-      {(type === "message" || type === "ban") &&
+      {type === "message" && <div className="space-y-2">
+        <label className="block font-semibold" htmlFor="message-recipient">받는 학생</label>
+        <select id="message-recipient" name="userId" required
+          className="control disabled:bg-slate-50 disabled:text-slate-500"
+          disabled={busy || !!recipients.error || !recipients.data?.length}
+          value={recipient?.userId ?? ""}
+          onChange={event => { setRecipientId(Number(event.target.value)); setError(""); }}>
+          <option value="" disabled>{recipients.error ? "학생 목록을 불러오지 못했어요"
+            : !recipients.data ? "학생 목록을 불러오는 중…"
+            : !recipients.data.length ? "등록된 학생이 없어요" : "학번 · 이름 선택"}</option>
+          {recipients.data?.map(student => <option key={student.userId} value={student.userId}>
+            {student.studentNumber || "학번 미등록"} · {student.name}{student.registered === false ? " (미가입)" : ""}
+          </option>)}
+        </select>
+        {recipients.error || recipients.data?.length === 0 ? <div className="flex items-center justify-between gap-2 text-sm">
+          <p role="status">{recipients.error || "대여 학생 화면에서 학생 정보를 동기화해 주세요."}</p>
+          <button type="button" className="action-link shrink-0" onClick={recipients.reload}>다시 시도</button>
+        </div> : recipients.data && recipientId && !recipient
+          ? <p role="alert" className="text-amber-800">기존 수신자가 목록에 없습니다. 받는 학생을 다시 선택해 주세요.</p>
+          : null}
+      </div>}
+      {type === "ban" &&
         <label className="block">사용자 ID
           <input className="control mt-2" name="userId" type="number" min="1" required defaultValue={op.userId} />
         </label>}
@@ -91,10 +124,18 @@ export function OperationDialog({ operation: op, close, done }: {
         <input className="control mt-2" type="date" name="date" required />
         <span className="caption">제한을 해제하려면 어제 또는 그 이전 날짜를 선택하세요.</span>
       </label>}
-      {type === "all" && <p>{op.locked ? "사용 가능한 칸을 모두 잠급니다. 대여 중인 칸은 반납 후 잠깁니다." :
-        "개별 고장·점검 잠금을 포함해 모든 칸의 잠금을 해제합니다."}</p>}
-      {type === "open" && <p>{device(op.slot.deviceId)} 칸을 지금 열까요? 대여 중이거나 잠긴 칸도 열리며, 강제로 닫기 전까지 자동으로 닫히지 않습니다. 이 칸의 대기 중인 명령은 취소됩니다.</p>}
-      {type === "close" && <p>{device(op.slot.deviceId)} 칸을 지금 닫을까요? 대여 중이거나 잠긴 칸도 닫히며, 대여 상태는 바뀌지 않습니다. 이 칸의 대기 중인 명령은 취소됩니다.</p>}
+      {type === "all" && (op.locked
+        ? <p>대여 가능한 칸을 모두 잠글까요? 대여 중인 칸은 반납 후 잠기며 기존 개별 잠금은 유지됩니다.</p>
+        : <div className="space-y-3">
+          <p>모든 칸의 잠금을 해제하고 반납 후 잠금 예약을 취소할까요?</p>
+          <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">고장이나 점검으로 따로 잠근 칸도 대여할 수 있게 됩니다. 잠가 둘 칸이 있다면 필요한 칸만 개별 해제하세요.</p>
+        </div>)}
+      {type === "open" && <p>{device(op.slot.deviceId)} 칸을 지금 열까요? 대여 중이거나 잠긴 칸도 열리며, 강제로 닫기 전까지 자동으로 닫히지 않습니다. 관리 해제를 하기 전까지 학생은 이 칸에서 대여·반납할 수 없습니다.</p>}
+      {type === "close" && <p>{device(op.slot.deviceId)} 칸을 지금 닫을까요? 대여 중이거나 잠긴 칸도 닫히며, 대여 상태는 바뀌지 않습니다. 관리 해제를 하기 전까지 학생은 이 칸에서 대여·반납할 수 없습니다.</p>}
+      {type === "release" && <div className="space-y-3">
+        <p>{device(op.slot.deviceId)} 칸의 관리를 끝내고 학생이 다시 이용할 수 있게 할까요?</p>
+        <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">해제해도 문은 움직이지 않습니다. 칸이 열려 있다면 먼저 강제 닫힘으로 닫아 주세요.</p>
+      </div>}
       {type === "lock" && <p>{device(op.slot.deviceId)} 칸의 잠금을 {op.slot.status === "LOCKED" ? "해제" : "설정"}할까요?</p>}
       {type === "lock" && op.slot.status !== "LOCKED" &&
         <label className="block">잠금 사유<select name="reason" className="control mt-2">
@@ -102,7 +143,7 @@ export function OperationDialog({ operation: op, close, done }: {
         </select></label>}
       {(type === "remind" || type === "review") && <p>사용자 {op.item.userId} · {device(op.item.deviceId)}
         {type === "remind" && " 반납 요청 알림을 보냅니다."}</p>}
-      {(type === "answer" || type === "complete") && <p className="whitespace-pre-wrap">{op.item.content}</p>}
+      {(type === "answer" || type === "complete") && <InquiryThread item={op.item} admin editing={type === "answer"} />}
       {type === "loss" && <>
         <p>{op.item.description}</p>
         <label className="block">처리 상태<select className="control mt-2" name="status" value={status}
@@ -119,10 +160,10 @@ export function OperationDialog({ operation: op, close, done }: {
             type === "loss" ? op.item.resolutionNote ?? "" : ""}
           maxLength={type === "answer" ? 2000 : type === "lock" ? 255 : 1000} />
       </label>}
-      <Notice error>{error}</Notice>
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{error}</p>}
       <div className="grid grid-cols-2 gap-3">
         <button type="button" className="secondary" onClick={close} disabled={busy}>취소</button>
-        <button className="primary" disabled={busy}>{busy ? "처리 중…" : titles[type]}</button>
+        <button className="primary" disabled={busy || !canSend}>{busy ? "처리 중…" : title}</button>
       </div>
     </form>
   </Dialog>;

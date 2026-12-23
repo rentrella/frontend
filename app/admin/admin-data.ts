@@ -13,6 +13,19 @@ export function loadAdminInquiries() { return api<Inquiry[]>("admin/inquiry"); }
 export function loadAdminSlots() { return api<Slot[]>("umbrella/slots"); }
 export function loadAdminReports() { return api<LossReport[]>("admin/umbrella/loss-reports"); }
 
+type MessageRecipient = {
+  userId: number;
+  studentNumber: string | null;
+  name: string;
+  registered: boolean;
+};
+
+export async function loadMessageRecipients() {
+  const students = await api<MessageRecipient[]>("admin/students");
+  if (!Array.isArray(students)) throw new Error("Invalid student list");
+  return students.filter(student => Number.isSafeInteger(student.userId) && student.userId > 0);
+}
+
 resourceDependsOn(loadRentals, ["admin/umbrella"]);
 resourceDependsOn(loadEvents, ["admin/umbrella/events"]);
 resourceDependsOn(loadOverdue, ["admin/rentals/overdue"]);
