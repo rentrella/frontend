@@ -20,13 +20,13 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
   isolation: isolate;
 }
 .standard-sections[data-weather="sunny"] {
-  --sky-top: #8cccf5; --sky-bottom: #b8e2fa; --cloud: #edf8ff;
+  --sky-top: #386c9f; --sky-bottom: #497eae; --cloud: #d9eafa;
   --canopy: #6fa76f; --canopy-near: #487e55;
 }
 .standard-sections[data-weather="sunny"] .standard-hero,
 .standard-sections[data-weather="sunny"] .standard-inventory .standard-inventory-heading h2,
 .standard-sections[data-weather="sunny"] .standard-inventory .standard-inventory-heading p {
-  color: var(--sub-d-2);
+  color: white;
 }
 .standard-sections[data-weather="rain"] {
   --sky-top: #516a98; --sky-bottom: #394f7c; --cloud: #9caecc;
@@ -42,9 +42,9 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
   background: linear-gradient(var(--sky-top), var(--sky-bottom));
 }
 .reference-sun {
-  display: none; position: absolute; top: 8%; right: 11%; width: min(18vw, 220px);
+  display: none; position: absolute; top: clamp(8px, 1.5vh, 20px); right: clamp(8px, 2vw, 36px); width: clamp(52px, 10vw, 150px);
   aspect-ratio: 1; border-radius: 50%; background: #fff2a4;
-  box-shadow: 0 0 64px 24px #ffed94a8;
+  box-shadow: 0 0 36px 12px #ffed9480;
 }
 [data-weather="sunny"] .reference-sun { display: block; }
 .reference-clouds, .reference-canopy, .reference-cloud-passage {
@@ -291,7 +291,7 @@ body:has(.standard-sections, .account-page, .student-scene) .primary:not(:disabl
 .standard-sections[data-weather="sunny"] .standard-rental p,
 .standard-sections[data-weather="sunny"] .standard-rental-details dt,
 .standard-sections[data-weather="sunny"] .standard-rental-details dd {
-  color: var(--sub-d-2);
+  color: white;
 }
 body:has(.standard-sections, .account-page, .student-scene) .rental-confirm:not(:disabled) {
   color: var(--white);
@@ -420,3 +420,10 @@ body:has(.standard-sections) { overflow: hidden; }
 .standard-sections[data-scene-paused="true"] *::after {
   animation-play-state: paused !important;
 }
+
+@media (max-width: 630px) {
+  .standard-sections[data-weather="sunny"] .reference-sun { top: 5px; right: 12px; width: 38px; box-shadow: 0 0 16px 5px #ffed9470; }
+}
+
+.standard-sections .standard-hero .standard-rental .standard-rental-details [data-time-field="started"] :is(dt, dd),
+.standard-sections .standard-hero .standard-rental .standard-rental-details [data-time-field="deadline"] :is(dt, dd) { color: white; }
