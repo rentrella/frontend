@@ -9,7 +9,7 @@ const endpoints = {
     "auth/logout", "auth/reissue", "inquiry", "umbrella/rental", "umbrella/return",
     "umbrella/slots/:id/lock", "umbrella/loss-reports", "admin/message", "admin/rentals/:id/remind",
     "admin/students/sync"],
-  PATCH: ["profile/notifications", "alarm/:id/read", "alarm/read", "admin/lock/all",
+  PATCH: ["profile/notifications", "alarm/:id/read", "alarm/read", "admin/lock/all", "admin/release",
     "admin/inquiry/complete", "admin/rentals/:id/overdue", "admin/umbrella/loss-reports/:id"],
   PUT: ["admin/inquiry/:id/answer"],
   DELETE: ["alarm/read", "alarm/push-tokens", "auth/account"],
@@ -38,6 +38,12 @@ async function handle(request: Request, context: { params: Promise<{ path: strin
   if (!noBody && (!body || typeof body !== "object" || Array.isArray(body) ||
       !request.headers.get("content-type")?.startsWith("application/json"))) {
     return Response.json({ msg: "입력 내용을 확인해 주세요." }, { status: 400 });
+  }
+  if (key === "admin/release") {
+    if (!Number.isSafeInteger(body.deviceId) || body.deviceId < 1 || new URL(request.url).searchParams.has("deviceId")) {
+      return Response.json({ msg: "관리를 해제할 칸 번호를 하나만 지정해 주세요." }, { status: 400 });
+    }
+    return proxyBackend(target, { method, body: { deviceId: body.deviceId } });
   }
   return proxyBackend(target, { method, body });
 }

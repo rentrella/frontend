@@ -599,20 +599,55 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await firstSlot.getByText("대여 가능합니다.").waitFor();
     await lockCount(0);
     const rentedSlot = page.getByRole("article").filter({ hasText: "우산 #03" });
-    async function moveDoor(scope, opening) {
+    async function moveDoor(scope, opening, id = 3) {
       const label = opening ? "열기" : "닫기";
       const path = opening ? "/api/admin/open" : "/api/admin/close";
       await button(opening ? "강제 열기" : "강제 닫기", scope).click();
-      await modal.getByText("우산 #03", { exact: true }).waitFor();
+      await modal.getByText(`우산 #0${id}`, { exact: true }).waitFor();
       await modal.getByText(/대여 기록과 잠금 상태는 유지/).waitFor();
       const request = page.waitForRequest(req => req.method() === "PATCH" && req.url().endsWith(path));
       await button("우산 칸 강제 " + label, modal).click();
-      assert.deepEqual((await request).postDataJSON(), { deviceId: 3 });
+      assert.deepEqual((await request).postDataJSON(), { deviceId: id });
       await modal.waitFor({ state: "hidden" });
-      await page.getByText("우산 #03 " + label + " 요청을 보냈습니다.").first().waitFor();
+      await page.getByText(`우산 #0${id} ` + label + " 요청을 보냈습니다.").first().waitFor();
+    }
+    async function release(scope, id = 3) {
+      await button("관리 해제", scope).click();
+      assert.ok(await button("관리 해제", modal).isDisabled());
+      await modal.getByRole("checkbox", { name: "문이 닫힌 것을 확인했습니다." }).check();
+      const request = page.waitForRequest(req => req.method() === "PATCH" && req.url().endsWith("/api/admin/release"));
+      await button("관리 해제", modal).click();
+      assert.deepEqual((await request).postDataJSON(), { deviceId: id });
+      await modal.waitFor({ state: "hidden" });
+      await page.getByText(`우산 #0${id} 관리를 해제했습니다.`).first().waitFor();
+      await button("관리 해제", scope).waitFor({ state: "detached" });
     }
     await snapshot("admin-rented-unlocked");
     await moveDoor(rentedSlot, true);
+    await rentedSlot.getByText("관리 중", { exact: true }).waitFor();
+    await rentedSlot.getByText("대여 중", { exact: true }).waitFor();
+    await moveDoor(firstSlot, true, 1);
+    await lockPanel.getByText("관리 중 2칸", { exact: true }).waitFor();
+    assert.equal(await button("잠금 해제", firstSlot).count(), 0);
+    await lockCount(0);
+    await snapshot("admin-managed");
+    const pendingClose = async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.find(slot => slot.deviceId === 1).closing = true;
+      await route.fulfill({ response, json });
+    };
+    await page.route("**/api/umbrella/slots", pendingClose);
+    await moveDoor(firstSlot, false, 1);
+    await firstSlot.getByText("문 닫기 완료를 기다리고 있습니다.").waitFor();
+    assert.ok(await button("관리 해제", firstSlot).isDisabled());
+    await page.unroute("**/api/umbrella/slots", pendingClose);
+    await button("새로고침").click();
+    await firstSlot.getByText("문 닫기 완료를 기다리고 있습니다.").waitFor({ state: "detached" });
+    await release(firstSlot, 1);
+    await firstSlot.getByText("대여 가능합니다.").waitFor();
+    await moveDoor(rentedSlot, false);
+    await release(rentedSlot);
     await button("즉시 잠금", rentedSlot).click();
     await modal.getByText(/학생이 반납할 수 없습니다/).waitFor();
     await modal.getByLabel("잠금 사유").selectOption("MAINTENANCE");
@@ -624,6 +659,10 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await lockPanel.getByText("잠김 1칸 (대여 중 1칸 포함)").waitFor();
     await firstSlot.getByText("대여 가능합니다.").waitFor();
     await moveDoor(rentedSlot, false);
+    await rentedSlot.getByText("관리 중", { exact: true }).waitFor();
+    await rentedSlot.getByText("대여 중 · 잠김 · 점검 중").waitFor();
+    await snapshot("admin-managed-locked");
+    await release(rentedSlot);
     await button("새로고침").click();
     await button("잠금 해제", rentedSlot).waitFor();
     await snapshot("admin-door-controls");
@@ -651,9 +690,14 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("즉시 잠금", modal).click();
     await button("잠금 해제", activeRental).waitFor();
     await moveDoor(page.getByRole("group", { name: "우산 #03 문 제어" }), false);
+    await button("관리 해제", activeRental).waitFor();
     await button("잠금 해제", activeRental).click();
+    await modal.getByText(/관리 중 상태는 유지/).waitFor();
     await button("잠금 해제", modal).click();
     await button("즉시 잠금", activeRental).waitFor();
+    await activeRental.getByText("관리 중", { exact: true }).waitFor();
+    await snapshot("mobile-managed-rental");
+    await release(activeRental);
     await button("학생 정보 동기화").click();
     await button("학생 정보 동기화", modal).click();
     await page.getByText("학생 2명의 정보를 동기화했습니다.").waitFor();
@@ -738,6 +782,17 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
     await page.getByText("남은 기간", { exact: true }).first().waitFor();
     const setSlotLock = locked => page.request.patch(origin + "/api/admin/lock/umbrella", { data: { deviceId: 1, locked } });
+    const manage = action => page.request.patch(origin + "/api/admin/" + action, { data: { deviceId: 1 } });
+    assert.ok((await manage("close")).ok());
+    await page.clock.fastForward(11_000);
+    await button("관리 중").waitFor();
+    assert.ok(await button("관리 중").isDisabled());
+    assert.ok(await button("우산 #01 반납하기").isDisabled());
+    assert.equal((await page.request.post(origin + "/api/umbrella/return", { data: { deviceId: 1 } })).status(), 409);
+    await snapshot("mobile-student-managed");
+    assert.ok((await manage("release")).ok());
+    await page.clock.fastForward(11_000);
+    await button("반납하기").waitFor();
     assert.ok((await setSlotLock(true)).ok());
     await page.clock.fastForward(10_001);
     await button("관리자 잠금 중").waitFor();

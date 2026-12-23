@@ -9,15 +9,23 @@ export type Rental = {
   status: "AVAILABLE" | "RENTING" | "OVERDUE" | "UNAVAILABLE";
   rentedAt: string | null; dueAt: string | null; locked: boolean;
   lockAvailableAt: string | null; unavailableReason: string | null;
+  slotManaged?: boolean;
   totalCount: number; availableCount: number;
 };
 
 // rental.locked is the student's account restriction, which must still allow returns.
-export function returnBlocked(rental: Rental) {
-  return rental.hasRental && rental.unavailableReason === "SLOT_LOCKED";
+export function returnRestriction(rental: Rental) {
+  if (!rental.hasRental) return null;
+  if (rental.slotManaged) return {
+    label: "관리 중", badge: "관리 중",
+    message: "관리자가 이 칸을 관리 중이에요. 관리가 끝난 뒤 반납해 주세요.",
+  };
+  if (rental.unavailableReason === "SLOT_LOCKED") return {
+    label: "관리자 잠금 중", badge: "잠김",
+    message: "관리자가 칸을 잠갔어요. 반납하려면 관리자에게 문의해 주세요.",
+  };
+  return null;
 }
-
-export const lockedReturnMessage = "관리자가 칸을 잠갔어요. 반납하려면 관리자에게 문의해 주세요.";
 
 export const lockReasons = {
   BROKEN: "우산 파손", NO_UMBRELLA: "우산 없음", MAINTENANCE: "점검 중",
@@ -30,8 +38,13 @@ export type Slot = {
   deviceId: number; status: "AVAILABLE" | "RENTED" | "LOCKED";
   lockReason: keyof typeof lockReasons | null; lockNote: string | null;
   rentalStatus: "RENTED_BY_ME" | "RENTED_BY_OTHER" | "OVERDUE" | "RENTED" | null;
-  message: string; rentalMessage: string | null;
+  message: string; rentalMessage: string | null; managed?: boolean; closing?: boolean;
 };
+
+// The server also reports a managed, otherwise available slot as LOCKED for older clients.
+export function isSlotLocked(slot: Slot) {
+  return slot.status === "LOCKED" && (!slot.managed || !!slot.lockReason || !!slot.rentalStatus);
+}
 
 export function slotMessage(slot: Slot) {
   if (slot.message?.trim()) return slot.message;

@@ -23,6 +23,7 @@ PATCH /admin/lock/all
 PATCH /admin/lock/umbrella
 PATCH /admin/lock/user
 PATCH /admin/open
+PATCH /admin/release
 PATCH /admin/rentals/{rentalId}/overdue
 PATCH /admin/umbrella/loss-reports/{id}
 PATCH /alarm/read

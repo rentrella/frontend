@@ -83,7 +83,7 @@ const backend = createServer(async (req, res) => {
     return send({ notificationsEnabled: body.enabled });
   }
   if (path === "/umbrella") {
-    const deviceIds = slots.filter(s => s.status === "AVAILABLE").map(s => s.deviceId);
+    const deviceIds = slots.filter(s => s.status === "AVAILABLE" && !s.managed).map(s => s.deviceId);
     return send({ count: deviceIds.length, deviceIds });
   }
   if (path === "/umbrella/slots") return send(slots.map(slot => {
@@ -91,7 +91,10 @@ const backend = createServer(async (req, res) => {
     const late = admin && slot.deviceId === overdue.deviceId;
     const rentalStatus = slot.status !== "RENTED" && !slot.lockedDuringRental ? null : late ? "OVERDUE" : mine ? "RENTED_BY_ME" : "RENTED_BY_OTHER";
     const rentalMessage = !rentalStatus ? null : late ? "반납 기한이 지났습니다." : mine ? "내가 대여 중입니다." : "다른 사용자가 대여 중입니다.";
-    return { ...slot, rentalStatus, rentalMessage, message: slot.status === "LOCKED" ? slot.lockNote || "잠김" : rentalMessage ?? "대여 가능합니다." };
+    return { ...slot, managed: !!slot.managed, rentalStatus, rentalMessage,
+      status: slot.managed && slot.status === "AVAILABLE" ? "LOCKED" : slot.status,
+      message: slot.managed ? "관리자가 관리 중인 칸이에요"
+        : slot.status === "LOCKED" ? slot.lockNote || "잠김" : rentalMessage ?? "대여 가능합니다." };
   }));
   const lock = path.match(/^\/umbrella\/slots\/(\d+)\/lock$/);
   if (lock) {
@@ -103,8 +106,9 @@ const backend = createServer(async (req, res) => {
     status: deviceId ? "RENTING" : "AVAILABLE", rentedAt: deviceId ? rentedAt : null,
     dueAt: deviceId ? dueAt : null, locked: false, totalCount: slots.length,
     unavailableReason: deviceId && slots[deviceId - 1].lockedDuringRental ? "SLOT_LOCKED" : null,
-    availableCount: slots.filter(s => s.status === "AVAILABLE").length });
+    availableCount: slots.filter(s => s.status === "AVAILABLE" && !s.managed).length });
   if (path === "/umbrella/rental" || path === "/umbrella/return") {
+    if (slots[body.deviceId - 1].managed) return send({ msg: "관리자가 관리 중인 칸입니다." }, 409);
     if (slots[body.deviceId - 1].status === "LOCKED") return send({ msg: "관리자가 칸을 잠갔습니다." }, 409);
     deviceId = path === "/umbrella/rental" ? body.deviceId : null;
     slots[body.deviceId-1].status = deviceId ? "RENTED" : "AVAILABLE";
@@ -183,7 +187,11 @@ const backend = createServer(async (req, res) => {
     }
     return send({ status: "success" });
   }
-  if (["/admin/lock/user", "/admin/open", "/admin/close"].includes(path)) return send({ status: "success" });
+  if (["/admin/open", "/admin/close", "/admin/release"].includes(path)) {
+    slots[body.deviceId - 1].managed = path !== "/admin/release";
+    return send({ status: "success" });
+  }
+  if (path === "/admin/lock/user") return send({ status: "success" });
   return send({ msg: "Unexpected upstream request" }, 404);
 });
 backend.listen(0, "127.0.0.1");
@@ -279,6 +287,7 @@ try {
   await check("GET", "admin/umbrella/loss-reports", 403);
   await check("GET", "admin/students", 403);
   await check("PATCH", "admin/close", 403, { deviceId: 3 });
+  await check("PATCH", "admin/release", 403, { deviceId: 3 });
   await check("POST", "inquiry", 200, { content: "test" });
   await check("PATCH", "profile/notifications", 200, { enabled: true });
   await check("POST", "alarm/push-tokens", 204, { token: "test-push-token" });
@@ -307,6 +316,15 @@ try {
   await check("PATCH", "admin/open", 200, { deviceId: 2 });
   assert.deepEqual(last.body, { deviceId: 2 });
   await check("PATCH", "admin/close", 400, null, null);
+  await check("PATCH", "admin/release", 400, { deviceId: 0 }, null);
+  await check("PATCH", "admin/release?deviceId=1", 400, { deviceId: 2 }, null);
+  assert.equal((await check("GET", "umbrella", 200)).deviceIds.includes(2), false);
+  await check("POST", "umbrella/rental", 409, { deviceId: 2 });
+  await check("PATCH", "admin/close", 200, { deviceId: 2 });
+  assert.equal((await check("GET", "umbrella/slots", 200))[1].managed, true);
+  await check("PATCH", "admin/release", 200, { deviceId: 2 });
+  assert.deepEqual(last.body, { deviceId: 2 });
+  assert.equal((await check("GET", "umbrella/slots", 200))[1].managed, false);
   await check("PATCH", "admin/close", 400, { deviceId: -1 }, null);
   await check("PATCH", "admin/close?deviceId=2", 400, { deviceId: 3 }, null);
   await check("PATCH", "admin/close?deviceId=3&deviceId=3", 400, null, null);
@@ -317,7 +335,13 @@ try {
   assert.equal(lockedRental.status, "LOCKED");
   assert.equal(lockedRental.rentalStatus, "OVERDUE");
   await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 3, locked: false });
-  assert.equal((await check("GET", "umbrella/slots", 200))[2].status, "RENTED");
+  const stillManaged = (await check("GET", "umbrella/slots", 200))[2];
+  assert.equal(stillManaged.status, "RENTED");
+  assert.equal(stillManaged.managed, true);
+  await check("PATCH", "admin/lock/all", 200, { locked: false });
+  assert.equal((await check("GET", "umbrella/slots", 200))[2].managed, true);
+  await check("POST", "umbrella/slots/4/lock", 200, { reason: "BROKEN", note: "손잡이 교체 중" });
+  await check("PATCH", "admin/release", 200, { deviceId: 3 });
   await check("POST", "umbrella/slots/2/lock", 200, { reason: "BROKEN", note: "점검 중" });
   assert.equal((await check("GET", "umbrella/slots", 200))[1].message, "점검 중");
   await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 2, locked: false });

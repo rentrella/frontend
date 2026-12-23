@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useResource } from "../lib/use-resource";
 import { alertAge, loadAlerts, loadProfile, studentAge } from "../student/student-data";
 import { adminAge, loadAdminInquiries, loadAdminReports, loadAdminSlots, loadEvents, loadOverdue, loadRentals,
@@ -16,7 +17,15 @@ export function useAdminData(tab: Tab) {
   const dashboard = tab === "대시보드";
   const rentals = useResource(loadRentals, adminAge, authorized && (dashboard || tab === "대여 학생"), adminAge);
   const overdue = useResource(loadOverdue, adminAge, authorized && (dashboard || tab === "대여 학생"), adminAge);
-  const slots = useResource(loadAdminSlots, adminAge, authorized && (dashboard || tab === "잠금 제어" || tab === "대여 학생"), adminAge);
+  const showSlots = authorized && (dashboard || tab === "잠금 제어" || tab === "대여 학생");
+  const slots = useResource(loadAdminSlots, adminAge, showSlots, adminAge);
+  const reloadSlots = slots.reload;
+  const awaitingClose = showSlots && slots.data?.some(slot => slot.managed && slot.closing);
+  useEffect(() => {
+    if (!awaitingClose) return;
+    const timer = window.setInterval(() => { if (!document.hidden) void reloadSlots(); }, 3000);
+    return () => window.clearInterval(timer);
+  }, [awaitingClose, reloadSlots]);
   const inquiries = useResource(loadAdminInquiries, inboxAge, authorized, inboxAge);
   const events = useResource(loadEvents, adminAge, authorized && (dashboard || tab === "로그 확인"), adminAge);
   const reports = useResource(loadAdminReports, inboxAge, authorized, inboxAge);

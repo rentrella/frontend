@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { DoorClosed, DoorOpen, FileSearch, LockKeyhole, LockKeyholeOpen, Umbrella } from "lucide-react";
 import { useState } from "react";
-import { asDate, dateTime, device, duration, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
+import { asDate, dateTime, device, duration, isSlotLocked, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
   type LossCategory, type LossReport, type Slot } from "../lib/models";
 import type { AdminData } from "./admin-data";
 import InquiryThread, { awaitingAnswer } from "../InquiryThread";
@@ -26,12 +26,22 @@ type Open = (op: Operation) => void;
 
 const menuIcons = ["admin-dot", "admin-students", "lock", "admin-events", "chat"];
 
-function SlotLockButton({ slot, open, disabled }: { slot: Slot; open: Open; disabled: boolean }) {
-  const Icon = slot.status === "LOCKED" ? LockKeyholeOpen : LockKeyhole;
-  return <button className={action + " flex min-h-11 w-full items-center justify-center gap-1.5"}
-    disabled={disabled} onClick={() => open({ type: "lock", slot })}>
-    <Icon size={16} aria-hidden="true" />{lockActionLabel(slot)}
-  </button>;
+function SlotControls({ slot, open, disabled }: { slot: Slot; open: Open; disabled: boolean }) {
+  const LockIcon = isSlotLocked(slot) ? LockKeyholeOpen : LockKeyhole;
+  return <div className="grid w-full gap-2">
+    {slot.managed && <p className="rounded-xl bg-violet-50 px-3 py-2 text-xs leading-5 break-keep text-violet-900" role="status">
+      {slot.closing ? "문 닫기 완료를 기다리고 있습니다." : "문이 열려 있으면 강제 닫기를 누르고, 닫힌 것을 확인한 뒤 관리를 해제하세요."}
+    </p>}
+    <div className={slot.managed ? "grid grid-cols-2 gap-2" : ""}>
+      <button className={action + " flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap px-2"}
+        disabled={disabled} onClick={() => open({ type: "lock", slot })}>
+        <LockIcon size={16} aria-hidden="true" />{lockActionLabel(slot)}
+      </button>
+      {slot.managed && <button className="min-h-11 rounded-full bg-violet-700 px-2 text-sm font-bold text-white hover:bg-violet-800 disabled:opacity-50"
+        disabled={disabled || slot.closing} onClick={() => open({ type: "release", slot })}>관리 해제</button>}
+    </div>
+    <DoorControls deviceId={slot.deviceId} open={open} disabled={disabled} />
+  </div>;
 }
 
 function DoorControls({ deviceId, open, disabled = false }: { deviceId: number; open: Open; disabled?: boolean }) {
@@ -80,10 +90,11 @@ export default function AdminDashboard() {
     "문의 관리": { count: pending.length, label: "답변 대기" },
     "분실 신고": { count: unresolved, label: "미처리" },
   };
-  const locked = slots.filter(row => row.status === "LOCKED").length;
+  const managed = slots.filter(row => row.managed).length;
+  const locked = slots.filter(isSlotLocked).length;
   const rented = slots.filter(row => row.status === "RENTED").length;
-  const lockedRentals = slots.filter(row => row.status === "LOCKED" && row.rentalStatus).length;
-  const available = slots.length - locked - rented;
+  const lockedRentals = slots.filter(row => isSlotLocked(row) && row.rentalStatus).length;
+  const available = slots.filter(row => !row.managed && row.status === "AVAILABLE").length;
   const locksDisabled = refreshingLocks || !!error("slots") || !slots.length;
   const emphasizeUnlock = available === 0 && locked > 0;
   const stats = [
@@ -149,7 +160,7 @@ export default function AdminDashboard() {
           <p className="text-sm text-[#6b7280]">{koreanDate(new Date())} · 관리자</p>
           <h1 className="mt-1.5 text-2xl font-bold sm:text-[36px] sm:leading-[52px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
           <p className="mt-1.5 text-[15px] leading-[21px] font-medium text-[#4b5563]">{tab === "잠금 제어"
-            ? "개별 잠금은 대여와 반납을 제한합니다. 문을 열거나 닫아도 대여 기록은 유지됩니다."
+            ? "개별 잠금은 대여와 반납을 제한합니다. 문을 열거나 닫아도 대여 기록은 유지되며, 관리 해제를 해야 학생이 다시 이용할 수 있습니다."
             : "대여 현황, 하드웨어 잠금, 문의, 메시지 전송을 한 화면에서 관리합니다."}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -175,13 +186,15 @@ export default function AdminDashboard() {
             : !slots.length ? <p className="caption mt-2">등록된 우산 칸이 없습니다.</p> : <>
               <div aria-hidden="true" className="mt-4 flex h-2 overflow-hidden rounded-full">
                 <span className="bg-sky-500" style={{ flex: available }} />
-                <span className="bg-amber-400" style={{ flex: rented }} />
-                <span className="bg-slate-600" style={{ flex: locked }} />
+                <span className="bg-amber-400" style={{ flex: slots.filter(row => !row.managed && row.status === "RENTED").length }} />
+                <span className="bg-slate-600" style={{ flex: slots.filter(row => !row.managed && isSlotLocked(row)).length }} />
+                <span className="bg-violet-500" style={{ flex: managed }} />
               </div>
               <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold tabular-nums">
                 <span className="text-sky-800">대여 가능 {available}칸</span>
                 <span className="text-amber-800">대여 중 {rented + lockedRentals}칸</span>
                 <span className="text-slate-700">잠김 {locked}칸{lockedRentals > 0 && ` (대여 중 ${lockedRentals}칸 포함)`}</span>
+                {managed > 0 && <span className="text-violet-800">관리 중 {managed}칸</span>}
               </div>
             </>}
           {lastLockAction && <p className="mt-2 text-sm font-medium break-keep text-sky-800">내 최근 요청 · {lastLockAction}</p>}
@@ -198,7 +211,7 @@ export default function AdminDashboard() {
               <LockKeyholeOpen size={16} aria-hidden="true" />전체 해제
             </button>
           </div>
-          <p className="text-xs leading-5 break-keep text-slate-600">대여 중인 칸은 개별 잠금 시 즉시, 전체 잠금 시 반납 후 잠깁니다. 전체 해제는 개별 잠금과 예약을 모두 해제합니다.</p>
+          <p className="text-xs leading-5 break-keep text-slate-600">대여 중인 칸은 개별 잠금 시 즉시, 전체 잠금 시 반납 후 잠깁니다. 전체 해제 후에도 관리 중인 칸은 별도로 관리 해제를 눌러 주세요.</p>
         </div>
       </section>}
       {dashboard && <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-6">
@@ -262,17 +275,20 @@ export default function AdminDashboard() {
         {slots.map(slot => <article key={slot.deviceId} className={card + " flex flex-col gap-3"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">{device(slot.deviceId)}</h2>
-            {slot.status === "LOCKED" ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{slot.rentalStatus && "대여 중 · "}잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
-              : slot.status === "RENTED" ? <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">대여 중</span>
-              : <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">대여 가능</span>}
+            <div className="flex flex-wrap gap-1.5">
+              {slot.managed && <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800">관리 중</span>}
+              {isSlotLocked(slot) ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{slot.rentalStatus && "대여 중 · "}잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
+                : slot.status === "RENTED" ? <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">대여 중</span>
+                : !slot.managed && <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">대여 가능</span>}
+            </div>
           </div>
-          <p className="text-sm wrap-anywhere text-slate-600">{slot.lockReason === "ALL_LOCKED" ? "전체 잠금으로 대여가 중지됐습니다." : slotMessage(slot)}</p>
-          {slot.status === "LOCKED" && slot.rentalStatus && <p className="text-sm text-amber-800">
+          <p className="text-sm wrap-anywhere text-slate-600">{slot.managed ? "관리 해제 전까지 학생은 대여·반납할 수 없습니다."
+            : slot.lockReason === "ALL_LOCKED" ? "전체 잠금으로 대여가 중지됐습니다." : slotMessage(slot)}</p>
+          {slot.status === "LOCKED" && slot.rentalStatus && !slot.managed && <p className="text-sm text-amber-800">
             {slot.rentalStatus === "OVERDUE" && "연체 중입니다. "}잠금을 해제하면 학생이 반납할 수 있습니다.
           </p>}
           <div className="mt-auto grid gap-2 border-t border-slate-100 pt-3">
-            <SlotLockButton slot={slot} open={open} disabled={locksDisabled} />
-            <DoorControls deviceId={slot.deviceId} open={open} disabled={locksDisabled} />
+            <SlotControls slot={slot} open={open} disabled={locksDisabled} />
           </div>
         </article>)}
       </section>}
@@ -301,6 +317,9 @@ export default function AdminDashboard() {
         if (operation.type === "all" || operation.type === "lock") {
           setLastLockAction(result);
           if (tab === "대여 학생") setMessage(result + " 완료");
+          void refreshLocks();
+        } else if (operation.type === "open" || operation.type === "close" || operation.type === "release") {
+          setMessage(result);
           void refreshLocks();
         } else {
           setMessage(result);
@@ -348,7 +367,7 @@ function Rentals({ data, rows, open, compact, locksDisabled }: {
       </thead>
       <tbody className="max-md:block">{rows.map(row => {
         const item = late.get(row.id);
-          const slot = row.returnedAt ? undefined : slots.get(row.deviceId);
+        const slot = row.returnedAt ? undefined : slots.get(row.deviceId);
         const due = new Date(asDate(row.rentedAt).getTime() + 7 * 86400000).toISOString();
         return <tr className="border-b border-[#edf2f8] last:border-none max-md:grid max-md:grid-cols-2 max-md:gap-y-3 max-md:py-4" key={row.id}>
           <td className="font-semibold md:px-3 md:py-5">{row.studentNumber ?? "학번 미등록"}{!compact && <small className="block text-[#637ba0]">ID {row.userId}</small>}</td>
@@ -359,13 +378,15 @@ function Rentals({ data, rows, open, compact, locksDisabled }: {
             <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${item ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
               {row.returnedAt ? "반납 완료" : item ? duration(item.overdueMinutes * 60000) + " 연체" : "정상"}
             </span>
+            {slot?.managed && <p className="mt-1 font-semibold text-violet-800">관리 중</p>}
+            {slot && isSlotLocked(slot) && <p className="mt-1 font-semibold text-slate-700">잠김</p>}
             {!compact && item?.reviewNote && <p className="caption">{item.reviewNote}</p>}
             {!compact && item?.reviewedAt && <p className="caption">기록 · {dateTime(item.reviewedAt)}</p>}
           </td>
           {!compact && <td className="max-md:col-span-2 md:p-3"><div className="flex min-w-52 flex-wrap gap-2">
-            {slot && (slot.status === "RENTED" || (slot.status === "LOCKED" && slot.rentalStatus)) &&
-              <SlotLockButton slot={slot} open={open} disabled={locksDisabled} />}
-            {!row.returnedAt && <DoorControls deviceId={row.deviceId} open={open} />}
+            {slot && (slot.status === "RENTED" || slot.rentalStatus)
+              ? <SlotControls slot={slot} open={open} disabled={locksDisabled} />
+              : !row.returnedAt && <DoorControls deviceId={row.deviceId} open={open} />}
             <button className={action} onClick={() => open({ type: "message", userId: row.userId })}>메시지</button>
             <button className={action} onClick={() => open({ type: "ban", userId: row.userId })}>제한</button>
             {item && <>

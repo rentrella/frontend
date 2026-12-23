@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, Sun } from "lucide-react";
-import { dateTime, device, lockedReturnMessage, returnBlocked, slotMessage, type Availability, type Rental, type Slot } from "../lib/models";
+import { dateTime, device, returnRestriction, slotMessage, type Availability, type Rental, type Slot } from "../lib/models";
 import { Icon } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { UmbrellaIcon, getWeatherKind, weatherLabels } from "./Umbrellas";
@@ -125,7 +125,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
   const hasAvailableSlot = slotsLoading ? rental.availableCount > 0 :
     slots.some(slot => slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId));
   const canRent = !disabled && !rental.hasRental && !rental.locked && rental.status === "AVAILABLE";
-  const blocked = returnBlocked(rental);
+  const blocked = returnRestriction(rental);
 
   return <>{navigation}<div ref={stage} className="standard-sections" data-screen={screen} data-weather={kind}
     data-scene-quality={scene.light ? "light" : "full"} data-scene-paused={scene.paused || undefined}>
@@ -179,7 +179,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
               <h2>{!loadedRental ? rentalError ? "대여 상태를 확인하지 못했어요." : "대여 상태를 확인하고 있어요." : rental.hasRental && rental.deviceId != null
                 ? `${device(rental.deviceId)} ${rental.status === "OVERDUE" ? "연체 중" : "대여 중"}`
                 : rental.status === "AVAILABLE" ? "우산 대여가 가능해요!" : "현재 우산을 대여할 수 없어요."}</h2>
-              <p>{!loadedRental ? rentalError ? "잠시 후 다시 접속해 주세요." : "잠시만 기다려 주세요." : blocked ? lockedReturnMessage : rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
+              <p>{!loadedRental ? rentalError ? "잠시 후 다시 접속해 주세요." : "잠시만 기다려 주세요." : blocked ? blocked.message : rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
             </div>
           </div>
           <dl className="standard-rental-details">
@@ -192,9 +192,9 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
               <div><dt>전체 우산</dt><dd>{loadedRental ? rental.totalCount + "개" : "–"}</dd></div>
             </>}
           </dl>
-          {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled || blocked} onClick={() => {
+          {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled || !!blocked} onClick={() => {
             if (rental.deviceId != null) open({ type: "return", id: rental.deviceId });
-          }}>{blocked ? "관리자 잠금 중" : returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
+          }}>{blocked ? blocked.label : returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
           {canRent && hasAvailableSlot && <button type="button" className="primary standard-rental-lend" onClick={event => navigateWithKeyboard(1, event.detail === 0)}>
             우산 대여하기
           </button>}
@@ -221,11 +221,11 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
           const ready = canRent && slot.status === "AVAILABLE" && !!availableIds?.has(slot.deviceId);
           const otherRental = slot.status === "RENTED" && !mine;
           const late = slot.rentalStatus === "OVERDUE" || (Boolean(mine) && rental.status === "OVERDUE");
-          const locked = mine && blocked;
-          const badge = locked ? "잠김" : late && mine ? "연체됨" : mine ? "대여중" : ready ? "준비됨" : "대여불가";
-          const icon = locked ? "UNAVAILABLE" : late ? "OVERDUE" : mine || otherRental ? "RENTING" : ready ? "AVAILABLE" : "UNAVAILABLE";
+          const restriction = mine ? blocked : null;
+          const badge = slot.managed ? "관리 중" : restriction ? restriction.badge : late && mine ? "연체됨" : mine ? "대여중" : ready ? "준비됨" : "대여불가";
+          const icon = slot.managed || restriction ? "UNAVAILABLE" : late ? "OVERDUE" : mine || otherRental ? "RENTING" : ready ? "AVAILABLE" : "UNAVAILABLE";
           const name = device(slot.deviceId);
-          const detail = locked ? slot.lockNote || "관리자에게 잠금 해제를 요청해 주세요."
+          const detail = slot.managed ? "관리자가 이 칸을 관리 중이에요." : restriction ? slot.lockNote || restriction.message
             : mine && rental.dueAt ? `반납 기한 · ${dateTime(rental.dueAt)}`
             : slot.status === "AVAILABLE" && !ready
               ? rental.hasRental ? "이용 중인 우산을 반납하면 빌릴 수 있어요." : "현재 이 칸에서는 대여할 수 없어요."
@@ -239,7 +239,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
             </div></div>
             <h3>{name}</h3>
             <p title={detail}>{detail}</p>
-            <button className="primary" type="button" disabled={disabled || locked || !mine && !ready}
+            <button className="primary" type="button" disabled={disabled || !!restriction || !!slot.managed || !mine && !ready}
               aria-label={name + (mine ? " 반납하기" : " 대여하기")}
               onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{mine ? "반납하기" : "대여하기"}</button>
           </article>;
