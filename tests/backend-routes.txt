@@ -4,6 +4,7 @@ DELETE /alarm/push-tokens
 POST /alarm/push-tokens
 GET /admin/inquiry
 GET /admin/rentals/overdue
+GET /admin/students
 GET /admin/umbrella
 GET /admin/umbrella/events
 GET /admin/umbrella/loss-reports
