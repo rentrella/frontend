@@ -420,6 +420,22 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     }
     await page.setViewportSize({ width: 1440, height: 1024 });
     await snapshot("account");
+    {
+      let releaseRental;
+      const rentalHeld = new Promise(resolve => { releaseRental = resolve; });
+      const rentalPath = "**/api/umbrella/me";
+      const holdRental = async route => { await rentalHeld; await route.continue(); };
+      await page.route(rentalPath, holdRental);
+      try {
+        await page.reload();
+        await page.getByRole("heading", { name: "인증된 계정 정보" }).waitFor();
+        await page.getByText("대여 상태를 확인하고 있어요.").waitFor();
+      } finally {
+        releaseRental();
+      }
+      await page.getByText("대여 상태를 확인하고 있어요.").waitFor({ state: "hidden" });
+      await page.unroute(rentalPath, holdRental);
+    }
     let releaseReports;
     const reportsHeld = new Promise(resolve => { releaseReports = resolve; });
     const holdReports = async route => { await reportsHeld; await route.continue(); };
@@ -433,6 +449,11 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.getByText(/열쇠 분실 ·/).waitFor();
     await page.getByText(/우산 분실 ·/).waitFor();
     await page.unroute("**/umbrella/loss-reports/me", holdReports);
+    const historyCardStyle = await page.locator(".account-history-item").first().evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.backgroundColor, style.borderTopColor, style.borderTopWidth];
+    });
+    assert.deepEqual(historyCardStyle, ["rgb(255, 255, 255)", "rgb(217, 225, 236)", "1px"]);
     await snapshot("history");
     await button("문의하기").click();
     await modal.waitFor();
@@ -446,7 +467,10 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       assert.equal(await modal.count(), 0);
     }
     await button("알림 내역").click();
-    assert.equal(await page.locator(".account-section-body").getAttribute("data-direction"), "left");
+    assert.deepEqual(await page.locator(".account-section-body").evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.borderTopLeftRadius, style.overflowY, style.animationName];
+    }), ["14px", "auto", "none"]);
     await page.waitForFunction(() => {
       const tabs = document.querySelector(".account-tabs");
       return tabs?.getAttribute("data-active") === "1" &&
@@ -542,7 +566,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       const animation = card.getAnimations().find(item => item.animationName === "account-inquiry-highlight");
       if (animation) await animation.finished;
     });
-    assert.equal(await highlightedInquiry.evaluate(card => getComputedStyle(card).borderTopColor), "rgba(0, 0, 0, 0)");
+    assert.equal(await highlightedInquiry.evaluate(card => getComputedStyle(card).borderTopColor), historyCardStyle[1]);
     await page.unroute("**/api/inquiry/me", receiveInquiry);
     await button("계정 정보 및 설정").click();
       await link("비밀번호 변경").click();
