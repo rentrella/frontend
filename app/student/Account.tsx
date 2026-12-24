@@ -6,7 +6,8 @@ import { Dialog, Icon, Notice } from "../ui";
 import InquiryThread from "../InquiryThread";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
-import { asDate, dateTime, device, duration, koreanDate, lossCategories, lossStatus, returnRestriction, type Alarm, type Inquiry, type LossReport, type Profile, type Rental } from "../lib/models";
+import { asDate, dateTime, device, doorMoving, duration, koreanDate, lossCategories, lossStatus, returnRestriction, type Alarm, type Inquiry, type LossReport, type Profile, type Rental } from "../lib/models";
+import { DoorStatus } from "./DoorStatus";
 import { alertAge, loadInquiries, loadReports, prepareHistory } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
@@ -65,8 +66,9 @@ function WithdrawalDialog({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-export default function Account({ profile, rental, open, clearMessage, setNotifications, notificationsBusy, alerts, reports, now, tab = "profile" }: {
+export default function Account({ profile, rental, open, recentStatus, clearMessage, setNotifications, notificationsBusy, alerts, reports, now, tab = "profile" }: {
   profile: Profile; rental: Rental; open: OpenAction; clearMessage: () => void;
+  recentStatus?: React.ReactNode;
   setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
   alerts: ReturnType<typeof useResource<Alarm[]>>; reports?: LossReport[]; now: number;
 }) {
@@ -178,7 +180,7 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
         <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>
         <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>
       </div>
-      <AccountRental rental={rental} open={open} />
+      <AccountRental rental={rental} open={open} recentStatus={recentStatus} />
       <div className="account-card account-shortcuts">
         <button type="button" role="switch" aria-label="알림 받기" aria-checked={profile.notificationsEnabled}
           disabled={notificationsBusy} onClick={() => setNotifications(!profile.notificationsEnabled)}>
@@ -230,7 +232,7 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
 
 const rentalBadges = { AVAILABLE: "준비됨", RENTING: "대여중", OVERDUE: "연체됨", UNAVAILABLE: "대여불가" };
 
-function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
+function AccountRental({ rental, open, recentStatus }: { rental: Rental; open: OpenAction; recentStatus?: React.ReactNode }) {
   const { status, rentalId, deviceId } = rental;
   const late = status === "OVERDUE";
   const active = rental.hasRental && deviceId != null;
@@ -259,8 +261,9 @@ function AccountRental({ rental, open }: { rental: Rental; open: OpenAction }) {
         <div><dt>전체 우산</dt><dd>{rental.totalCount}개</dd></div>
       </>}
     </dl>
-    {active && <button type="button" className="primary account-return" disabled={!!blocked}
-      onClick={() => open({ type: "return", id: deviceId })}>{blocked?.label ?? "반납하기"}</button>}
+    {recentStatus}
+    {active && <button type="button" className="primary account-return" disabled={!!blocked || doorMoving(rental)}
+      onClick={() => open({ type: "return", id: deviceId })}>{doorMoving(rental) ? <DoorStatus door={rental} /> : blocked?.label ?? "반납하기"}</button>}
   </section>;
 }
 

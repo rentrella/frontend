@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, Icon } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { loadWeather, weatherAge, type WeatherSeed } from "./student-data";
-import { asDate, dateTime, device, duration, returnRestriction, slotMessage, type Rental, type Slot } from "../lib/models";
+import { asDate, dateTime, device, doorMoving, duration, returnRestriction, slotMessage, type Rental, type Slot } from "../lib/models";
+import { DoorStatus } from "./DoorStatus";
 import type { OpenAction } from "./Dashboard";
 import LossReportButton from "./LossReportButton";
 
@@ -190,6 +191,8 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
     <span ref={wormRef} className="worm-pointer" aria-hidden="true"><i /></span>
     {slots.map(slot => {
       const mine = rental.hasRental && rental.deviceId === slot.deviceId;
+      const door = mine ? rental : slot;
+      const moving = doorMoving(door);
       const ready = slot.status === "AVAILABLE" && !!availableIds?.has(slot.deviceId);
       const canRent = ready && rental.status === "AVAILABLE" && !rental.hasRental && !rental.locked;
       const blocked = slot.managed || (mine && !!restriction);
@@ -202,14 +205,14 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
         : mine ? "나랑 외출 중!"
         : state === "rented" ? "우산 들고 외출 중!"
         : "잠깐 굴을 비웠어요.";
-      const actionable = !blocked && (mine || canRent);
+      const actionable = !moving && !blocked && (mine || canRent);
       return <div className="station-slot-wrap" key={slot.deviceId}><button type="button" className="station-slot" data-state={state} data-action={actionable ? "rental" : "details"}
-        aria-label={mine && !blocked ? name + " 반납하기" : canRent ? name + " 대여하기" : name + " " + description}
-        disabled={disabled && actionable}
+        aria-label={moving ? undefined : mine && !blocked ? name + " 반납하기" : canRent ? name + " 대여하기" : name + " " + description}
+        disabled={moving || (disabled && actionable)}
         onClick={() => actionable ? open({ type: mine ? "return" : "rent", id: slot.deviceId }) : setDetailId(slot.deviceId)}>
         <MoleArt ready={state === "ready"} look={personality.look} boarded={slot.status === "LOCKED"} />
         <span className="station-slot-title"><i aria-hidden="true" />{name}</span>
-        <span className="station-slot-status">{description}</span>
+        <span className="station-slot-status">{moving ? <DoorStatus door={door} /> : description}</span>
       </button>
         {mine && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
           onReport={id => open({ type: "loss", id })} />}
