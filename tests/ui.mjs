@@ -301,6 +301,16 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("닫기", modal).click();
     await page.getByText("우산 들고 외출 중!").waitFor();
     await snapshot("main");
+    let doorClosing = false;
+    let closesAt = null;
+    const slotPath = "**/api/umbrella/slots";
+    await page.route(slotPath, async route => {
+      const response = await route.fetch();
+      if (!response.ok()) return route.fulfill({ response });
+      const slots = await response.json();
+      return route.fulfill({ response, json: slots.map(slot =>
+        slot.deviceId === 1 ? { ...slot, closing: doorClosing, closesAt } : slot) });
+    });
     testingExpiry = true;
     await page.context().clearCookies({ name: "rentrella-access" });
     await page.reload();
@@ -322,6 +332,17 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.equal(await portrait.getAttribute("aria-pressed"), "true");
     await modal.getByText("짜잔!", { exact: true }).waitFor();
     await button("대여하기", modal).click();
+    const openingDoor = page.locator(".station-slot").filter({ hasText: "우산함이 열리는 중입니다" });
+    await openingDoor.waitFor();
+    assert.equal(await openingDoor.isDisabled(), true);
+    closesAt = new Date((await page.evaluate(() => Date.now())) + 5000).toISOString();
+    doorClosing = true;
+    await page.getByRole("timer").filter({ hasText: /자동 닫힘까지 \d+초/ }).waitFor();
+    const closingDoor = page.locator(".station-slot").filter({ hasText: "우산함이 닫히는 중입니다" });
+    await closingDoor.waitFor();
+    assert.equal(await closingDoor.isDisabled(), true);
+    doorClosing = false;
+    closesAt = null;
     await page.getByText("나랑 외출 중!").waitFor();
     await page.getByRole("button", { name: "두더지 01 반납하기", exact: true }).hover();
     await page.locator(".worm-pointer").waitFor({ state: "hidden" });
@@ -348,7 +369,15 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     }
     await page.getByRole("button", { name: "두더지 01 반납하기", exact: true }).click();
     await button("반납하기", modal).click();
+    await openingDoor.waitFor();
+    closesAt = new Date(Date.now() - 1000).toISOString();
+    doorClosing = true;
+    await closingDoor.waitFor();
+    assert.equal(await closingDoor.isDisabled(), true);
+    doorClosing = false;
+    closesAt = null;
     await readyHole.hover();
+    await page.unroute(slotPath);
     await page.locator(".worm-pointer").waitFor();
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     const preparedProfile = page.waitForResponse(res => res.url().endsWith("/api/profile") && res.ok());

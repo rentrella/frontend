@@ -4,7 +4,15 @@ export type Profile = {
   number: number | null; registeredAt: string | null;
 };
 
-export type Rental = {
+export type DoorMotion = {
+  opening?: boolean;
+  closing?: boolean;
+  closesAt?: string | null;
+};
+
+export const doorMoving = (door?: DoorMotion) => !!(door?.opening || door?.closing);
+
+export type Rental = DoorMotion & {
   hasRental: boolean; rentalId: number | null; deviceId: number | null;
   status: "AVAILABLE" | "RENTING" | "OVERDUE" | "UNAVAILABLE";
   rentedAt: string | null; dueAt: string | null; locked: boolean;
@@ -34,11 +42,11 @@ export const lockReasons = {
 
 export type Availability = { count: number; deviceIds: number[] };
 
-export type Slot = {
+export type Slot = DoorMotion & {
   deviceId: number; status: "AVAILABLE" | "RENTED" | "LOCKED";
   lockReason: keyof typeof lockReasons | null; lockNote: string | null;
   rentalStatus: "RENTED_BY_ME" | "RENTED_BY_OTHER" | "OVERDUE" | "RENTED" | null;
-  message: string; rentalMessage: string | null; managed?: boolean; closing?: boolean;
+  message: string; rentalMessage: string | null; managed?: boolean;
 };
 
 // The server also reports a managed, otherwise available slot as LOCKED for older clients.

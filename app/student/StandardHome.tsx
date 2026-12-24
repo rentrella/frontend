@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, Sun } from "lucide-react";
-import { dateTime, device, returnRestriction, slotMessage, type Availability, type Rental, type Slot } from "../lib/models";
+import { dateTime, device, doorMoving, returnRestriction, slotMessage, type Availability, type Rental, type Slot } from "../lib/models";
+import { DoorStatus } from "./DoorStatus";
 import { Icon } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { UmbrellaIcon, getWeatherKind, weatherLabels } from "./Umbrellas";
@@ -21,6 +22,7 @@ type StandardHomeProps = {
   open: OpenAction;
   disabled: boolean;
   returning?: boolean;
+  recentStatus?: ReactNode;
   slotsLoading?: boolean;
   rentalError?: string;
   slotsError?: string;
@@ -50,7 +52,7 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
   return Math.round(12 + (maximum - 12) * intensity);
 }
 
-export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, navigation, slotsLoading, rentalError, slotsError, initialWeather, inventory }: StandardHomeProps) {
+export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, recentStatus, navigation, slotsLoading, rentalError, slotsError, initialWeather, inventory }: StandardHomeProps) {
   const scene = useScenePerformance();
   const rental = loadedRental ?? emptyRental;
   const summary = loadedRental ?? inventory;
@@ -123,7 +125,7 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
   }, [screen]);
 
   const hasAvailableSlot = slotsLoading ? rental.availableCount > 0 :
-    slots.some(slot => slot.status === "AVAILABLE" && availableIds?.has(slot.deviceId));
+    slots.some(slot => slot.status === "AVAILABLE" && !doorMoving(slot) && availableIds?.has(slot.deviceId));
   const canRent = !disabled && !rental.hasRental && !rental.locked && rental.status === "AVAILABLE";
   const blocked = returnRestriction(rental);
 
@@ -192,9 +194,10 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
               <div><dt>전체 우산</dt><dd>{loadedRental ? rental.totalCount + "개" : "–"}</dd></div>
             </>}
           </dl>
-          {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled || !!blocked} onClick={() => {
+          {recentStatus}
+          {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled || !!blocked || doorMoving(rental)} onClick={() => {
             if (rental.deviceId != null) open({ type: "return", id: rental.deviceId });
-          }}>{blocked ? blocked.label : returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
+          }}>{doorMoving(rental) ? <DoorStatus door={rental} /> : blocked ? blocked.label : returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
           {canRent && hasAvailableSlot && <button type="button" className="primary standard-rental-lend" onClick={event => navigateWithKeyboard(1, event.detail === 0)}>
             우산 대여하기
           </button>}
@@ -218,7 +221,9 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
       <div className="standard-card-grid" role="group" aria-label="우산 칸 목록">
         {slots.map(slot => {
           const mine = rental.hasRental && rental.deviceId === slot.deviceId;
-          const ready = canRent && slot.status === "AVAILABLE" && !!availableIds?.has(slot.deviceId);
+          const door = mine ? rental : slot;
+          const moving = doorMoving(door);
+          const ready = !moving && canRent && slot.status === "AVAILABLE" && !!availableIds?.has(slot.deviceId);
           const otherRental = slot.status === "RENTED" && !mine;
           const late = slot.rentalStatus === "OVERDUE" || (Boolean(mine) && rental.status === "OVERDUE");
           const restriction = mine ? blocked : null;
@@ -239,9 +244,9 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
             </div></div>
             <h3>{name}</h3>
             <p title={detail}>{detail}</p>
-            <button className="primary" type="button" disabled={disabled || !!restriction || !!slot.managed || !mine && !ready}
-              aria-label={name + (mine ? " 반납하기" : " 대여하기")}
-              onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{mine ? "반납하기" : "대여하기"}</button>
+            <button className="primary" type="button" disabled={disabled || moving || !!restriction || !!slot.managed || !mine && !ready}
+              aria-label={moving ? undefined : name + (mine ? " 반납하기" : " 대여하기")}
+              onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{moving ? <DoorStatus door={door} /> : mine ? "반납하기" : "대여하기"}</button>
           </article>;
         })}
       </div>
