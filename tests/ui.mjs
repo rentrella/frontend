@@ -566,7 +566,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       const animation = card.getAnimations().find(item => item.animationName === "account-inquiry-highlight");
       if (animation) await animation.finished;
     });
-    assert.equal(await highlightedInquiry.evaluate(card => getComputedStyle(card).borderTopColor), "rgba(0, 0, 0, 0)");
+    assert.equal(await highlightedInquiry.evaluate(card => getComputedStyle(card).borderTopColor), historyCardStyle[1]);
     await page.unroute("**/api/inquiry/me", receiveInquiry);
     await button("계정 정보 및 설정").click();
       await link("비밀번호 변경").click();
