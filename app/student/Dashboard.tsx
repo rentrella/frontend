@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
 import { device, doorMoving, returnRestriction } from "../lib/models";
@@ -10,6 +10,7 @@ import { DoorStatus } from "./DoorStatus";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { alertAge, loadAlerts, loadMain, loadProfile, loadReports, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
+import type Account from "./Account";
 import type { AccountTab } from "./Account";
 import WebPush from "./WebPush";
 import { useLocalAlerts } from "./use-local-alerts";
@@ -19,7 +20,6 @@ import type { Action } from "./Actions";
 import type { InventorySummary, RentalSeed } from "./home-server";
 import "./student-scene.css";
 
-const Account = dynamic(() => import("./Account"), { loading: () => <p className="caption" role="status">계정 정보를 준비하고 있어요.</p> });
 const Actions = dynamic(() => import("./Actions"));
 const StandardHome = dynamic(() => import("./StandardHome"));
 const WeatherScene = dynamic(() => import("./Umbrellas").then(module => module.WeatherScene));
@@ -36,15 +36,17 @@ function prepareAccountScreen() {
 
 export type OpenAction = (action: Action) => void;
 
-export default function Dashboard({ account = false, mole = false, tab = "profile", initialWeather, initialRental, initialInventory }: {
-  account?: boolean; mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed; initialRental?: RentalSeed;
+export default function Dashboard({ accountScreen: AccountScreen, mole = false, tab = "profile", initialWeather, initialRental, initialInventory }: {
+  accountScreen?: ComponentType<ComponentProps<typeof Account>>;
+  mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed; initialRental?: RentalSeed;
   initialInventory?: InventorySummary;
 }) {
+  const account = !!AccountScreen;
   const rentalResource = useResource(loadMain, studentAge, true, studentAge, initialRental);
   const profileResource = useResource(loadProfile, studentAge, true, studentAge);
   const isAdmin = profileResource.data?.role === "ADMIN";
   const error = rentalResource.error || (account ? profileResource.error : "");
-  const data = rentalResource.data && (!account || profileResource.data)
+  const data = rentalResource.data
     ? { rental: rentalResource.data.rental, profile: profileResource.data }
     : undefined;
   // /umbrella/me exposes the lock, but only /umbrella/slots exposes management.
@@ -68,7 +70,8 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     return () => window.clearTimeout(timer);
   }, [doorRequest, requestClosing]);
   const alerts = useResource(loadAlerts, alertAge, true, alertAge);
-  const reports = useResource(loadReports, studentAge, !!profileResource.data, studentAge);
+  const reportAge = account && tab === "history" ? alertAge : studentAge;
+  const reports = useResource(loadReports, reportAge, account || !!profileResource.data, reportAge);
   const localAlerts = useLocalAlerts(profileResource.data?.email ?? "");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -239,7 +242,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   const actionDialog = action && <Actions key={action.type} action={action}
     close={() => setAction(null)} submit={submit} busy={busy} failure={failure} mole={mole} />;
 
-  const push = <WebPush enabled={data?.profile?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} deferToast={busy} />;
+  const push = <WebPush enabled={profileResource.data?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} deferToast={busy} />;
   if (!account && !mole) return <main>
     {push}
     <Notice error>{error}</Notice><Notice error>{slots.error}</Notice>
@@ -252,31 +255,42 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {actionDialog}
   </main>;
 
-  const content = <>
-    <Notice error>{error}</Notice>
-    {!account && <Notice error>{slots.error}</Notice>}
-
-    {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
-    {data && <>
+  if (AccountScreen) return <>
+    {push}
+    {standardNavigation}
+    <main className="account-page">
+      <Notice error>{error}</Notice>
       {message && <Notice>{message}</Notice>}
-      {account && !action && failure && <Notice error>{failure}</Notice>}
-      {account && data.profile ? <Account tab={tab} alerts={alerts} reports={reports.data} now={now} profile={data.profile} rental={rental!} open={open} recentStatus={recentStatus} clearMessage={() => setMessage("")}
-        notificationsBusy={busy} setNotifications={enabled => {
+      {!action && failure && <Notice error>{failure}</Notice>}
+      {profileResource.data ? <AccountScreen tab={tab} alerts={alerts} reports={reports} now={now}
+        profile={profileResource.data} rental={rental} rentalError={rentalResource.error} open={open} recentStatus={recentStatus}
+        clearMessage={() => setMessage("")} notificationsBusy={busy} setNotifications={enabled => {
           if (enabled) {
             sessionStorage.removeItem("rentrella-push-dismissed");
             window.dispatchEvent(new Event("rentrella-enable-web-push"));
           }
           void submit("profile/notifications", "PATCH", { enabled }, enabled ? "알림을 켰어요." : "알림을 껐어요.");
-        }} /> :
-        mole ? <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data?.availableIds}
-          open={open} disabled={busy || !!error || !!slots.error} /> : null}
+        }} /> : !profileResource.error && <p className="caption" role="status">계정 정보를 불러오는 중이에요.</p>}
+      {actionDialog}
+    </main>
+  </>;
+
+  const content = <>
+    <Notice error>{error}</Notice>
+    <Notice error>{slots.error}</Notice>
+
+    {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
+    {data && <>
+      {message && <Notice>{message}</Notice>}
+      <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data?.availableIds}
+        open={open} disabled={busy || !!error || !!slots.error} />
 
       {actionDialog}
     </>}
   </>;
 
 
-  if (!account) return <main>
+  return <main>
     {push}
     <WeatherScene initialWeather={initialWeather} navigation={
       <nav className="mole-cloud-nav" aria-label="학생 메뉴">
@@ -304,13 +318,4 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
       </nav>
     }>{content}</WeatherScene>
   </main>;
-
-  return <>
-    {push}
-    {standardNavigation}
-    <main className="account-page">
-      {content}
-    </main>
-  </>;
-
 }

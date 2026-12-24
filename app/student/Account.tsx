@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, LockKeyhole, LogOut, UserRoundMinus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, Icon, Notice } from "../ui";
 import InquiryThread from "../InquiryThread";
 import { api, errorMessage } from "../lib/api";
 import { useResource } from "../lib/use-resource";
 import { asDate, dateTime, device, doorMoving, duration, koreanDate, lossCategories, lossStatus, returnRestriction, type Alarm, type Inquiry, type LossReport, type Profile, type Rental } from "../lib/models";
 import { DoorStatus } from "./DoorStatus";
-import { alertAge, loadInquiries, loadReports, prepareHistory } from "./student-data";
+import { alertAge, loadInquiries, prepareHistory } from "./student-data";
 import { UmbrellaIcon } from "./Umbrellas";
 import { notify } from "../Toast";
 import LossReportButton from "./LossReportButton";
@@ -66,26 +66,19 @@ function WithdrawalDialog({ close }: { close: () => void }) {
   </Dialog>;
 }
 
-export default function Account({ profile, rental, open, recentStatus, clearMessage, setNotifications, notificationsBusy, alerts, reports, now, tab = "profile" }: {
-  profile: Profile; rental: Rental; open: OpenAction; clearMessage: () => void;
+export default function Account({ profile, rental, rentalError, open, recentStatus, clearMessage, setNotifications, notificationsBusy, alerts, reports, now, tab = "profile" }: {
+  profile: Profile; rental?: Rental; rentalError: string; open: OpenAction; clearMessage: () => void;
   recentStatus?: React.ReactNode;
   setNotifications: (enabled: boolean) => void; notificationsBusy: boolean; tab?: AccountTab;
-  alerts: ReturnType<typeof useResource<Alarm[]>>; reports?: LossReport[]; now: number;
+  alerts: ReturnType<typeof useResource<Alarm[]>>;
+  reports: ReturnType<typeof useResource<LossReport[]>>; now: number;
 }) {
-  const [{ section, direction }, setTabMotion] = useState<{ section: (typeof sections)[number]; direction?: "left" | "right" }>({
-    section: tabNames[tab],
-  });
-  const setSection = useCallback((next: (typeof sections)[number]) => {
-    setTabMotion(previous => next === previous.section ? previous : {
-      section: next,
-      direction: sections.indexOf(next) > sections.indexOf(previous.section) ? "right" : "left",
-    });
-  }, []);
+  const [section, setSection] = useState<(typeof sections)[number]>(tabNames[tab]);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [inquiryAlert, setInquiryAlert] = useState<Alarm>();
   const localAlerts = useLocalAlerts(profile.email);
-  const inquiryRecords = useResource(loadInquiries, 0, section === sections[1], alertAge);
-  const derived = buildLocalAlerts(inquiryRecords.data, reports, rental, alerts.data, localAlerts.state, now);
+  const inquiryRecords = useResource(loadInquiries, section === sections[2] ? alertAge : 0, section !== sections[0], alertAge);
+  const derived = buildLocalAlerts(inquiryRecords.data, reports.data, rental, alerts.data, localAlerts.state, now);
   const hasUnread = [...(alerts.data ?? []), ...derived].some(item => !item.read);
   const readInFlight = useRef(false);
   const [savingRead, setSavingRead] = useState(false);
@@ -180,7 +173,11 @@ export default function Account({ profile, rental, open, recentStatus, clearMess
         <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>
         <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>
       </div>
-      <AccountRental rental={rental} open={open} recentStatus={recentStatus} />
+      {rental ? <AccountRental rental={rental} open={open} recentStatus={recentStatus} /> :
+        <section className="account-card account-rental">
+          <h2 className="font-bold">우산 대여 상태</h2>
+          <p className="caption" role="status">{rentalError ? "대여 상태를 확인할 수 없어요." : "대여 상태를 확인하고 있어요."}</p>
+        </section>}
       <div className="account-card account-shortcuts">
         <button type="button" role="switch" aria-label="알림 받기" aria-checked={profile.notificationsEnabled}
           disabled={notificationsBusy} onClick={() => setNotifications(!profile.notificationsEnabled)}>
@@ -208,12 +205,13 @@ export default function Account({ profile, rental, open, recentStatus, clearMess
           {label === sections[1] && hasUnread && <span className="account-unread-dot" aria-hidden="true" />}
         </button>)}
       </nav>
-      <div key={section} className="account-section-body" data-direction={direction} data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
+      <div key={section} className="account-section-body" data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
         role="region" aria-label={section + " 내용"}>
       {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} savingRead={savingRead}
-        localEntries={derived} inquiries={inquiryRecords.data} reports={reports} deleting={deleting}
+        localEntries={derived} inquiries={inquiryRecords.data} reports={reports.data} deleting={deleting}
         markAll={() => void markRead()} markOne={item => void markRead(item)} deleteRead={() => void deleteRead()}
-        openInquiry={item => { setInquiryAlert(item); selectSection(sections[2]); }} /> : section === sections[2] ? <History alert={inquiryAlert} /> :
+        openInquiry={item => { setInquiryAlert(item); selectSection(sections[2]); }} /> : section === sections[2] ?
+        <History alert={inquiryAlert} inquiries={inquiryRecords} reports={reports} /> :
         <section className="account-card account-information">
           <h2>인증된 계정 정보</h2>
           <p>학교 계정으로 인증된 정보예요.</p>
@@ -280,9 +278,11 @@ function matchingInquiry(alert: Alarm, inquiries?: Inquiry[]) {
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
-function History({ alert }: { alert?: Alarm }) {
-  const inquiries = useResource(loadInquiries, alertAge, true, alertAge);
-  const reports = useResource(loadReports, alertAge, true, alertAge);
+function History({ alert, inquiries, reports }: {
+  alert?: Alarm;
+  inquiries: ReturnType<typeof useResource<Inquiry[]>>;
+  reports: ReturnType<typeof useResource<LossReport[]>>;
+}) {
   const refresh = inquiries.reload;
   useEffect(() => { if (alert) void refresh(); }, [alert, refresh]);
   const selected = alert?.type.startsWith("INQUIRY") ? matchingInquiry(alert, inquiries.data)?.id : undefined;
@@ -319,7 +319,7 @@ function History({ alert }: { alert?: Alarm }) {
 }
 
 
-function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[] | undefined, rental: Rental,
+function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[] | undefined, rental: Rental | undefined,
   alarms: Alarm[] | undefined, state: { read: string[]; deleted: string[] }, now: number): Alarm[] {
   const entries: Alarm[] = [];
   function add(key: string, item: Omit<Alarm, "id" | "read" | "localKey">) {
@@ -337,14 +337,14 @@ function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[
       deviceId: item.deviceId, createdAt: item.resolvedAt, message: "분실 신고 처리 결과가 등록되었습니다." });
   }
   const reminder = dueReminder(rental, now);
-  if (reminder && rental.deviceId != null) add(reminder.key, { type: "DUE_REMINDER", deviceId: rental.deviceId,
+  if (reminder && rental?.deviceId != null) add(reminder.key, { type: "DUE_REMINDER", deviceId: rental.deviceId,
     createdAt: reminder.at, message: "우산 반납 기한이 24시간 이내로 남았습니다." });
   function addRental(deviceId: number, rentedAt: string) {
     const key = "rental:" + deviceId + ":" + rentedAt;
     if (entries.some(item => item.localKey === key)) return;
     add(key, { type: "RENTAL_STARTED", deviceId, createdAt: rentedAt, message: "우산 대여가 완료되었습니다." });
   }
-  if (rental.hasRental && rental.rentedAt && rental.deviceId != null) addRental(rental.deviceId, rental.rentedAt);
+  if (rental?.hasRental && rental.rentedAt && rental.deviceId != null) addRental(rental.deviceId, rental.rentedAt);
   for (const alarm of alarms ?? []) {
     if (alarm.type === "RETURNED" && alarm.deviceId != null && alarm.rentedAt) {
       addRental(alarm.deviceId, alarm.rentedAt);
