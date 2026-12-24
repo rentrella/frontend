@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
-import { returnRestriction } from "../lib/models";
+import { device, doorMoving, returnRestriction } from "../lib/models";
+import { DoorStatus } from "./DoorStatus";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
 import { alertAge, loadAlerts, loadMain, loadProfile, loadReports, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
@@ -49,7 +50,23 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
   // /umbrella/me exposes the lock, but only /umbrella/slots exposes management.
   const hasRental = !!rentalResource.data?.rental.hasRental;
   const slotAge = hasRental ? 10_000 : studentAge;
-  const slots = useResource(loadSlots, slotAge, !account || hasRental, slotAge);
+  const [doorRequest, setDoorRequest] = useState<{ id: number; sawClosing: boolean }>();
+  const slots = useResource(loadSlots, slotAge, !account || hasRental || !!doorRequest, slotAge);
+  const requestedSlot = slots.data?.slots.find(slot => slot.deviceId === doorRequest?.id);
+  const requestClosing = requestedSlot?.closing ??
+    (rentalResource.data?.rental.deviceId === doorRequest?.id && !!rentalResource.data?.rental.closing);
+  const openingId = doorRequest && !doorRequest.sawClosing && !requestClosing ? doorRequest.id : undefined;
+
+  useEffect(() => {
+    if (!doorRequest) return;
+    if (requestClosing && !doorRequest.sawClosing) {
+      const timer = window.setTimeout(() => setDoorRequest({ ...doorRequest, sawClosing: true }), 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (doorRequest.sawClosing && requestClosing) return;
+    const timer = window.setTimeout(() => setDoorRequest(undefined), doorRequest.sawClosing ? 0 : 30_000);
+    return () => window.clearTimeout(timer);
+  }, [doorRequest, requestClosing]);
   const alerts = useResource(loadAlerts, alertAge, true, alertAge);
   const reports = useResource(loadReports, studentAge, !!profileResource.data, studentAge);
   const localAlerts = useLocalAlerts(profileResource.data?.email ?? "");
@@ -103,12 +120,35 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     if (!data) return;
     prepareAccountScreen();
   }
-  const rental = data && slots.data ? {
+  const ownSlot = slots.data?.slots.find(slot => slot.deviceId === data?.rental.deviceId);
+  const rental = data ? {
     ...data.rental,
-    availableCount: slots.data.availableCount,
-    slotManaged: slots.data.slots.find(slot => slot.deviceId === data.rental.deviceId)?.managed,
-  } : data?.rental;
+    availableCount: slots.data?.availableCount ?? data.rental.availableCount,
+    slotManaged: ownSlot?.managed,
+    opening: openingId !== undefined && openingId === data.rental.deviceId,
+    closing: ownSlot?.closing ?? data.rental.closing,
+    closesAt: ownSlot?.closing ? ownSlot.closesAt : data.rental.closesAt,
+  } : undefined;
+  const displayedSlots = slots.data?.slots.map(slot =>
+    slot.deviceId === openingId ? { ...slot, opening: true } : slot) ?? [];
+  const recentDoor = displayedSlots.find(slot => slot.deviceId === doorRequest?.id);
+  const recentStatus = recentDoor && !rental?.hasRental && doorMoving(recentDoor)
+    ? <p className="mt-2 text-sm">{device(recentDoor.deviceId)} · <DoorStatus door={recentDoor} /></p>
+    : null;
   const reloadRental = rentalResource.reload;
+  const reloadSlots = slots.reload;
+  const watchDoor = !!doorRequest || !!rental?.closing || !!slots.data?.slots.some(slot => slot.closing);
+  useEffect(() => {
+    if (!watchDoor) return;
+    let stopped = false;
+    let timer: number;
+    const refresh = async () => {
+      if (!document.hidden) await Promise.all([reloadSlots(), reloadRental()]);
+      if (!stopped) timer = window.setTimeout(refresh, 2000);
+    };
+    timer = window.setTimeout(refresh, 2000);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [watchDoor, reloadSlots, reloadRental]);
   useEffect(() => {
     if (!rental?.hasRental) return;
     // Only an active borrower needs frequent updates about an admin lock on their slot.
@@ -128,6 +168,9 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
 
   const open: OpenAction = next => {
     if (next.type === "loss" && (!rental?.hasRental || rental.rentalId !== next.id)) return;
+    if ((next.type === "rent" || next.type === "return") &&
+        (doorMoving(displayedSlots.find(slot => slot.deviceId === next.id)) ||
+          (rental?.deviceId === next.id && doorMoving(rental)))) return;
     setMessage("");
     setFailure("");
     setAction(next);
@@ -150,6 +193,10 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     setFailure("");
     try {
       await api(path, method, body);
+      if ((action?.type === "rent" || action?.type === "return") &&
+          (rental?.closing !== undefined || slots.data?.slots.some(slot => slot.deviceId === action.id && slot.closing !== undefined))) {
+        setDoorRequest({ id: action.id, sawClosing: false });
+      }
       setAction(null);
       if (path === "umbrella/rental" || path === "umbrella/return") await refreshRental();
       if (path === "profile/notifications") await profileResource.reload();
@@ -199,7 +246,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {message && <Notice>{message}</Notice>}
     <StandardHome navigation={standardNavigation} returning={returning} rental={rental} initialWeather={initialWeather}
       inventory={initialInventory}
-      slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
+      slots={displayedSlots} availableIds={slots.data?.availableIds} recentStatus={recentStatus}
       slotsLoading={!slots.data && !slots.error} rentalError={error} slotsError={slots.error}
       open={open} disabled={busy || !data || !!error || !!slots.error} />
     {actionDialog}
@@ -213,7 +260,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
     {data && <>
       {message && <Notice>{message}</Notice>}
       {account && !action && failure && <Notice error>{failure}</Notice>}
-      {account && data.profile ? <Account tab={tab} alerts={alerts} reports={reports.data} now={now} profile={data.profile} rental={rental!} open={open} clearMessage={() => setMessage("")}
+      {account && data.profile ? <Account tab={tab} alerts={alerts} reports={reports.data} now={now} profile={data.profile} rental={rental!} open={open} recentStatus={recentStatus} clearMessage={() => setMessage("")}
         notificationsBusy={busy} setNotifications={enabled => {
           if (enabled) {
             sessionStorage.removeItem("rentrella-push-dismissed");
@@ -221,7 +268,7 @@ export default function Dashboard({ account = false, mole = false, tab = "profil
           }
           void submit("profile/notifications", "PATCH", { enabled }, enabled ? "알림을 켰어요." : "알림을 껐어요.");
         }} /> :
-        mole ? <UmbrellaList rental={rental!} slots={slots.data?.slots ?? []} availableIds={slots.data?.availableIds}
+        mole ? <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data?.availableIds}
           open={open} disabled={busy || !!error || !!slots.error} /> : null}
 
       {actionDialog}
