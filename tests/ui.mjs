@@ -16,6 +16,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     page.on("pageerror", error => errors.push(error.message));
     let testingExpiry = false;
     let expectedSignupError = 0;
+    let rejectingDelete = false;
     let refreshCount = 0;
     page.on("response", res => {
       if (res.ok() && res.url().startsWith(origin + "/api/")) {
@@ -24,6 +25,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       }
       if (res.url().endsWith("/auth/reissue")) refreshCount++;
       if (res.url().endsWith("/auth/signup") && res.status() === expectedSignupError) return;
+      if (rejectingDelete && res.url().endsWith('/api/alarm/read') && res.request().method() === 'DELETE' && res.status() === 500) return;
       if (res.status() >= 400 && !(testingExpiry && res.status() === 401)) errors.push(res.status() + " " + res.url());
     });
     const button = (name, root = page) => root.getByRole("button", { name, exact: true }).first();
@@ -458,9 +460,32 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.getByText("미확인 1개").waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
     await snapshot("mobile-alerts");
+    const deletePath = "**/api/alarm/read";
+    const rejectDelete = route => route.fulfill({ status: 500, json: { message: "삭제 실패" } });
+    rejectingDelete = true;
+    await page.route(deletePath, rejectDelete);
     await button("읽은 알림 전체 삭제").click();
+    const rejectedDelete = page.waitForResponse(response => response.url().endsWith("/api/alarm/read") && response.status() === 500);
     await button("삭제", modal).click();
-    await page.getByText("전체 알림 1개").waitFor();
+    await rejectedDelete;
+    await readCard.waitFor();
+    await page.unroute(deletePath, rejectDelete);
+    rejectingDelete = false;
+
+    let releaseDelete;
+    const delayDelete = new Promise(resolve => { releaseDelete = resolve; });
+    const holdDelete = async route => { await delayDelete; await route.continue(); };
+    await page.route(deletePath, holdDelete);
+    await button("읽은 알림 전체 삭제").click();
+    const completedDelete = page.waitForResponse(response => response.url().endsWith("/api/alarm/read") && response.status() === 204);
+    try {
+      await button("삭제", modal).click();
+      await page.getByText("전체 알림 1개").waitFor();
+    } finally {
+      releaseDelete();
+    }
+    await completedDelete;
+    await page.unroute(deletePath, holdDelete);
     await page.getByText("읽음 저장 뒤 도착한 알림", { exact: true }).first().waitFor();
     const answeredAt = new Date().toISOString();
     const newAlarm = { id: 900, type: "INQUIRY_ANSWERED", message: "문의에 새 답변이 도착했어요.", createdAt: answeredAt, read: false };
