@@ -87,9 +87,41 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
   const hasUnread = [...(alerts.data ?? []), ...derived].some(item => !item.read);
   const readInFlight = useRef(false);
   const [savingRead, setSavingRead] = useState(false);
+  const [deleting, setDeleting] = useState<Set<string | number> | null>(null);
+  const deleteInFlight = useRef(false);
+  const latestServerAlerts = useRef(alerts.data);
+  useEffect(() => {
+    latestServerAlerts.current = alerts.data;
+  }, [alerts.data]);
+
+  async function deleteRead() {
+    if (deleteInFlight.current || readInFlight.current) return;
+    const serverIds = new Set((alerts.data ?? []).filter(item => item.read).map(item => item.id));
+    const localKeys = derived.flatMap(item => item.read && item.localKey ? [item.localKey] : []);
+    if (!serverIds.size && !localKeys.length) return;
+
+    deleteInFlight.current = true;
+    setDeleting(new Set<string | number>([...serverIds, ...localKeys]));
+    try {
+      if (serverIds.size) {
+        await api("alarm/read", "DELETE");
+        const latest = latestServerAlerts.current;
+        if (latest) alerts.update(latest.filter(item => !serverIds.has(item.id)));
+        void alerts.reload();
+      }
+      if (localKeys.length) localAlerts.update("deleted", localKeys);
+      notify("읽은 알림을 삭제했어요.");
+    } catch (err) {
+      notify(errorMessage(err), true);
+    } finally {
+      deleteInFlight.current = false;
+      setDeleting(null);
+    }
+  }
+
 
   async function markRead(item?: Alarm) {
-    if (readInFlight.current || item?.read) return;
+    if (readInFlight.current || deleteInFlight.current || item?.read) return;
     const targets = (item ? [item] : [...(alerts.data ?? []), ...derived]).filter(entry => !entry.read);
     const localKeys = targets.flatMap(entry => entry.localKey ? [entry.localKey] : []);
     if (localKeys.length) localAlerts.update("read", localKeys);
@@ -176,8 +208,9 @@ export default function Account({ profile, rental, open, clearMessage, setNotifi
       </nav>
       <div key={section} className="account-section-body" data-direction={direction} data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
         role="region" aria-label={section + " 내용"}>
-      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} reload={alerts.reload} savingRead={savingRead} localEntries={derived} inquiries={inquiryRecords.data} reports={reports} markAll={() => void markRead()} markOne={item => void markRead(item)}
-        deleteLocal={() => localAlerts.update("deleted", derived.filter(item => item.read && item.localKey).map(item => item.localKey!))}
+      {section === sections[1] ? <Alerts data={alerts.data} error={alerts.error} savingRead={savingRead}
+        localEntries={derived} inquiries={inquiryRecords.data} reports={reports} deleting={deleting}
+        markAll={() => void markRead()} markOne={item => void markRead(item)} deleteRead={() => void deleteRead()}
         openInquiry={item => { setInquiryAlert(item); selectSection(sections[2]); }} /> : section === sections[2] ? <History alert={inquiryAlert} /> :
         <section className="account-card account-information">
           <h2>인증된 계정 정보</h2>
@@ -326,33 +359,26 @@ function buildLocalAlerts(inquiries: Inquiry[] | undefined, reports: LossReport[
   return entries;
 }
 
-function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, inquiries, reports, markAll, markOne, deleteLocal }: {
-  data?: Alarm[]; error: string; reload: () => Promise<void>; savingRead: boolean; openInquiry: (alarm: Alarm) => void;
-  localEntries: Alarm[]; inquiries?: Inquiry[]; reports?: LossReport[]; markAll: () => void; markOne: (alarm: Alarm) => void; deleteLocal: () => void;
+function Alerts({ data, error, savingRead, openInquiry, localEntries, inquiries, reports, markAll, markOne, deleting, deleteRead }: {
+  data?: Alarm[]; error: string; savingRead: boolean; openInquiry: (alarm: Alarm) => void;
+  localEntries: Alarm[]; inquiries?: Inquiry[]; reports?: LossReport[]; markAll: () => void; markOne: (alarm: Alarm) => void;
+  deleting: Set<string | number> | null; deleteRead: () => void;
 }) {
-  const entries = [...(data ?? []), ...localEntries].sort((a, b) => asDate(b.createdAt).getTime() - asDate(a.createdAt).getTime());
-  const [failure, setFailure] = useState("");
-  const [busy, setBusy] = useState(false);
+  const entries = [...(data ?? []), ...localEntries].filter(item => !deleting?.has(item.localKey ?? item.id))
+    .sort((a, b) => asDate(b.createdAt).getTime() - asDate(a.createdAt).getTime());
   const [confirm, setConfirm] = useState(false);
   const unread = entries.filter(item => !item.read).length;
+  const busy = deleting !== null;
 
-  async function removeRead() {
+  function removeRead() {
     if (busy || savingRead) return;
     setConfirm(false);
-    setBusy(true);
-    setFailure("");
-    try {
-      await api("alarm/read", "DELETE");
-      deleteLocal();
-      notify("읽은 알림을 삭제했어요.");
-      await reload();
-    } catch (err) { setFailure(errorMessage(err)); }
-    finally { setBusy(false); }
+    deleteRead();
   }
 
   return <section className="panel space-y-3 px-4 py-6">
     <h2 className="mb-4 text-2xl font-bold">알림 내역</h2>
-    <Notice error>{error || failure}</Notice>
+    <Notice error>{error}</Notice>
     {!data && !error && <p>알림을 불러오는 중입니다…</p>}
     {data && <>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -377,7 +403,7 @@ function Alerts({ data, error, reload, savingRead, openInquiry, localEntries, in
           item.type === "DUE_REMINDER" ? "반납 임박 · " + device(item.deviceId!) :
           item.deviceId ? device(item.deviceId) : receipt ? "문의 접수" : inquiry ? "문의 안내" : "서비스 안내";
         return <article key={item.localKey ?? item.id} className={`relative flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "bg-[#f0f2f5]" : "bg-white"}`}>
-          {!item.read && <button type="button" className="absolute inset-0 z-10 rounded-[inherit] enabled:hover:border enabled:hover:border-slate-400"
+          {!item.read && <button type="button" className="absolute inset-0 z-10 rounded-[inherit]"
             aria-label={title + " 읽음 처리"} disabled={busy || savingRead} onClick={() => markOne(item)} />}
           {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
             <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-[#313131]">
