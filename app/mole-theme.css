@@ -85,10 +85,15 @@ body:has(> [data-rentrella-theme="mole"]) { background: #dfe9d1; }
   border-color: var(--mole-line);
 }
 
-[data-rentrella-theme="mole"] :is(.account-profile > span, .account-rental[data-status="AVAILABLE"] .account-badge,
+[data-rentrella-theme="mole"] :is(.account-profile > span,
   .account-empty, .account-history-item, .account-alert-item, .navigation-loading-form i, .navigation-loading-account i) {
   background: #f3eddc;
   color: var(--mole-ink);
+}
+
+[data-rentrella-theme="mole"] .account-rental[data-status="AVAILABLE"] .account-badge {
+  background: var(--mole-tint);
+  color: var(--mole-leaf-dark);
 }
 
 [data-rentrella-theme="mole"] .account-alert-item[data-read="false"] { background: #fffdf7; }

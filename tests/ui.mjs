@@ -495,8 +495,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await returnedCard.waitFor();
     assert.deepEqual(readRequests, [], "탭 이동은 읽음 요청을 보내면 안 됩니다.");
 
-    const individual = page.waitForResponse(response => response.url().endsWith("/api/alarm/5/read") && response.request().method() === "PATCH");
     assert.equal(await returnedCard.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 253, 247)");
+    const individual = page.waitForResponse(response => response.url().endsWith("/api/alarm/5/read") && response.request().method() === "PATCH");
     await returnedCard.click({ position: { x: 12, y: 12 } });
     assert.equal((await individual).status(), 204);
     await returnedCard.waitFor({ state: "hidden" });
