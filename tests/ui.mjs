@@ -338,6 +338,9 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.waitForFunction(() => document.querySelector(".station-grid .mole-art:has(.mole-character)")?.style.getPropertyValue("--look-x"));
     await readyHole.click();
     await modal.getByRole("heading", { name: "두더지 01의 우산을 빌리겠습니까?" }).waitFor();
+    await modal.getByRole("heading", { name: "두더지 01의 우산을 빌리겠습니까?" }).hover();
+    await modal.locator(".worm-pointer").waitFor();
+    await page.waitForFunction(() => document.querySelector("dialog .mole-art")?.style.getPropertyValue("--look-y"));
     const portrait = modal.getByRole("button", { name: "두더지 01 우산 펼치기" });
     await portrait.click();
     assert.equal(await portrait.getAttribute("aria-pressed"), "true");
@@ -450,6 +453,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       assert.ok(await page.locator(".account-page").evaluate(el => el.scrollHeight <= el.clientHeight + 1),
         `Account settings must fit at ${viewport.width}×${viewport.height}`);
     }
+    await page.setViewportSize({ width: 900, height: 640 });
+    assert.ok(await page.locator("[data-id-card]").evaluate(card => card.scrollHeight <= card.clientHeight + 1), "낮은 화면에서 학생증이 잘리면 안 됩니다.");
     await page.setViewportSize({ width: 1440, height: 1024 });
     await snapshot("account");
     {

@@ -354,8 +354,9 @@
 
 @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
   body:not(:has(dialog[open])) [data-worm-active],
-  body:not(:has(dialog[open])) [data-worm-active] * { cursor: none; }
-  body:not(:has(dialog[open])) [data-worm-active] .worm-pointer { display: block; }
+  body:not(:has(dialog[open])) [data-worm-active] *,
+  dialog[data-worm-active], dialog[data-worm-active] * { cursor: none; }
+  :is(body:not(:has(dialog[open])) [data-worm-active], dialog[data-worm-active]) .worm-pointer { display: block; }
 }
 
 .mole-cloud-nav {
@@ -426,24 +427,36 @@ dialog.mole-scroll {
     radial-gradient(ellipse at 48% 39%, #fff1ca 10%, transparent 77%),
     repeating-linear-gradient(3deg, #98622d05 0 2px, transparent 2px 8px),
     #e9cb93;
-  animation: scroll-arrive .25s ease-out both;
+  animation: scroll-arrive .25s ease-out;
 }
 dialog.mole-scroll::backdrop { background: #2b2d2066; }
 dialog.mole-scroll h2 { font-size: clamp(1.2rem, 4.5vw, 1.55rem); letter-spacing: -.04em; }
 @keyframes scroll-arrive { from { opacity: 0; transform: translateY(6px) scaleY(.93); } }
 .mole-scroll-close { background: #c79b5f35; color: #533823; }
-.mole-scroll-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(115px, .75fr); align-items: center; gap: 14px; }
-.mole-scroll-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+/* Rent and return: question, the mole in its meadow, then two equal buttons. */
+dialog.mole-scroll:has(.mole-scroll-content) { width: min(calc(100% - 32px), 400px); padding: 24px; }
+dialog.mole-scroll:has(.mole-scroll-content) h2 { margin: 0; padding-inline: 34px; text-align: center; text-wrap: balance; }
+dialog.mole-scroll:has(.mole-scroll-content) > div:first-child { justify-content: center; }
+dialog.mole-scroll:has(.mole-scroll-content) .mole-scroll-close { position: absolute; top: 18px; right: 18px; }
+.mole-scroll-content { display: grid; gap: 16px; }
+.mole-scroll-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mole-scroll-actions button {
-  min-height: 42px; padding: 8px 12px; border: 1px solid #9e7445;
-  border-radius: 8px; background: #f6e2b9; font-size: .85rem; font-weight: 750;
+  min-height: 48px; padding: 8px 12px; border: 1px solid #9e7445;
+  border-radius: 12px; background: #f6e2b9; font-size: .95rem; font-weight: 750;
 }
 .mole-scroll-actions button:last-child { border-color: #526545; background: #526545; color: #fff7e5; }
 .mole-scroll-actions button:disabled { opacity: .58; }
-.mole-portrait { text-align: center; min-width: 0; }
-.mole-portrait-button { width: min(100%, 150px); border-radius: 12px; }
+.mole-portrait {
+  position: relative; display: grid; place-items: end center; overflow: hidden;
+  min-width: 0; height: 190px; padding-bottom: 12px;
+  border: 1px solid #d7cfb8; border-radius: 14px;
+  background: radial-gradient(ellipse 85% 46% at 50% 100%, #c3d596 99%, transparent),
+    radial-gradient(ellipse 60% 52% at 6% 100%, #a6bd7c 99%, transparent),
+    linear-gradient(#b9d6e2, #e6efdf 70%);
+}
+.mole-portrait-button { width: 185px; border-radius: 12px; }
 .mole-portrait-button .mole-art { width: 100%; }
-.mole-portrait p { font-size: .73rem; min-height: 2.7em; }
+.mole-portrait p { position: absolute; top: 12px; font-size: .82rem; font-weight: 700; }
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-character { transform: translateY(-26%); }
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-canopy { opacity: 1; transform: none; }
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-body::after { z-index: 2; bottom: 32%; right: 8%; rotate: -12deg; }

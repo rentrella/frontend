@@ -73,16 +73,19 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
   </>;
 }
 
-export function MolePortrait({ id }: { id: number }) {
+export function MolePortrait({ id, line }: { id: number; line: boolean }) {
+  const portrait = useRef<HTMLDivElement>(null);
+  useWorm(portrait, true);
   const [umbrellaOpen, setUmbrellaOpen] = useState(false);
   const personality = getMolePersonality(id);
 
-  return <div className="mole-portrait">
+  return <div ref={portrait} className="mole-portrait">
+    <WormPointer />
     <button type="button" className="mole-portrait-button" aria-label={moleName(id) + " 우산 펼치기"}
       aria-pressed={umbrellaOpen} onClick={() => setUmbrellaOpen(value => !value)}>
       <MoleArt ready look={personality.look} boarded={false} />
     </button>
-    <p aria-live="polite">{umbrellaOpen ? "짜잔!" : personality.line}</p>
+    <p aria-live="polite">{umbrellaOpen ? "짜잔!" : line && personality.line}</p>
   </div>;
 }
 

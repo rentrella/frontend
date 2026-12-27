@@ -4,10 +4,11 @@ export function WormPointer() {
   return <span className="worm-pointer" aria-hidden="true"><i /></span>;
 }
 
-/** Turns the mouse pointer into a worm over the area, and makes the moles inside it watch. */
+/** Turns the mouse pointer into a worm over the area (the whole dialog, inside one), and makes its moles watch. */
 export function useWorm(areaRef: RefObject<HTMLElement | null>, active: boolean) {
   useEffect(() => {
-    const area = areaRef.current;
+    const dialog = areaRef.current?.closest("dialog");
+    const area = dialog ?? areaRef.current;
     const worm = area?.querySelector<HTMLElement>(".worm-pointer");
     if (!area || !worm || !active) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -26,7 +27,7 @@ export function useWorm(areaRef: RefObject<HTMLElement | null>, active: boolean)
         hideWorm();
         return;
       }
-      if (event.target instanceof Node && area.contains(event.target) && !document.querySelector("dialog[open]")) {
+      if (event.target instanceof Node && area.contains(event.target) && (dialog || !document.querySelector("dialog[open]"))) {
         worm.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
         area.dataset.wormActive = "true";
       } else hideWorm();

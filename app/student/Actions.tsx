@@ -60,6 +60,7 @@ export default function Actions({ action, close, submit, busy, failure, mole = f
     title={rentalAction && mole ? `${moleName(rentalAction.id)}의 우산을 ${type === "rent" ? "빌리겠습니까?" : "돌려주시겠습니까?"}` : titles[type]}
     onClose={close} busy={busy}>
     {rentalAction && <div className={mole ? "mole-scroll-content" : undefined}>
+      {mole && <MolePortrait id={rentalAction.id} line={type === "rent"} />}
       {!mole && <p className="mb-4">{device(rentalAction.id)}을 {type === "rent" ? "대여" : "반납"}하시겠어요?</p>}
       <div className={mole ? "mole-scroll-actions" : "grid grid-cols-2 gap-2"}>
         <button type="button" className={mole ? undefined : "secondary"} disabled={busy} onClick={close}>취소</button>
@@ -69,7 +70,6 @@ export default function Actions({ action, close, submit, busy, failure, mole = f
           {busy ? "처리 중…" : type === "rent" ? "대여하기" : "반납하기"}
         </button>
       </div>
-      {mole && <MolePortrait id={rentalAction.id} />}
     </div>}
     {(type === "inquiry" || type === "loss" || type === "issue") && (
       <form className="space-y-4" onSubmit={event => {

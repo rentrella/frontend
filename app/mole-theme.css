@@ -304,13 +304,13 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   box-shadow: none;
 }
 /* Student card: a green school band, a photo of the rented mole, then the rental. */
-[data-id-card] { overflow: hidden; }
 [data-id-card] .account-rental-top {
   position: relative;
   justify-content: flex-end;
   min-height: 44px;
   margin: calc(-1 * clamp(15px, 2.7dvh, 28px)) calc(-1 * clamp(15px, 2.7dvh, 28px)) 16px;
   padding: 11px clamp(15px, 2.7dvh, 28px);
+  border-radius: 13px 13px 0 0;
   background: var(--mole-leaf);
   color: #fffaf0;
 }
