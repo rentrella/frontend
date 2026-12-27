@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { MoleEmblem, moleName } from "../MoleArt";
 import { useTheme } from "../Theme";
 import { useRouter } from "next/navigation";
-import { Bell, LockKeyhole, LogOut, UserRoundMinus } from "lucide-react";
+import { Bell, BookOpen, LockKeyhole, LogOut, Mail, ScrollText, UserRoundMinus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Dialog, Icon, Notice } from "../ui";
 import InquiryThread from "../InquiryThread";
@@ -22,6 +23,7 @@ import "./account.css";
 
 const sections = ["계정 정보 및 설정", "알림 내역", "문의·신고 내역"] as const;
 export type AccountTab = "profile" | "alerts" | "history";
+const tabIcons = [BookOpen, Mail, ScrollText] as const;
 const tabNames = { profile: sections[0], alerts: sections[1], history: sections[2] };
 
 function WithdrawalDialog({ close }: { close: () => void }) {
@@ -172,10 +174,10 @@ export default function Account({ profile, rental, rentalError, open, recentStat
   return <div className="account-layout">
     <aside className="account-sidebar">
       <div className="account-card account-profile">
-        <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>
+        {theme === "mole" ? <MoleEmblem /> : <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>}
         <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>
       </div>
-      {rental ? <AccountRental rental={rental} open={open} recentStatus={recentStatus} /> :
+      {rental ? <AccountRental rental={rental} open={open} recentStatus={recentStatus} mole={theme === "mole"} /> :
         <section className="account-card account-rental">
           <h2 className="font-bold">우산 대여 상태</h2>
           <p className="caption" role="status">{rentalError ? "대여 상태를 확인할 수 없어요." : "대여 상태를 확인하고 있어요."}</p>
@@ -199,13 +201,16 @@ export default function Account({ profile, rental, rentalError, open, recentStat
     <div className="account-sections">
       <nav className="account-tabs" data-active={sections.indexOf(section)} aria-label="마이페이지 메뉴">
         <span className="account-tab-indicator" aria-hidden="true"><i /></span>
-        {sections.map(label => <button type="button" key={label} aria-pressed={section === label}
-          onPointerEnter={label === sections[2] ? prepareHistory : undefined}
-          onFocus={label === sections[2] ? prepareHistory : undefined}
-          onTouchStart={label === sections[2] ? prepareHistory : undefined}
-          onClick={() => { setInquiryAlert(undefined); selectSection(label); }}>{label}
-          {label === sections[1] && hasUnread && <span className="account-unread-dot" aria-hidden="true" />}
-        </button>)}
+        {sections.map((label, index) => {
+          const TabIcon = tabIcons[index];
+          return <button type="button" key={label} aria-pressed={section === label}
+            onPointerEnter={label === sections[2] ? prepareHistory : undefined}
+            onFocus={label === sections[2] ? prepareHistory : undefined}
+            onTouchStart={label === sections[2] ? prepareHistory : undefined}
+            onClick={() => { setInquiryAlert(undefined); selectSection(label); }}>{theme === "mole" && <TabIcon size={17} aria-hidden="true" />}{label}
+            {label === sections[1] && hasUnread && <span className="account-unread-dot" aria-hidden="true" />}
+          </button>;
+        })}
       </nav>
       <div key={section} className="account-section-body" data-history={section !== sections[0]} tabIndex={section === sections[0] ? undefined : 0}
         role="region" aria-label={section + " 내용"}>
@@ -237,7 +242,7 @@ export default function Account({ profile, rental, rentalError, open, recentStat
 
 const rentalBadges = { AVAILABLE: "준비됨", RENTING: "대여중", OVERDUE: "연체됨", UNAVAILABLE: "대여불가" };
 
-function AccountRental({ rental, open, recentStatus }: { rental: Rental; open: OpenAction; recentStatus?: React.ReactNode }) {
+function AccountRental({ rental, open, recentStatus, mole }: { rental: Rental; open: OpenAction; recentStatus?: React.ReactNode; mole: boolean }) {
   const { status, rentalId, deviceId } = rental;
   const late = status === "OVERDUE";
   const active = rental.hasRental && deviceId != null;
@@ -254,8 +259,8 @@ function AccountRental({ rental, open, recentStatus }: { rental: Rental; open: O
       {active && rentalId != null && <LossReportButton rentalId={rentalId} onReport={id => open({ type: "loss", id })} />}
     </div>
     <div className="account-rental-summary">
-      <UmbrellaIcon status={status} large />
-      <div><h3>{headline}</h3><p>{description}</p></div>
+      {mole ? <MoleEmblem id={deviceId ?? undefined} /> : <UmbrellaIcon status={status} large />}
+      <div><h3>{headline}</h3>{mole && active && <span className="burrow-slot-tag">{moleName(deviceId)}</span>}<p>{description}</p></div>
     </div>
     <dl className="account-fields">
       {active ? <>
@@ -374,6 +379,7 @@ function Alerts({ data, error, savingRead, openInquiry, localEntries, inquiries,
   localEntries: Alarm[]; inquiries?: Inquiry[]; reports?: LossReport[]; markAll: () => void; markOne: (alarm: Alarm) => void;
   deleting: Set<string | number> | null; deleteRead: () => void;
 }) {
+  const { theme } = useTheme();
   const entries = [...(data ?? []), ...localEntries].filter(item => !deleting?.has(item.localKey ?? item.id))
     .sort((a, b) => asDate(b.createdAt).getTime() - asDate(a.createdAt).getTime());
   const [confirm, setConfirm] = useState(false);
@@ -415,7 +421,9 @@ function Alerts({ data, error, savingRead, openInquiry, localEntries, inquiries,
         return <article key={item.localKey ?? item.id} data-read={item.read} className={`account-alert-item relative flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "bg-[#f0f2f5]" : "bg-white"}`}>
           {!item.read && <button type="button" className="absolute inset-0 z-10 rounded-[inherit]"
             aria-label={title + " 읽음 처리"} disabled={busy || savingRead} onClick={() => markOne(item)} />}
-          {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
+          {theme === "mole" ? item.deviceId != null ? <MoleEmblem id={item.deviceId} /> :
+            <span className="burrow-postmark" aria-hidden="true">{inquiry ? <Mail size={20} /> : <Bell size={20} />}</span> :
+            overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
             <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-[#313131]">
               <Icon name={inquiry ? "answer" : "notice"} className="size-[18px]" />
             </span>}

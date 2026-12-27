@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
+import "./student/student-scene.css";
 import "./mole-theme.css";
 import { ThemeProvider } from "./Theme";
 import { themeCookie } from "./lib/theme";

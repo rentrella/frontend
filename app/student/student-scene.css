@@ -331,32 +331,6 @@
   body:not(:has(dialog[open])) .station-grid[data-worm-active] .worm-pointer { display: block; }
 }
 
-.mole-cloud-nav {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  min-height: 51px; margin-bottom: 5px;
-}
-.mole-cloud-actions { display: flex; gap: clamp(9px, 2vw, 22px); }
-.mole-cloud {
-  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
-  gap: 5px; min-height: 38px; padding: 4px clamp(10px, 2vw, 24px);
-  border-radius: 61% 56% 43% 48% / 60% 58% 40% 43%;
-  color: #284353; background: #fbfffb; box-shadow: 0 2px 2px #6f9b9940;
-  white-space: nowrap; font-size: clamp(.72rem, 2.7vw, .88rem); font-weight: 750;
-}
-.mole-cloud::before, .mole-cloud::after {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  width: 39%; height: 64%; border-radius: 50%; background: inherit;
-}
-.mole-cloud::before { left: 16%; top: -18%; }
-.mole-cloud::after { right: 13%; top: -10%; }
-.mole-cloud-brand { padding-inline: clamp(10px, 2.2vw, 28px); }
-.mole-cloud-wordmark { width: clamp(78px, 16vw, 175px); height: clamp(25px, 4vw, 41px); }
-@media (max-width: 390px) {
-  .mole-cloud-actions { gap: 5px; }
-  .mole-cloud-actions .mole-cloud { padding-inline: 6px; }
-  .mole-cloud-actions svg { width: 13px; height: 13px; flex: none; }
-  .mole-cloud-wordmark { width: clamp(50px, 19vw, 70px); }
-}
 .student-scene-inner {
   --burrow-width: clamp(62px, calc((100svh - 365px) * .4), 174px);
   padding-top: 12px; padding-bottom: 10px;
@@ -364,7 +338,7 @@
 .station-grid { margin-top: var(--sky-room); row-gap: 3px; }
 .station-slot { gap: 2px; padding-bottom: 3px; }
 .station-slot-status { min-height: 2.7em; }
-.mole-art { width: min(100%, var(--burrow-width)); }
+.student-scene-inner .mole-art { width: min(100%, var(--burrow-width)); }
 .mole-scene-notice {
   position: fixed; z-index: 4; bottom: 10px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 5px; width: max-content; max-width: calc(100% - 24px);
@@ -383,11 +357,6 @@
 @media (max-width: 760px) and (max-height: 740px) {
   .student-scene-inner { --burrow-width: clamp(42px, calc((100svh - 410px) * .30), 132px); }
 }
-@media (min-width: 1210px) {
-  .mole-cloud-brand { margin-inline-start: clamp(-76px, calc((1130px - 100vw) / 2 + 12px), 0px); }
-  .mole-cloud-actions { transform: translateX(clamp(0px, calc((100vw - 1130px) / 2 + 10px), 114px)); }
-}
-
 dialog.mole-scroll {
   position: fixed;
   width: min(calc(100% - 32px), 490px);
