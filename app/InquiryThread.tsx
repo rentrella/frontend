@@ -24,7 +24,7 @@ export default function InquiryThread({ item, admin = false, editing = false }: 
       </p>
       <p className="mt-2 leading-relaxed whitespace-pre-wrap">{item.content}</p>
     </div>
-    {item.answer && !editing && <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4">
+    {item.answer && !editing && <div className="inquiry-answer rounded-2xl border border-sky-100 bg-sky-50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <h3 className="flex items-center gap-2 text-sm font-bold text-sky-800">
           <MessageSquareReply size={17} aria-hidden="true" />관리자 답변

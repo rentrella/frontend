@@ -293,7 +293,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.waitForURL("**/main/mole");
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await page.locator('.student-scene[data-weather="cloudy"]').waitFor();
-    await page.locator(".app-header .burrow-emblem").waitFor();
+    await page.locator(".mole-cloud-nav .mole-cloud-brand").waitFor();
     const lockedHole = page.getByRole("button", { name: "두더지 04 잠깐 굴을 비웠어요." });
     assert.equal(await lockedHole.locator(".mole-boards i").count(), 2);
     assert.equal(await page.getByRole("button", { name: /두더지 03/ }).locator(".mole-boards").count(), 0);
@@ -301,7 +301,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await lockedHole.click();
     await modal.getByText("손잡이 교체 중").waitFor();
     await button("닫기", modal).click();
-    await page.getByText("우산 들고 외출 중!").waitFor();
+    await page.getByRole("button", { name: "두더지 03 우산 들고 외출 중!" }).waitFor();
+    assert.equal(await page.getByText("우산 들고 외출 중!").count(), 0);
     await snapshot("main");
     let doorClosing = false;
     let closesAt = null;
@@ -347,8 +348,11 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.equal(await closingDoor.isDisabled(), true);
     doorClosing = false;
     closesAt = null;
-    await page.getByText("나랑 외출 중!").waitFor();
-    await page.getByRole("button", { name: "두더지 01 반납하기", exact: true }).hover();
+    const myHole = page.getByRole("button", { name: "두더지 01 반납하기", exact: true });
+    await myHole.locator(".mole-planted").waitFor();
+    assert.equal(await page.locator(".mole-planted").count(), 1);
+    await myHole.hover();
+    await page.waitForFunction(() => document.querySelector(".station-grid .mole-art:has(.mole-character)")?.style.getPropertyValue("--look-x"));
     await page.locator(".worm-pointer").waitFor({ state: "hidden" });
     assert.equal(await page.locator(".station-grid").getAttribute("data-worm-active"), null);
     await snapshot("renting");
@@ -411,7 +415,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.deepEqual(accountReads, [], "미리 준비한 계정 정보를 이동 시 다시 요청하면 안 됩니다.");
     assert.equal(await link("메인으로").getAttribute("href"), "/main");
     assert.equal(await link("두더지 테마").getAttribute("aria-current"), "true");
-    await page.locator(".account-profile .burrow-emblem").waitFor();
+    await page.locator("[data-id-card] .account-profile .burrow-emblem").waitFor();
     await page.locator(".app-header .burrow-emblem").waitFor();
     assert.equal(await page.locator(".account-card").first().evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 249, 237)");
     assert.equal(await link("마이페이지로 이동").count(), 0);
@@ -461,7 +465,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       const style = getComputedStyle(el);
       return [style.backgroundColor, style.borderTopColor, style.borderTopWidth];
     });
-    assert.deepEqual(historyCardStyle, ["rgb(243, 237, 220)", "rgb(217, 225, 236)", "1px"]);
+    assert.deepEqual(historyCardStyle, ["rgb(243, 237, 220)", "rgb(215, 207, 184)", "1px"]);
     await snapshot("history");
     await button("문의하기").click();
     await modal.waitFor();

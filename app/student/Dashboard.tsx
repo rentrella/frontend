@@ -9,7 +9,7 @@ import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react
 import { api, errorMessage } from "../lib/api";
 import { dateTime, device, doorMoving, returnRestriction } from "../lib/models";
 import { DoorStatus } from "./DoorStatus";
-import { Header, Notice } from "../ui";
+import { Header, Icon, Notice } from "../ui";
 import { MoleEmblem, moleName } from "../MoleArt";
 import { useResource } from "../lib/use-resource";
 import { alertAge, loadAlerts, loadMain, loadProfile, loadReports, loadSlots, prepareAccount, studentAge, type WeatherSeed } from "./student-data";
@@ -219,7 +219,7 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
     }
   }
 
-  const navigation = <Header href="/main" logo="main-logo" compact mole={mole}>
+  const navigation = <Header href="/main" logo="main-logo" compact>
       <nav className="student-header-actions flex justify-end gap-1.5 sm:gap-2" aria-label="학생 메뉴">
         {isAdmin && <Link href="/admin" aria-label="관리자 페이지" className="outline-action max-sm:px-2">
           <ShieldCheck size={17} strokeWidth={1.8} aria-hidden="true" /><span className="max-sm:hidden">관리자 페이지</span>
@@ -314,6 +314,30 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
 
   return <main data-rentrella-theme="mole">
     {push}
-    <WeatherScene initialWeather={initialWeather} navigation={navigation}>{content}</WeatherScene>
+    <WeatherScene initialWeather={initialWeather} navigation={
+      <nav className="mole-cloud-nav" aria-label="학생 메뉴">
+        <Link href="/main" aria-label="Rentrella 우산 대여 서비스" className="mole-cloud mole-cloud-brand">
+          <Icon name="wordmark" className="mole-cloud-wordmark" />
+        </Link>
+        <div className="mole-cloud-actions">
+          {isAdmin && <Link href="/admin" aria-label="관리자 페이지" className="mole-cloud">
+            <ShieldCheck size={17} strokeWidth={1.8} aria-hidden="true" /><span className="max-sm:hidden">관리자 페이지</span>
+          </Link>}
+          <button type="button" className="mole-cloud" onPointerEnter={prepareActions} onFocus={prepareActions}
+            onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
+            <MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" />문의하기
+          </button>
+          <Link href="/mypage?tab=alerts" className="mole-cloud header-alert-link"
+            aria-label={unreadAlerts ? "알림 내역, 읽지 않은 알림 있음" : "알림 내역"}>
+            <Bell size={17} strokeWidth={1.8} aria-hidden="true" />알림
+            {unreadAlerts && <span className="header-alert-dot" aria-hidden="true" />}
+          </Link>
+          <Link href="/mypage" aria-label="마이페이지로 이동" className="mole-cloud"
+            onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>
+            <UserRound size={17} strokeWidth={1.8} aria-hidden="true" />마이페이지
+          </Link>
+        </div>
+      </nav>
+    }>{content}</WeatherScene>
   </main>;
 }

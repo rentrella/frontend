@@ -135,7 +135,7 @@
 .station-slot:enabled:hover { filter: none; }
 .station-slot-title { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 800; }
 .station-slot-title i { display: block; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--slot-color); }
-.station-slot-status { color: var(--muted); font-size: .74rem; line-height: 1.35; min-height: 2.7em; }
+.station-slot-status { color: var(--muted); font-size: .74rem; line-height: 1.35; }
 .station-slot[data-state="ready"] { --slot-color: #3d7750; }
 .station-slot[data-state="rented"] { --slot-color: #3a7177; }
 .station-slot[data-state="overdue"] { --slot-color: #a34236; }
@@ -212,10 +212,15 @@
   position: absolute; inset: 6% 0 0; border: 2px solid var(--line);
   border-radius: 49% 51% 42% 44% / 53% 53% 40% 40%; background: #8a7060;
 }
-.mole-face { position: absolute; inset: 23% 0 auto; height: 30%; }
+/* The whole face turns toward the pointer; the eyes travel a little further. */
+.mole-face {
+  position: absolute; inset: 23% 0 auto; height: 30%;
+  transform: translate(calc(var(--look-x, 0) * 11%), calc(var(--look-y, 0) * 26%));
+  transition: transform .12s ease-out;
+}
 .mole-face i {
   position: absolute; top: 24%; width: 8%; aspect-ratio: 1; border-radius: 50%; background: #2e2522;
-  transform: translate(var(--look-x, 0px), var(--look-y, 0px));
+  transform: translate(calc(var(--look-x, 0) * 2px), calc(var(--look-y, 0) * 2px));
 }
 .mole-face i:first-child { left: 29%; }
 .mole-face i:nth-child(2) { right: 29%; }
@@ -243,6 +248,26 @@
 .station-slot[data-action="rental"]:enabled:is(:hover, :focus-visible) .mole-body::after {
   z-index: 2; bottom: 32%; right: 8%; rotate: -12deg;
 }
+.station-slot:enabled:is(:hover, :focus-visible) .mole-character { transform: translateY(-14%); }
+.mole-art { transition: filter .2s; }
+.station-slot:enabled:is(:hover, :focus-visible) .mole-art { filter: brightness(1.06) drop-shadow(0 4px 5px #4a3b2247); }
+.station-slot:enabled:is(:hover, :focus-visible) .mole-boards { animation: mole-rattle .3s ease-in-out; }
+.station-slot-title { transition: transform .2s cubic-bezier(.2,.8,.28,1.4); }
+.station-slot:enabled:is(:hover, :focus-visible) .station-slot-title { transform: translateY(-3px); }
+@keyframes mole-rattle { 25% { rotate: -3deg; } 75% { rotate: 3deg; } }
+
+/* The mascot umbrella stands in the hole of the slot the student rented. */
+.mole-planted {
+  position: absolute; left: 15%; bottom: -8%; width: 70%; aspect-ratio: 1;
+  background: url(/design/mole-umbrella.svg) center / contain no-repeat;
+  clip-path: inset(0 0 29.5%);
+  filter: drop-shadow(0 1px 1px #344a5680);
+  transform-origin: 50% 71%; animation: umbrella-sway 3.4s ease-in-out infinite;
+  transition: scale .25s cubic-bezier(.2,.8,.28,1.4);
+}
+.station-slot:enabled:is(:hover, :focus-visible) .mole-planted { scale: 1.14; }
+@keyframes umbrella-sway { 0%, 100% { rotate: -5deg; } 50% { rotate: 6deg; } }
+
 .mole-accessory { position: absolute; pointer-events: none; }
 [data-look="cap"] .mole-accessory,
 [data-look="bucket"] .mole-accessory,
@@ -331,13 +356,38 @@
   body:not(:has(dialog[open])) .station-grid[data-worm-active] .worm-pointer { display: block; }
 }
 
+.mole-cloud-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  position: relative; max-width: 1320px; min-height: 51px; margin: 0 auto; padding: 14px clamp(12px, 3vw, 40px) 0;
+}
+.mole-cloud-actions { display: flex; gap: clamp(9px, 2vw, 22px); }
+.mole-cloud {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px; min-height: 38px; padding: 4px clamp(10px, 2vw, 24px);
+  border-radius: 61% 56% 43% 48% / 60% 58% 40% 43%;
+  color: #284353; background: #fbfffb; box-shadow: 0 2px 2px #6f9b9940;
+  white-space: nowrap; font-size: clamp(.72rem, 2.7vw, .88rem); font-weight: 750;
+}
+.mole-cloud::before, .mole-cloud::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  width: 39%; height: 64%; border-radius: 50%; background: inherit;
+}
+.mole-cloud::before { left: 16%; top: -18%; }
+.mole-cloud::after { right: 13%; top: -10%; }
+.mole-cloud-brand { padding-inline: clamp(10px, 2.2vw, 28px); }
+.mole-cloud-wordmark { width: clamp(78px, 16vw, 175px); height: clamp(25px, 4vw, 41px); }
+@media (max-width: 390px) {
+  .mole-cloud-actions { gap: 5px; }
+  .mole-cloud-actions .mole-cloud { padding-inline: 6px; }
+  .mole-cloud-actions svg { width: 13px; height: 13px; flex: none; }
+  .mole-cloud-wordmark { width: clamp(50px, 19vw, 70px); }
+}
 .student-scene-inner {
   --burrow-width: clamp(62px, calc((100svh - 365px) * .4), 174px);
   padding-top: 12px; padding-bottom: 10px;
 }
 .station-grid { margin-top: var(--sky-room); row-gap: 3px; }
 .station-slot { gap: 2px; padding-bottom: 3px; }
-.station-slot-status { min-height: 2.7em; }
 .student-scene-inner .mole-art { width: min(100%, var(--burrow-width)); }
 .mole-scene-notice {
   position: fixed; z-index: 4; bottom: 10px; left: 50%; transform: translateX(-50%);
@@ -374,20 +424,6 @@ dialog.mole-scroll {
     #e9cb93;
   animation: scroll-arrive .25s ease-out both;
 }
-dialog.mole-scroll::before, dialog.mole-scroll::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: 4px;
-  right: 4px;
-  height: 11px;
-  pointer-events: none;
-  border: 1px solid #9e7445;
-  border-radius: 7px;
-  background: linear-gradient(#a77b47, #f0d4a0 38%, #bb8d53 88%);
-}
-dialog.mole-scroll::before { top: 3px; }
-dialog.mole-scroll::after { bottom: 3px; }
 dialog.mole-scroll::backdrop { background: #2b2d2066; }
 dialog.mole-scroll h2 { font-size: clamp(1.2rem, 4.5vw, 1.55rem); letter-spacing: -.04em; }
 @keyframes scroll-arrive { from { opacity: 0; transform: translateY(6px) scaleY(.93); } }

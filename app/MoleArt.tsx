@@ -22,7 +22,7 @@ export function getMolePersonality(id: number) {
   return molePersonalities[(id - 1) % molePersonalities.length] ?? molePersonalities[0];
 }
 
-export function MoleArt({ ready, look, boarded }: { ready: boolean; look: string; boarded: boolean }) {
+export function MoleArt({ ready, look, boarded, mine = false }: { ready: boolean; look: string; boarded: boolean; mine?: boolean }) {
   return <span className="mole-art" data-look={look} aria-hidden="true">
     <span className="mole-ground" />
     {ready && <span className="mole-crop">
@@ -35,6 +35,7 @@ export function MoleArt({ ready, look, boarded }: { ready: boolean; look: string
         </span>
       </span>
     </span>}
+    {mine && <span className="mole-planted" />}
     <span className="mole-rim" />
     {boarded && <span className="mole-boards"><i /><i /></span>}
   </span>;

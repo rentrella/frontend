@@ -12,11 +12,11 @@ export function Icon({ name, className = "" }: { name: string; className?: strin
     style={{ backgroundImage: `url(/design/${name}.svg)` }} />;
 }
 
-export function Header({ children, logo = "logo", href = "/", compact = false, back, mole = false }: {
-  children?: ReactNode; logo?: string; href?: string; compact?: boolean; back?: string; mole?: boolean;
+export function Header({ children, logo = "logo", href = "/", compact = false, back }: {
+  children?: ReactNode; logo?: string; href?: string; compact?: boolean; back?: string;
 }) {
   const { theme } = useTheme();
-  const burrow = mole || theme === "mole";
+  const burrow = theme === "mole";
   return (
     <header className={`app-header border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec] ${compact ? "student-compact-header" : ""}`}>
       <div className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-[119px] sm:px-10 lg:px-20">

@@ -10,6 +10,10 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   --mole-shadow: 0 3px 0 #65553b12, 0 10px 25px #464b2e16;
   --foreground: var(--mole-ink);
   --blue: var(--mole-leaf);
+  --rental-active: #4d7a3c;
+  --rental-active-text: #3f6b30;
+  --rental-active-soft: #e0ebcb;
+  --time-deadline: var(--mole-ink);
   color: var(--mole-ink);
 }
 
@@ -36,6 +40,20 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   border-color: var(--mole-leaf);
   outline-color: var(--mole-leaf);
 }
+
+[data-rentrella-theme="mole"] .control { box-shadow: inset 0 1px 3px #65553b1f; }
+[data-rentrella-theme="mole"] .control::placeholder { color: #8b8468; }
+[data-rentrella-theme="mole"] :is(.primary, .secondary, .danger):disabled { background: #e6dcc2; color: #857a5e; }
+[data-rentrella-theme="mole"] :is(.account-alert-inquiry, .inquiry-answer) {
+  border: 1px solid var(--mole-line);
+  background: #f4ecd6;
+}
+[data-rentrella-theme="mole"] .inquiry-answer { background: #e9efd9; border-color: #c6d2ab; }
+[data-rentrella-theme="mole"] :is(.account-alert-inquiry-label, .inquiry-answer h3) { color: var(--mole-leaf-dark); }
+[data-rentrella-theme="mole"] :is(.account-alert-item, .account-history-item) :is(.text-xs:not(.rounded-full), .text-xs:not(.rounded-full) > span:not(.text-red-600)) { color: var(--mole-muted); }
+[data-rentrella-theme="mole"] .account-history-item h3 { color: var(--mole-ink); }
+[data-rentrella-theme="mole"] .account-section-body { scrollbar-color: #b49d77 transparent; }
+[data-rentrella-theme="mole"] .panel .font-bold.text-sm { color: var(--mole-leaf-dark); }
 
 [data-rentrella-theme="mole"] .auth-input:-webkit-autofill {
   box-shadow: 0 0 0 1000px var(--mole-paper) inset;
@@ -64,7 +82,7 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 }
 
 [data-rentrella-theme="mole"] .action-link { color: var(--mole-leaf-dark); }
-[data-rentrella-theme="mole"] :is(.account-fields > div, .account-theme, .account-shortcuts > :is(a, button), .account-alert-item) {
+[data-rentrella-theme="mole"] :is(.account-fields > div, .account-theme, .account-shortcuts > :is(a, button), .account-alert-item, .account-history-item) {
   border-color: var(--mole-line);
 }
 
@@ -207,22 +225,35 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   letter-spacing: -.045em;
 }
 
+/* The rental summary rides on a cloud: one wide base, two puffs, same fill. */
 .mole-rental-summary {
   display: flex;
   position: relative;
+  isolation: isolate;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  width: min(480px, calc(100% - 24px));
-  margin: 16px auto 0;
-  padding: 15px 28px;
-  border: 1px solid var(--burrow-edge);
-  border-radius: 25px 25px 14px 14px / 17px 17px 14px 14px;
-  background: radial-gradient(circle at 11px 12px, #9c76554f 0 2px, transparent 3px),
-    radial-gradient(circle at calc(100% - 11px) 12px, #9c76554f 0 2px, transparent 3px),
-    linear-gradient(#f8e9c1, #ecd6a5);
-  box-shadow: 0 4px 0 #ac8659, 0 10px 16px #33492f21;
+  gap: 14px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  min-width: min(400px, calc(100% - 24px));
+  margin: clamp(34px, 6svh, 58px) auto 0;
+  padding: 10px clamp(34px, 7vw, 68px) 20px;
+  border-radius: 90px 110px 70px 80px / 74px 84px 56px 60px;
+  background: #fbfffb;
+  filter: drop-shadow(0 3px 2px #6f9b9940);
 }
+.mole-rental-summary::before, .mole-rental-summary::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: inherit;
+}
+.mole-rental-summary > div { text-align: center; }
+.mole-rental-summary .burrow-emblem { width: 92px; height: 70px; border: 0; background: none; box-shadow: none; }
+.mole-rental-summary .burrow-emblem .mole-art { width: 92px; bottom: 0; }
+.mole-rental-summary::before { left: 15%; top: -26px; width: 42%; height: 76px; }
+.mole-rental-summary::after { right: 16%; top: -15px; width: 34%; height: 60px; }
 
 .station-slot-title {
   padding: 1px 8px 2px;
@@ -274,32 +305,41 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 }
 [data-rentrella-theme="mole"] .account-section-body { box-shadow: 0 4px 0 #d7c39c, 0 7px 0 #826b4e55; }
 [data-rentrella-theme="mole"] .account-card { border: 1px solid var(--mole-line); }
-[data-rentrella-theme="mole"] .account-rental {
-  background-image: radial-gradient(circle at 0 54%, #cad9aa 0 4px, transparent 4.5px),
-    radial-gradient(circle at 100% 54%, #cad9aa 0 4px, transparent 4.5px);
+/* Student card: a green school band, a photo of the rented mole, then the rental. */
+[data-id-card] { overflow: hidden; }
+[data-id-card] .account-rental-top {
+  margin: calc(-1 * clamp(15px, 2.7dvh, 28px)) calc(-1 * clamp(15px, 2.7dvh, 28px)) 16px;
+  padding: 11px clamp(15px, 2.7dvh, 28px);
+  background: var(--mole-leaf);
+  color: #fffaf0;
+}
+[data-id-card] .account-rental-top h2 { letter-spacing: .02em; }
+[data-id-card] .account-rental-top .outline-action {
+  border-color: #ffffff59;
+  background: #fff9ed;
+  color: #a3372a;
+  box-shadow: none;
+}
+[data-id-card] .account-profile h1 { font-size: 1.5rem; }
+@media (max-width: 750px) {
+  [data-id-card] .account-rental-top { margin: -11px -13px 11px; padding: 8px 13px; }
 }
 
 [data-rentrella-theme="mole"] .account-theme { border-top-style: dashed; }
 [data-rentrella-theme="mole"] .account-information { padding-inline: clamp(16px, 3vw, 36px); }
-[data-rentrella-theme="mole"] .account-profile > .burrow-emblem,
-[data-rentrella-theme="mole"] .account-rental-summary > .burrow-emblem {
-  width: 57px;
-  height: 47px;
-  border-radius: 52% 52% 25% 25%;
-  background: linear-gradient(#e1ead5 62%, #bac78d 62%);
+[data-rentrella-theme="mole"] .account-profile > .burrow-emblem {
+  width: 84px;
+  height: 100px;
+  aspect-ratio: auto;
+  border: 3px solid #fffdf7;
+  border-radius: 6px;
+  outline: 1px solid var(--mole-line);
+  background: linear-gradient(#cfe2e6 64%, #bac78d 64%);
 }
-[data-rentrella-theme="mole"] :is(.account-profile, .account-rental-summary) > .burrow-emblem > .mole-art {
-  width: 68px;
+[data-rentrella-theme="mole"] .account-profile > .burrow-emblem > .mole-art {
+  width: 116px;
   height: auto;
-}
-
-.burrow-slot-tag {
-  display: inline-block;
-  border-radius: 4px;
-  padding: 1px 6px;
-  background: #e8d9b5;
-  font-size: .72rem;
-  font-weight: 800;
+  bottom: 2px;
 }
 
 .burrow-postmark {
@@ -349,7 +389,8 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 [data-rentrella-theme="mole"] :is(.app-dialog, .toast-item) { border-color: var(--burrow-edge); }
 [data-rentrella-theme="mole"] .mole-scroll {
   background: var(--mole-paper);
-  box-shadow: 0 16px 42px #332c2155, inset 0 0 25px #8b643d1a;
+  border: 3px solid var(--burrow-wood);
+  box-shadow: 0 16px 42px #332c2155;
 }
 
 @media (max-width: 850px) {
@@ -382,32 +423,12 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   [data-rentrella-theme="mole"] .auth-bottom { position: static; margin: 0; padding: 14px 0 0; box-shadow: none; }
   [data-rentrella-theme="mole"] .auth-form input { scroll-margin-bottom: 30px; }
   [data-rentrella-theme="mole"] .account-tabs button { flex-direction: column; gap: 3px; }
-  .mole-rental-summary { padding: 11px 20px; }
+  .mole-rental-summary { padding: 8px 26px 16px; }
+  .mole-rental-summary .burrow-emblem { display: none; }
 }
 
 @media (max-width: 390px) {
   [data-rentrella-theme="mole"] .app-header:has(.student-header-actions) .app-brand .burrow-wordmark {
     display: none;
-  }
-}
-
-@media (min-width: 800px) {
-  [data-rentrella-theme="mole"] .account-information .account-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, 1fr);
-    gap: 0 24px;
-  }
-  [data-rentrella-theme="mole"] .account-information .account-fields > div {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 5px;
-  }
-  [data-rentrella-theme="mole"] .account-information .account-fields dd {
-    text-align: left;
-    font-size: 1.1rem;
   }
 }

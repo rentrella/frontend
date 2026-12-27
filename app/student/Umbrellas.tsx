@@ -96,14 +96,15 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
   useEffect(() => {
     const grid = gridRef.current;
     const worm = wormRef.current;
-    if (!grid || !worm || !trackWorm) return;
+    if (!grid || !worm) return;
+    const scene = grid.closest(".student-scene") ?? grid;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const hideWorm = () => { delete grid.dataset.wormActive; };
     const reset = () => {
       hideWorm();
       window.cancelAnimationFrame(frame);
-      for (const art of grid.querySelectorAll<HTMLElement>(".mole-art")) {
+      for (const art of scene.querySelectorAll<HTMLElement>(".mole-art")) {
         art.style.removeProperty("--look-x");
         art.style.removeProperty("--look-y");
       }
@@ -113,20 +114,20 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
         hideWorm();
         return;
       }
-      if (event.target instanceof Node && grid.contains(event.target) && !document.querySelector("dialog[open]")) {
+      if (trackWorm && event.target instanceof Node && grid.contains(event.target) && !document.querySelector("dialog[open]")) {
         worm.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
         grid.dataset.wormActive = "true";
       } else hideWorm();
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        const poses = grid.querySelectorAll<HTMLElement>(".mole-art:has(.mole-character)");
+        const poses = scene.querySelectorAll<HTMLElement>(".mole-art:has(.mole-character)");
         const positions = Array.from(poses, pose => ({ pose, bounds: pose.getBoundingClientRect() }));
         for (const { pose, bounds } of positions) {
           const x = event.clientX - (bounds.left + bounds.width / 2);
           const y = event.clientY - (bounds.top + bounds.height / 2);
           const distance = Math.max(55, Math.hypot(x, y));
-          pose.style.setProperty("--look-x", (x / distance * 3).toFixed(2) + "px");
-          pose.style.setProperty("--look-y", (y / distance * 2).toFixed(2) + "px");
+          pose.style.setProperty("--look-x", (x / distance).toFixed(2));
+          pose.style.setProperty("--look-y", (y / distance).toFixed(2));
         }
       });
     };
@@ -165,13 +166,13 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
         : state === "rented" ? "우산 들고 외출 중!"
         : "잠깐 굴을 비웠어요.";
       const actionable = !moving && !blocked && (mine || canRent);
-      return <div className="station-slot-wrap" key={slot.deviceId}><button type="button" className="station-slot" data-state={state} data-action={actionable ? "rental" : "details"}
+      return <div className="station-slot-wrap" key={slot.deviceId}><button type="button" className="station-slot" data-state={state} data-mine={mine || undefined} data-action={actionable ? "rental" : "details"}
         aria-label={moving ? undefined : mine && !blocked ? name + " 반납하기" : canRent ? name + " 대여하기" : name + " " + description}
         disabled={moving || (disabled && actionable)}
         onClick={() => actionable ? open({ type: mine ? "return" : "rent", id: slot.deviceId }) : setDetailId(slot.deviceId)}>
-        <MoleArt ready={state === "ready"} look={personality.look} boarded={slot.status === "LOCKED"} />
+        <MoleArt ready={state === "ready"} look={personality.look} boarded={slot.status === "LOCKED"} mine={mine} />
         <span className="station-slot-title"><i aria-hidden="true" />{name}</span>
-        <span className="station-slot-status">{moving ? <DoorStatus door={door} /> : description}</span>
+        {moving && <span className="station-slot-status"><DoorStatus door={door} /></span>}
       </button>
         {mine && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
           onReport={id => open({ type: "loss", id })} />}

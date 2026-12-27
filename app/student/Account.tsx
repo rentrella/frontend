@@ -171,15 +171,19 @@ export default function Account({ profile, rental, rentalError, open, recentStat
     ["가입일자", profile.registeredAt ? koreanDate(asDate(profile.registeredAt)) : "—"],
   ];
 
+  const mole = theme === "mole";
+  const holder = <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>;
+
   return <div className="account-layout">
     <aside className="account-sidebar">
-      <div className="account-card account-profile">
-        {theme === "mole" ? <MoleEmblem /> : <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>}
-        <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>
-      </div>
-      {rental ? <AccountRental rental={rental} open={open} recentStatus={recentStatus} mole={theme === "mole"} /> :
-        <section className="account-card account-rental">
-          <h2 className="font-bold">우산 대여 상태</h2>
+      {!mole && <div className="account-card account-profile">
+        <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>
+        {holder}
+      </div>}
+      {rental ? <AccountRental rental={rental} open={open} recentStatus={recentStatus} holder={mole ? holder : undefined} /> :
+        <section className="account-card account-rental" data-id-card={mole || undefined}>
+          <div className="account-rental-top"><h2>{mole ? "우산 학생증" : "우산 대여 상태"}</h2></div>
+          {mole && <div className="account-profile"><MoleEmblem />{holder}</div>}
           <p className="caption" role="status">{rentalError ? "대여 상태를 확인할 수 없어요." : "대여 상태를 확인하고 있어요."}</p>
         </section>}
       <div className="account-card account-shortcuts">
@@ -242,7 +246,7 @@ export default function Account({ profile, rental, rentalError, open, recentStat
 
 const rentalBadges = { AVAILABLE: "준비됨", RENTING: "대여중", OVERDUE: "연체됨", UNAVAILABLE: "대여불가" };
 
-function AccountRental({ rental, open, recentStatus, mole }: { rental: Rental; open: OpenAction; recentStatus?: React.ReactNode; mole: boolean }) {
+function AccountRental({ rental, open, recentStatus, holder }: { rental: Rental; open: OpenAction; recentStatus?: React.ReactNode; holder?: React.ReactNode }) {
   const { status, rentalId, deviceId } = rental;
   const late = status === "OVERDUE";
   const active = rental.hasRental && deviceId != null;
@@ -252,15 +256,16 @@ function AccountRental({ rental, open, recentStatus, mole }: { rental: Rental; o
   const blocked = returnRestriction(rental);
   const description = blocked ? blocked.message : active ? late ? "반납 기한이 지났어요. 우산을 반납해 주세요." : "남은 대여 기간에 맞춰 반납해 주세요."
     : unavailable ? "아래 사유를 확인해 주세요." : "대여하면 반납까지 남은 기간을 알려드릴게요.";
-  return <section className="account-card account-rental" data-status={status}>
+  return <section className="account-card account-rental" data-status={status} data-id-card={holder ? true : undefined}>
     <div className="account-rental-top">
-      <h2>우산 대여 상태</h2>
+      <h2>{holder ? "우산 학생증" : "우산 대여 상태"}</h2>
       <span className="account-badge">{rentalBadges[status]}</span>
       {active && rentalId != null && <LossReportButton rentalId={rentalId} onReport={id => open({ type: "loss", id })} />}
     </div>
+    {holder && <div className="account-profile"><MoleEmblem id={active ? deviceId : undefined} />{holder}</div>}
     <div className="account-rental-summary">
-      {mole ? <MoleEmblem id={deviceId ?? undefined} /> : <UmbrellaIcon status={status} large />}
-      <div><h3>{headline}</h3>{mole && active && <span className="burrow-slot-tag">{moleName(deviceId)}</span>}<p>{description}</p></div>
+      {!holder && <UmbrellaIcon status={status} large />}
+      <div><h3>{holder && active ? `${moleName(deviceId)}의 우산${late ? " 연체 중" : " 대여 중"}` : headline}</h3><p>{description}</p></div>
     </div>
     <dl className="account-fields">
       {active ? <>
