@@ -14,10 +14,10 @@ export function Header({ children, logo = "logo", href = "/", compact = false, b
   children?: ReactNode; logo?: string; href?: string; compact?: boolean; back?: string;
 }) {
   return (
-    <header className={`border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec] ${compact ? "student-compact-header" : ""}`}>
+    <header className={`app-header border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec] ${compact ? "student-compact-header" : ""}`}>
       <div className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-[119px] sm:px-10 lg:px-20">
         <Link href={href} aria-label="Rentrella 우산 대여 서비스" className={`items-end gap-2 sm:gap-3 ${back && !compact ? "hidden sm:flex" : "flex"}`}>
-          <Icon name={logo} className="size-10 sm:size-16" />
+          <Icon name={logo} className="app-brand-icon size-10 sm:size-16" />
           <span className="flex flex-col gap-1 text-[10px] font-bold text-[#6b7280] sm:text-[15px]">
             <Icon name="wordmark" className="h-[26px] w-[110px] sm:h-[44px] sm:w-[188px]" />
             우산 대여 서비스
@@ -42,7 +42,7 @@ export function Dialog({ title, onClose, children, wide, busy, appearance }: {
   }, []);
   return (
     <dialog ref={ref} aria-labelledby={id}
-      className={`m-auto max-h-[90dvh] w-[calc(100%-32px)] rounded-3xl bg-white p-6 text-[#111827] shadow-[0_4px_4px_#d9e1ec] backdrop:bg-[#43659b]/40 ${wide ? "max-w-[520px]" : "max-w-[400px]"} ${appearance === "scroll" ? "mole-scroll" : ""}`}
+      className={`app-dialog m-auto max-h-[90dvh] w-[calc(100%-32px)] rounded-3xl bg-white p-6 text-[#111827] shadow-[0_4px_4px_#d9e1ec] backdrop:bg-[#43659b]/40 ${wide ? "max-w-[520px]" : "max-w-[400px]"} ${appearance === "scroll" ? "mole-scroll" : ""}`}
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
       onClick={event => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -55,7 +55,7 @@ export function Dialog({ title, onClose, children, wide, busy, appearance }: {
           <h2 id={id} className="mt-2 text-2xl leading-[1.2] font-bold">{title}</h2>
         </div>
         <button type="button" aria-label="닫기" disabled={busy} onClick={onClose}
-          className={`grid size-8 place-items-center rounded-full ${appearance === "scroll" ? "mole-scroll-close" : "bg-[#eef3f9] hover:bg-[#d9e1ec]"}`}>
+          className={`app-dialog-close grid size-8 place-items-center rounded-full ${appearance === "scroll" ? "mole-scroll-close" : "bg-[#eef3f9] hover:bg-[#d9e1ec]"}`}>
           <Icon name="close" className="size-4" />
         </button>
       </div>

@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import "./globals.css";
+import "./mole-theme.css";
+import { ThemeProvider } from "./Theme";
+import { themeCookie } from "./lib/theme";
 import ToastHost from "./Toast";
 import SessionSync from "./SessionSync";
 
@@ -9,14 +13,15 @@ export const metadata: Metadata = {
   icons: { icon: "/design/logo.svg" },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialTheme = (await cookies()).get(themeCookie)?.value === "mole" ? "mole" : "standard";
   return (
     <html lang="ko" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}<ToastHost /><SessionSync /></body>
+      <body className="min-h-full flex flex-col"><ThemeProvider initialTheme={initialTheme}>{children}<ToastHost /></ThemeProvider><SessionSync /></body>
     </html>
   );
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useTheme } from "../Theme";
+import { RentalTime } from "./RentalTime";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { Bell, House, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import { api, errorMessage } from "../lib/api";
-import { device, doorMoving, returnRestriction } from "../lib/models";
+import { dateTime, device, doorMoving, returnRestriction } from "../lib/models";
 import { DoorStatus } from "./DoorStatus";
 import { Header, Icon, Notice } from "../ui";
 import { useResource } from "../lib/use-resource";
@@ -36,11 +38,13 @@ function prepareAccountScreen() {
 
 export type OpenAction = (action: Action) => void;
 
-export default function Dashboard({ accountScreen: AccountScreen, mole = false, tab = "profile", initialWeather, initialRental, initialInventory }: {
+export default function Dashboard({ accountScreen: AccountScreen, mole: previewMole = false, tab = "profile", initialWeather, initialRental, initialInventory }: {
   accountScreen?: ComponentType<ComponentProps<typeof Account>>;
   mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed; initialRental?: RentalSeed;
   initialInventory?: InventorySummary;
 }) {
+  const { theme } = useTheme();
+  const mole = previewMole || theme === "mole";
   const account = !!AccountScreen;
   const rentalResource = useResource(loadMain, studentAge, true, studentAge, initialRental);
   const profileResource = useResource(loadProfile, studentAge, true, studentAge);
@@ -275,26 +279,41 @@ export default function Dashboard({ accountScreen: AccountScreen, mole = false, 
     </main>
   </>;
 
+  const summary = rental ?? initialInventory;
   const content = <>
     <Notice error>{error}</Notice>
     <Notice error>{slots.error}</Notice>
 
     {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
+    <section className="mole-rental-summary" aria-labelledby="mole-rental-heading">
+      <h1 id="mole-rental-heading">우산 대여 현황</h1>
+      {summary && <p>전체 {summary.totalCount}개 중 {summary.availableCount}개 대여 가능</p>}
+      {rental?.hasRental && rental.deviceId != null && <>
+        <p>{device(rental.deviceId)} 대여 중</p>
+        <dl>{rental.dueAt && <div data-time-field="deadline"><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>}
+          <RentalTime dueAt={rental.dueAt} />
+        </dl>
+      </>}
+      {rental?.status === "UNAVAILABLE" && <p>{rental.unavailableReason || "지금은 우산을 대여할 수 없어요."}</p>}
+      {recentStatus}
+    </section>
     {data && <>
       {message && <Notice>{message}</Notice>}
-      <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data?.availableIds}
-        open={open} disabled={busy || !!error || !!slots.error} />
+      {slots.error && <p className="caption">우산 목록을 가져오지 못했어요.</p>}
+      {!slots.data && !slots.error && <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p>}
+      {slots.data && <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data.availableIds}
+        open={open} disabled={busy || !!error || !!slots.error} />}
 
       {actionDialog}
     </>}
   </>;
 
 
-  return <main>
+  return <main data-rentrella-theme="mole">
     {push}
     <WeatherScene initialWeather={initialWeather} navigation={
       <nav className="mole-cloud-nav" aria-label="학생 메뉴">
-        <Link href="/main" aria-label="Rentrella 기본 화면" className="mole-cloud mole-cloud-brand">
+        <Link href="/main" aria-label="Rentrella 우산 대여 서비스" className="mole-cloud mole-cloud-brand">
           <Icon name="wordmark" className="mole-cloud-wordmark" />
         </Link>
         <div className="mole-cloud-actions">

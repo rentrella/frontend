@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useTheme } from "../Theme";
 import { useRouter } from "next/navigation";
 import { Bell, LockKeyhole, LogOut, UserRoundMinus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -73,6 +74,7 @@ export default function Account({ profile, rental, rentalError, open, recentStat
   alerts: ReturnType<typeof useResource<Alarm[]>>;
   reports: ReturnType<typeof useResource<LossReport[]>>; now: number;
 }) {
+  const { theme, selectTheme } = useTheme();
   const [section, setSection] = useState<(typeof sections)[number]>(tabNames[tab]);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [inquiryAlert, setInquiryAlert] = useState<Alarm>();
@@ -220,7 +222,12 @@ export default function Account({ profile, rental, rentalError, open, recentStat
           </dl>
           <section className="account-theme" aria-labelledby="theme-heading">
             <h3 id="theme-heading">화면 테마</h3>
-            <div><Link href="/main" className="outline-action">기본 테마</Link><Link href="/main/mole" className="outline-action">두더지 테마</Link></div>
+            <div>
+              <Link href="/main" className="outline-action" aria-current={theme === "standard"}
+                onNavigate={() => selectTheme("standard")}>기본 테마</Link>
+              <Link href="/main/mole" className="outline-action" aria-current={theme === "mole"}
+                onNavigate={() => selectTheme("mole")}>두더지 테마</Link>
+            </div>
           </section>
         </section>}
       </div>
@@ -405,7 +412,7 @@ function Alerts({ data, error, savingRead, openInquiry, localEntries, inquiries,
           item.type === "RENTAL_STARTED" ? "대여 완료 · " + device(item.deviceId!) :
           item.type === "DUE_REMINDER" ? "반납 임박 · " + device(item.deviceId!) :
           item.deviceId ? device(item.deviceId) : receipt ? "문의 접수" : inquiry ? "문의 안내" : "서비스 안내";
-        return <article key={item.localKey ?? item.id} className={`relative flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "bg-[#f0f2f5]" : "bg-white"}`}>
+        return <article key={item.localKey ?? item.id} data-read={item.read} className={`account-alert-item relative flex w-full items-start gap-4 rounded-2xl border border-[#d9e1ec] p-5 text-left sm:px-6 ${item.read ? "bg-[#f0f2f5]" : "bg-white"}`}>
           {!item.read && <button type="button" className="absolute inset-0 z-10 rounded-[inherit]"
             aria-label={title + " 읽음 처리"} disabled={busy || savingRead} onClick={() => markOne(item)} />}
           {overdue || returned ? <UmbrellaIcon status={overdue ? "OVERDUE" : "AVAILABLE"} /> :
