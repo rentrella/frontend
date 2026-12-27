@@ -39,6 +39,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     async function selectTheme(name) {
       await button(name).click();
       await page.locator('.account-theme [aria-pressed="true"]').filter({ hasText: name }).waitFor();
+      await page.locator("html:not([data-theme-changing])").waitFor({ state: "attached" });
       assert.equal(new URL(page.url()).pathname, "/mypage", "테마를 바꿔도 마이페이지에 남아야 합니다.");
     }
     async function snapshot(name) {

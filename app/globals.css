@@ -290,3 +290,15 @@ body:has(dialog[open]) { overflow: hidden; }
   --tw-shadow: 0 0 #0000 !important;
   --tw-inset-shadow: 0 0 #0000 !important;
 }
+
+/* Theme switch: the new theme opens in a growing circle over the old one. */
+[data-theme-changing] :is(*, ::before, ::after) { transition: none !important; }
+[data-theme-changing]::view-transition-old(root) { animation: none; }
+[data-theme-changing]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: theme-open .75s cubic-bezier(.5, 0, .2, 1) both;
+}
+@keyframes theme-open {
+  from { clip-path: circle(0 at var(--theme-x) var(--theme-y)); }
+  to { clip-path: circle(150vmax at var(--theme-x) var(--theme-y)); }
+}

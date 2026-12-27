@@ -239,9 +239,9 @@ export default function Account({ profile, rental, rentalError, open, recentStat
             <h3 id="theme-heading">화면 테마</h3>
             <div>
               <button type="button" className="outline-action" aria-pressed={!mole}
-                onClick={() => selectTheme("standard")}>기본 테마</button>
+                onClick={event => selectTheme("standard", event.currentTarget)}>기본 테마</button>
               <button type="button" className="outline-action" aria-pressed={mole}
-                onClick={() => selectTheme("mole")}>두더지 테마</button>
+                onClick={event => selectTheme("mole", event.currentTarget)}>두더지 테마</button>
             </div>
           </section>
         </section>}
