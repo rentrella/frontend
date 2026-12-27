@@ -15,8 +15,8 @@ import { lockActionLabel, OperationDialog, type Late, type Operation, type Renta
 
 const tabs = ["대시보드", "대여 학생", "잠금 제어", "로그 확인", "문의 관리", "분실 신고"] as const;
 type Tab = typeof tabs[number];
-const card = "rounded-[24px] bg-white p-5 shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:rounded-[28px] xl:px-8 xl:py-7";
-const action = "rounded-full bg-[#def3ff] px-4 py-2 text-sm font-bold text-[#087db9] disabled:opacity-50";
+const card = "admin-card rounded-[24px] bg-white p-5 shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:rounded-[28px] xl:px-8 xl:py-7";
+const action = "admin-action rounded-full bg-[#def3ff] px-4 py-2 text-sm font-bold text-[#087db9] disabled:opacity-50";
 const bulkAction = "flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border text-sm font-bold disabled:opacity-40 ";
 const primaryBulk = bulkAction + "border-sky-700 bg-sky-700 text-white hover:bg-sky-800";
 const secondaryBulk = bulkAction + "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100";
@@ -120,9 +120,9 @@ export default function AdminDashboard() {
     finally { setRefreshingLocks(false); }
   }
 
-  return <main className="mx-auto grid min-h-screen w-full max-w-[1440px] grid-cols-1 content-start gap-6 bg-gradient-to-br from-[#f7fbff] to-[#eef6fd] p-4 text-[#111827] lg:grid-cols-[222px_minmax(0,1fr)] lg:px-6 lg:py-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8 xl:pr-10">
+  return <main className="admin-page mx-auto grid min-h-screen w-full max-w-[1440px] grid-cols-1 content-start gap-6 bg-gradient-to-br from-[#f7fbff] to-[#eef6fd] p-4 text-[#111827] lg:grid-cols-[222px_minmax(0,1fr)] lg:px-6 lg:py-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8 xl:pr-10">
     <WebPush enabled={profile.data?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} />
-    <aside className="flex min-w-0 flex-col gap-6 rounded-[32px] bg-gradient-to-b from-[#f0f9ff] to-white p-5 lg:self-start lg:sticky lg:top-6 lg:max-h-[calc(100dvh-52px)] lg:min-h-[min(1164px,calc(100dvh-52px))] lg:overflow-auto xl:px-6 xl:py-9">
+    <aside className="admin-sidebar flex min-w-0 flex-col gap-6 rounded-[32px] bg-gradient-to-b from-[#f0f9ff] to-white p-5 lg:self-start lg:sticky lg:top-6 lg:max-h-[calc(100dvh-52px)] lg:min-h-[min(1164px,calc(100dvh-52px))] lg:overflow-auto xl:px-6 xl:py-9">
       <Link href="/main" className="flex items-center gap-3 lg:mb-4">
         <Icon name="admin-app" className="size-12" />
         <div><b className="text-xl leading-[29px]">Rentrella</b><p className="text-xs text-[#6380a3]">관리자 콘솔</p></div>
@@ -215,7 +215,7 @@ export default function AdminDashboard() {
         </div>
       </section>}
       {dashboard && <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-6">
-        {stats.map(([label, count, unit, icon, dest]) => <button key={icon} className="flex items-start justify-between gap-1 rounded-3xl bg-white p-4 text-left shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:min-h-[127px]"
+        {stats.map(([label, count, unit, icon, dest]) => <button key={icon} className="admin-card flex items-start justify-between gap-1 rounded-3xl bg-white p-4 text-left shadow-[0_8px_24px_#5daeea14] sm:p-6 xl:min-h-[127px]"
           onClick={() => navigate(dest)}>
           <span><span className="block text-xs text-[#6b7280] sm:text-[13px] sm:leading-[19px]">{label}</span>
             <strong className="mt-2 mr-1 inline-block text-3xl sm:text-4xl sm:leading-[52px]">{ready(icon === "renting" ? "rentals" : icon === "error" ? "overdue" : icon === "chat" ? "inquiries" : "slots") &&
