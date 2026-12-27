@@ -3,14 +3,17 @@
 import { useId, useState, type ReactNode } from "react";
 import { Eye } from "lucide-react";
 import { Header, Icon } from "../ui";
+import { useTheme } from "../Theme";
 
 export function AuthPage({ children, title, description = "Rentrella 계정으로 우산 대여 서비스를 이용하세요.", mobileDescription, backHref }: {
   title: string; description?: string; mobileDescription?: string; backHref?: string; children: ReactNode;
 }) {
+  const { theme } = useTheme();
   return (
     <div className="auth-page flex min-h-dvh flex-1 flex-col max-sm:bg-white">
       <Header compact logo="main-logo" back={backHref ?? (title === "로그인" ? undefined : "/login")} />
-      <main className="flex flex-1 justify-center sm:items-start sm:px-4 sm:py-8">
+      <main className="auth-layout flex flex-1 justify-center sm:items-start sm:px-4 sm:py-8">
+        {theme === "mole" && <div className="burrow-entrance" aria-hidden="true" />}
         <section className="auth-form flex w-full max-w-[560px] flex-col gap-[22px] bg-white px-5 pt-7 sm:gap-6 sm:rounded-xl sm:px-8 sm:py-8 sm:shadow-[0_8px_24px_#1e3c641f,0_1px_3px_#1e3c6414]">
           <div>
             <h1 className="text-[28px] leading-[1.2] font-bold sm:text-[32px]">{title}</h1>

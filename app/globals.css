@@ -278,20 +278,15 @@ body:has(dialog[open]) { overflow: hidden; }
 
 /* Flat surfaces throughout the interface. Scene artwork uses CSS shapes,
    including shadows as drawing primitives, and is kept intact. */
-*:not(:where(.student-scene *, .standard-sections *, input:-webkit-autofill)),
-*:not(:where(.student-scene *, .standard-sections *))::before,
-*:not(:where(.student-scene *, .standard-sections *))::after,
+*:not(:where(.student-scene *, .standard-sections *, [data-rentrella-theme="mole"] *, input:-webkit-autofill)),
+*:not(:where(.student-scene *, .standard-sections *, [data-rentrella-theme="mole"] *))::before,
+*:not(:where(.student-scene *, .standard-sections *, [data-rentrella-theme="mole"] *))::after,
 :is(.standard-slot, .standard-slot *, .standard-rental, .standard-rental *,
     .standard-screen-dots, .standard-weather-preview, .reference-sun) {
   box-shadow: none !important;
   text-shadow: none !important;
 }
-*:not(:where(.student-scene *, .standard-sections *)) {
+*:not(:where(.student-scene *, .standard-sections *, [data-rentrella-theme="mole"] *)) {
   --tw-shadow: 0 0 #0000 !important;
   --tw-inset-shadow: 0 0 #0000 !important;
 }
-
-/* Keep the themed controls flat as well. */
-.student-scene .mole-cloud,
-.student-scene .mole-scene-notice,
-dialog.mole-scroll { box-shadow: none !important; text-shadow: none !important; }

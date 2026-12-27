@@ -4,24 +4,29 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { notify } from "./Toast";
+import { useTheme } from "./Theme";
+import { MoleEmblem } from "./MoleArt";
 
 export function Icon({ name, className = "" }: { name: string; className?: string }) {
   return <span aria-hidden="true" className={`inline-block shrink-0 bg-center bg-no-repeat ${className.includes("bg-auto") || className.includes("bg-cover") ? "" : "bg-contain"} ${className}`}
     style={{ backgroundImage: `url(/design/${name}.svg)` }} />;
 }
 
-export function Header({ children, logo = "logo", href = "/", compact = false, back }: {
-  children?: ReactNode; logo?: string; href?: string; compact?: boolean; back?: string;
+export function Header({ children, logo = "logo", href = "/", compact = false, back, mole = false }: {
+  children?: ReactNode; logo?: string; href?: string; compact?: boolean; back?: string; mole?: boolean;
 }) {
+  const { theme } = useTheme();
+  const burrow = mole || theme === "mole";
   return (
     <header className={`app-header border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec] ${compact ? "student-compact-header" : ""}`}>
       <div className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-[119px] sm:px-10 lg:px-20">
-        <Link href={href} aria-label="Rentrella 우산 대여 서비스" className={`items-end gap-2 sm:gap-3 ${back && !compact ? "hidden sm:flex" : "flex"}`}>
+        <Link href={href} aria-label="Rentrella 우산 대여 서비스" className={`app-brand items-end gap-2 sm:gap-3 ${back && !compact ? "hidden sm:flex" : "flex"}`}>
+          {burrow ? <><MoleEmblem /><span className="burrow-wordmark">Rentrella</span></> : <>
           <Icon name={logo} className="app-brand-icon size-10 sm:size-16" />
           <span className="flex flex-col gap-1 text-[10px] font-bold text-[#6b7280] sm:text-[15px]">
             <Icon name="wordmark" className="h-[26px] w-[110px] sm:h-[44px] sm:w-[188px]" />
             우산 대여 서비스
-          </span>
+          </span></>}
         </Link>
         {back && <Link href={back} className="ml-auto inline-flex min-h-11 items-center gap-2 font-bold sm:hidden" aria-label="뒤로 가기"><ChevronLeft size={24} /></Link>}
         {children}

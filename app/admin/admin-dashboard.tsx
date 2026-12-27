@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { MoleEmblem } from "../MoleArt";
+import { useTheme } from "../Theme";
 import { DoorClosed, DoorOpen, FileSearch, LockKeyhole, LockKeyholeOpen, Umbrella } from "lucide-react";
 import { useState } from "react";
 import { asDate, dateTime, device, duration, isSlotLocked, koreanDate, lockReasons, lossCategories, lossStatus, slotMessage,
@@ -69,6 +71,7 @@ function MessagePreview({ item, open }: { item?: Late; open: Open }) {
 }
 
 export default function AdminDashboard() {
+  const { theme } = useTheme();
   const [tab, setTab] = useState<Tab>("대시보드");
   const { profile, alerts, authorized, data, ready, error, reload, reloadSlots } = useAdminData(tab);
   const [refreshingLocks, setRefreshingLocks] = useState(false);
@@ -124,7 +127,7 @@ export default function AdminDashboard() {
     <WebPush enabled={profile.data?.notificationsEnabled} alarms={alerts.data} refresh={alerts.reload} />
     <aside className="admin-sidebar flex min-w-0 flex-col gap-6 rounded-[32px] bg-gradient-to-b from-[#f0f9ff] to-white p-5 lg:self-start lg:sticky lg:top-6 lg:max-h-[calc(100dvh-52px)] lg:min-h-[min(1164px,calc(100dvh-52px))] lg:overflow-auto xl:px-6 xl:py-9">
       <Link href="/main" className="flex items-center gap-3 lg:mb-4">
-        <Icon name="admin-app" className="size-12" />
+        {theme === "mole" ? <MoleEmblem /> : <Icon name="admin-app" className="size-12" />}
         <div><b className="text-xl leading-[29px]">Rentrella</b><p className="text-xs text-[#6380a3]">관리자 콘솔</p></div>
       </Link>
       <nav className="grid grid-cols-3 gap-1 sm:grid-cols-6 lg:flex lg:flex-col lg:gap-3">
@@ -155,7 +158,7 @@ export default function AdminDashboard() {
       </button>
     </aside>
     <div className="min-w-0 space-y-6 xl:space-y-7">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="admin-heading flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm text-[#6b7280]">{koreanDate(new Date())} · 관리자</p>
           <h1 className="mt-1.5 text-2xl font-bold sm:text-[36px] sm:leading-[52px]">{dashboard ? "우산 대여 관리자 페이지" : tab}</h1>
@@ -274,7 +277,7 @@ export default function AdminDashboard() {
       {tab === "잠금 제어" && ready("slots") && !error("slots") && <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {slots.map(slot => <article key={slot.deviceId} className={card + " flex flex-col gap-3"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">{device(slot.deviceId)}</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold">{theme === "mole" && <MoleEmblem id={slot.deviceId} />}{device(slot.deviceId)}</h2>
             <div className="flex flex-wrap gap-1.5">
               {slot.managed && <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800">관리 중</span>}
               {isSlotLocked(slot) ? <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{slot.rentalStatus && "대여 중 · "}잠김 · {lockReasons[slot.lockReason ?? "ETC"]}</span>
