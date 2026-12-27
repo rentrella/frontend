@@ -219,7 +219,7 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
       </div>;
     })}
   </div>
-    {details && <Dialog title={moleName(details.deviceId)} onClose={() => setDetailId(undefined)}>
+    {details && <Dialog appearance="scroll" title={moleName(details.deviceId)} onClose={() => setDetailId(undefined)}>
       <p>{details.deviceId === rental.deviceId && restriction ? restriction.message
         : details.status === "AVAILABLE" && availableIds?.has(details.deviceId)
         ? rental.hasRental ? "한 번에 우산 한 개만 대여할 수 있어요." : "현재 계정으로 대여할 수 없어요."

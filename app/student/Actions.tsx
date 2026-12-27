@@ -55,7 +55,7 @@ export default function Actions({ action, close, submit, busy, failure, mole = f
   const { type } = action;
   if (type === "logout") return <LogoutDialog close={close} />;
   const rentalAction = action.type === "rent" || action.type === "return" ? action : null;
-  return <Dialog wide={type === "inquiry" || type === "issue"} appearance={rentalAction && mole ? "scroll" : undefined}
+  return <Dialog wide={type === "inquiry" || type === "issue"} appearance={mole ? "scroll" : undefined}
     title={rentalAction && mole ? `${moleName(rentalAction.id)}의 우산을 ${type === "rent" ? "빌리겠습니까?" : "돌려주시겠습니까?"}` : titles[type]}
     onClose={close} busy={busy}>
     {rentalAction && <div className={mole ? "mole-scroll-content" : undefined}>

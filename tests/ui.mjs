@@ -296,6 +296,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     const lockedHole = page.getByRole("button", { name: "두더지 04 잠깐 굴을 비웠어요." });
     assert.equal(await lockedHole.locator(".mole-boards i").count(), 2);
     assert.equal(await page.getByRole("button", { name: /두더지 03/ }).locator(".mole-boards").count(), 0);
+    await page.getByRole("heading", { name: "우산 대여 현황" }).waitFor();
     await lockedHole.click();
     await modal.getByText("손잡이 교체 중").waitFor();
     await button("닫기", modal).click();
@@ -406,6 +407,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     page.off("request", trackAccountReads);
     assert.deepEqual(accountReads, [], "미리 준비한 계정 정보를 이동 시 다시 요청하면 안 됩니다.");
     assert.equal(await link("메인으로").getAttribute("href"), "/main");
+    assert.equal(await link("두더지 테마").getAttribute("aria-current"), "true");
+    assert.equal(await page.locator(".account-card").first().evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 249, 237)");
     assert.equal(await link("마이페이지로 이동").count(), 0);
     assert.equal(await page.locator(".account-information dt").filter({ hasText: "비밀번호" }).count(), 0);
     await button("회원 탈퇴").click();
@@ -453,7 +456,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       const style = getComputedStyle(el);
       return [style.backgroundColor, style.borderTopColor, style.borderTopWidth];
     });
-    assert.deepEqual(historyCardStyle, ["rgb(255, 255, 255)", "rgb(217, 225, 236)", "1px"]);
+    assert.deepEqual(historyCardStyle, ["rgb(243, 237, 220)", "rgb(217, 225, 236)", "1px"]);
     await snapshot("history");
     await button("문의하기").click();
     await modal.waitFor();
@@ -493,12 +496,12 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.deepEqual(readRequests, [], "탭 이동은 읽음 요청을 보내면 안 됩니다.");
 
     const individual = page.waitForResponse(response => response.url().endsWith("/api/alarm/5/read") && response.request().method() === "PATCH");
-    assert.equal(await returnedCard.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await returnedCard.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 253, 247)");
     await returnedCard.click({ position: { x: 12, y: 12 } });
     assert.equal((await individual).status(), 204);
     await returnedCard.waitFor({ state: "hidden" });
     const readCard = page.locator(".account-section-body article").filter({ hasText: "우산 반납이 처리되었습니다." });
-    assert.equal(await readCard.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(240, 242, 245)");
+    assert.equal(await readCard.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(243, 237, 220)");
     await unreadCards.filter({ hasText: "우산함 점검 안내" }).waitFor();
 
     const bulk = page.waitForResponse(response => response.url().endsWith("/api/alarm/read") && response.request().method() === "PATCH");
@@ -553,10 +556,10 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await receipt.getByText("테스트 문의", { exact: true }).waitFor();
     assert.equal(await receipt.getByText("테스트 답변", { exact: true }).count(), 0);
     await button("문의 내역 보기", receipt).waitFor();
-    assert.equal(await receipt.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await receipt.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 253, 247)");
     await receipt.click({ position: { x: 12, y: 12 } });
     await receipt.getByText("읽음", { exact: true }).waitFor();
-    assert.equal(await receipt.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(240, 242, 245)");
+    assert.equal(await receipt.evaluate(card => getComputedStyle(card).backgroundColor), "rgb(243, 237, 220)");
     await button("문의 답변 보기").click();
     const highlightedInquiry = page.locator('[data-highlight="true"]');
     await highlightedInquiry.getByRole("heading", { name: "내 문의" }).waitFor();
@@ -571,6 +574,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("계정 정보 및 설정").click();
       await link("비밀번호 변경").click();
       await page.getByRole("heading", { name: "비밀번호 변경" }).waitFor();
+      assert.equal(await page.locator(".auth-form").evaluate(form => getComputedStyle(form).backgroundColor), "rgb(255, 249, 237)");
       await page.getByLabel("이메일", { exact: true }).waitFor();
       assert.equal(await page.getByLabel("이메일", { exact: true }).inputValue(), "s00000@gsm.hs.kr");
       assert.equal(await page.getByLabel("이메일", { exact: true }).getAttribute("readonly"), "");
@@ -591,6 +595,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.waitForURL("**/login");
     await otherTab.waitForURL("**/login");
     await otherTab.close();
+    assert.equal(await page.locator(".auth-form").evaluate(form => getComputedStyle(form).backgroundColor), "rgb(255, 249, 237)");
     await snapshot("mobile-login");
     await page.setViewportSize({ width: 1440, height: 1024 });
     let releaseAdminReports;
@@ -602,6 +607,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       await login("admin@example.com");
       await page.getByText("우산 대여 관리자 페이지").waitFor();
       await page.getByText("대여 학생 목록 및 대여 기간").waitFor();
+      assert.equal(await page.locator(".admin-sidebar").evaluate(sidebar => getComputedStyle(sidebar).backgroundColor), "rgb(255, 249, 237)");
       await button("문의 관리").click();
       await page.getByText("이용 방법 문의 테스트").waitFor();
       await button("대시보드").click();
@@ -872,6 +878,14 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await answered.getByText("확인했습니다.").waitFor();
     await link("내 우산 대여·반납").click();
     await page.waitForURL("**/main");
+    await page.locator(".student-scene").waitFor();
+    await page.reload();
+    await page.locator(".student-scene").waitFor();
+    await link("마이페이지로 이동").click();
+    await link("기본 테마").click();
+    await page.locator(".standard-sections").waitFor();
+    await page.reload();
+    await page.locator(".standard-sections").waitFor();
     await button("우산 대여하기").click();
     await button("우산 #01 대여하기").click();
     await button("대여하기", modal).click();

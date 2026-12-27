@@ -1,0 +1,130 @@
+[data-rentrella-theme="mole"] {
+  --mole-ink: #2e3c2a;
+  --mole-muted: #56604a;
+  --mole-leaf: #47603a;
+  --mole-leaf-dark: #354a2b;
+  --mole-tint: #e4ecd6;
+  --mole-paper: #fff9ed;
+  --mole-line: #d7cfb8;
+  --mole-shadow: 0 3px 0 #65553b12, 0 10px 25px #464b2e16;
+  --mole-landscape: radial-gradient(ellipse at 4% 100%, #9fbd87 0, transparent 52%),
+    radial-gradient(ellipse at 100% 100%, #b5c995 0, transparent 48%),
+    linear-gradient(160deg, #b0d8e8, #eaf1d8 58%, #ccdcb0);
+  --foreground: var(--mole-ink);
+  --blue: var(--mole-leaf);
+  color: var(--mole-ink);
+}
+
+body:has(> [data-rentrella-theme="mole"]) { background: #dfe9d1; }
+
+[data-rentrella-theme="mole"] :focus-visible:not(input) { outline-color: var(--mole-leaf); }
+
+[data-rentrella-theme="mole"] :is(.app-header, .navigation-loading-header) {
+  background: linear-gradient(100deg, #e4f3f6, #f4f5e3);
+  border-bottom: 1px solid #a0beaa;
+  box-shadow: none;
+}
+
+[data-rentrella-theme="mole"] :is(.app-brand-icon, .navigation-loading-logo) {
+  background-image: url(/design/mole-umbrella.svg) !important;
+}
+
+[data-rentrella-theme="mole"] :is(.auth-page, .account-page, .admin-page) {
+  background: var(--mole-landscape);
+  color: var(--mole-ink);
+}
+
+[data-rentrella-theme="mole"] :is(.panel, .account-card, .account-tabs, .account-section-body,
+  .auth-form, .admin-card, .admin-sidebar, .navigation-loading-account, .navigation-loading-form) {
+  background: var(--mole-paper);
+  box-shadow: var(--mole-shadow);
+}
+
+[data-rentrella-theme="mole"] :is(.auth-bottom, .control, .auth-field, .outline-action) {
+  background: var(--mole-paper);
+  color: var(--mole-ink);
+}
+
+[data-rentrella-theme="mole"] :is(.outline-action, .control, .auth-field:not(:has([aria-invalid="true"]))) {
+  border-color: var(--mole-line);
+}
+
+[data-rentrella-theme="mole"] :is(.auth-field:focus-within:not(:has([aria-invalid="true"])), .control:focus) {
+  border-color: var(--mole-leaf);
+  outline-color: var(--mole-leaf);
+}
+
+[data-rentrella-theme="mole"] .auth-input:-webkit-autofill {
+  box-shadow: 0 0 0 1000px var(--mole-paper) inset;
+}
+
+[data-rentrella-theme="mole"] :is(.auth-description, .auth-footer, .caption, .account-fields dt,
+  .account-information > p, .account-profile p, .account-rental-summary p) {
+  color: var(--mole-muted);
+}
+
+[data-rentrella-theme="mole"] .outline-action:hover:not(:disabled),
+[data-rentrella-theme="mole"] :is(.secondary, .choice[aria-pressed="true"], .app-dialog-close:not(.mole-scroll-close)) {
+  background: var(--mole-tint);
+  color: var(--mole-leaf-dark);
+}
+
+[data-rentrella-theme="mole"] :is(.primary, .account-theme [aria-current="true"]):not(:disabled) {
+  background: var(--mole-leaf);
+  border-color: var(--mole-leaf);
+  color: #fffaf0;
+  box-shadow: 0 3px 8px #3d542538;
+}
+
+[data-rentrella-theme="mole"] .account-rental[data-status="OVERDUE"] .account-return:not(:disabled) {
+  background: var(--rental-late);
+}
+
+[data-rentrella-theme="mole"] .action-link { color: var(--mole-leaf-dark); }
+[data-rentrella-theme="mole"] :is(.account-fields > div, .account-theme, .account-shortcuts > :is(a, button), .account-alert-item) {
+  border-color: var(--mole-line);
+}
+
+[data-rentrella-theme="mole"] :is(.account-profile > span, .account-rental[data-status="AVAILABLE"] .account-badge,
+  .account-empty, .account-history-item, .account-alert-item, .navigation-loading-form i, .navigation-loading-account i) {
+  background: #f3eddc;
+  color: var(--mole-ink);
+}
+
+[data-rentrella-theme="mole"] .account-alert-item[data-read="false"] { background: #fffdf7; }
+[data-rentrella-theme="mole"] .account-tabs [aria-pressed="true"] { color: var(--mole-leaf-dark); }
+[data-rentrella-theme="mole"] :is(.account-tab-indicator i, .account-toggle[data-enabled="true"]) { background: var(--mole-leaf); }
+
+[data-rentrella-theme="mole"] :is(.admin-action, .admin-sidebar [aria-current="page"]) {
+  background: var(--mole-tint);
+  color: var(--mole-leaf-dark);
+}
+
+[data-rentrella-theme="mole"] .admin-sidebar [aria-current="page"] { box-shadow: inset 0 0 0 1px #a7b995; }
+
+[data-rentrella-theme="mole"] :is(.app-dialog:not(.mole-scroll), .toast-item) {
+  background: var(--mole-paper);
+  border: 1px solid var(--mole-line);
+  color: var(--mole-ink);
+  box-shadow: var(--mole-shadow);
+}
+
+[data-rentrella-theme="mole"] .app-dialog::backdrop { background: #282e2180; }
+
+.mole-rental-summary {
+  width: min(620px, calc(100% - 32px));
+  margin: 24px auto 0;
+  padding: 12px 18px;
+  border: 1px solid var(--mole-line);
+  border-radius: 18px;
+  background: var(--mole-paper);
+  box-shadow: var(--mole-shadow);
+  text-align: center;
+}
+
+.mole-rental-summary h1 { font-size: clamp(1.1rem, 3.2vw, 1.5rem); font-weight: 800; }
+.mole-rental-summary p { margin-top: 3px; }
+.mole-rental-summary dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: .85rem; }
+.mole-rental-summary dl > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mole-rental-summary dd { font-weight: 700; }
+.mole-rental-summary + .station-grid { margin-top: clamp(10px, calc(var(--sky-room) * .45), 55px); }
