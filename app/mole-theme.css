@@ -1,4 +1,5 @@
-[data-rentrella-theme="mole"] {
+[data-rentrella-theme="mole"],
+body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-rentrella-theme="mole"]) {
   --mole-ink: #2e3c2a;
   --mole-muted: #56604a;
   --mole-leaf: #47603a;
@@ -15,7 +16,7 @@
   color: var(--mole-ink);
 }
 
-body:has(> [data-rentrella-theme="mole"]) { background: #dfe9d1; }
+body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-rentrella-theme="mole"]) { background: #dfe9d1; }
 
 [data-rentrella-theme="mole"] :focus-visible:not(input) { outline-color: var(--mole-leaf); }
 
@@ -107,7 +108,8 @@ body:has(> [data-rentrella-theme="mole"]) { background: #dfe9d1; }
 
 [data-rentrella-theme="mole"] .admin-sidebar [aria-current="page"] { box-shadow: inset 0 0 0 1px #a7b995; }
 
-[data-rentrella-theme="mole"] :is(.app-dialog:not(.mole-scroll), .toast-item) {
+[data-rentrella-theme="mole"] :is(.app-dialog:not(.mole-scroll), .toast-item),
+body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-rentrella-theme="mole"]) > .toast-stack .toast-item {
   background: var(--mole-paper);
   border: 1px solid var(--mole-line);
   color: var(--mole-ink);

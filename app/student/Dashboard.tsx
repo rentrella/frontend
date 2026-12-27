@@ -299,10 +299,10 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
     </section>
     {data && <>
       {message && <Notice>{message}</Notice>}
-      {slots.error ? <p className="caption">우산 목록을 가져오지 못했어요.</p> : !slots.data ?
-        <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p> :
-        <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data.availableIds}
-          open={open} disabled={busy || !!error} />}
+      {slots.error && <p className="caption">우산 목록을 가져오지 못했어요.</p>}
+      {!slots.data && !slots.error && <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p>}
+      {slots.data && <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data.availableIds}
+        open={open} disabled={busy || !!error || !!slots.error} />}
 
       {actionDialog}
     </>}

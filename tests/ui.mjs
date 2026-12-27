@@ -322,7 +322,9 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.equal(await modal.getByRole("button", { name: "고장·빈 칸 신고" }).count(), 0);
     await modal.getByLabel("문의 내용").fill("이용 방법 문의 테스트");
     await button("문의 제출하기", modal).click();
-    await page.getByText(/문의를 접수했어요/).waitFor();
+    const inquiryToast = page.getByRole("status").filter({ hasText: /문의를 접수했어요/ });
+    await inquiryToast.waitFor();
+    assert.equal(await inquiryToast.evaluate(toast => getComputedStyle(toast).backgroundColor), "rgb(255, 249, 237)");
     const readyHole = page.getByRole("button", { name: "두더지 01 대여하기", exact: true });
     await readyHole.hover();
     await page.locator(".worm-pointer").waitFor();
