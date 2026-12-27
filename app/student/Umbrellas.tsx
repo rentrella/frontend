@@ -91,20 +91,20 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const wormRef = useRef<HTMLSpanElement>(null);
+  // The moles only care about the worm, so without it they ignore the pointer.
   const trackWorm = !rental.hasRental;
   const [detailId, setDetailId] = useState<number>();
   useEffect(() => {
     const grid = gridRef.current;
     const worm = wormRef.current;
-    if (!grid || !worm) return;
-    const scene = grid.closest(".student-scene") ?? grid;
+    if (!grid || !worm || !trackWorm) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const hideWorm = () => { delete grid.dataset.wormActive; };
     const reset = () => {
       hideWorm();
       window.cancelAnimationFrame(frame);
-      for (const art of scene.querySelectorAll<HTMLElement>(".mole-art")) {
+      for (const art of grid.querySelectorAll<HTMLElement>(".mole-art")) {
         art.style.removeProperty("--look-x");
         art.style.removeProperty("--look-y");
       }
@@ -114,13 +114,13 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
         hideWorm();
         return;
       }
-      if (trackWorm && event.target instanceof Node && grid.contains(event.target) && !document.querySelector("dialog[open]")) {
+      if (event.target instanceof Node && grid.contains(event.target) && !document.querySelector("dialog[open]")) {
         worm.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
         grid.dataset.wormActive = "true";
       } else hideWorm();
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        const poses = scene.querySelectorAll<HTMLElement>(".mole-art:has(.mole-character)");
+        const poses = grid.querySelectorAll<HTMLElement>(".mole-art:has(.mole-character)");
         const positions = Array.from(poses, pose => ({ pose, bounds: pose.getBoundingClientRect() }));
         for (const { pose, bounds } of positions) {
           const x = event.clientX - (bounds.left + bounds.width / 2);

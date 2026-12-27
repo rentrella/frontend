@@ -330,6 +330,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     const readyHole = page.getByRole("button", { name: "두더지 01 대여하기", exact: true });
     await readyHole.hover();
     await page.locator(".worm-pointer").waitFor();
+    await page.waitForFunction(() => document.querySelector(".station-grid .mole-art:has(.mole-character)")?.style.getPropertyValue("--look-x"));
     await readyHole.click();
     await modal.getByRole("heading", { name: "두더지 01의 우산을 빌리겠습니까?" }).waitFor();
     const portrait = modal.getByRole("button", { name: "두더지 01 우산 펼치기" });
@@ -352,9 +353,9 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await myHole.locator(".mole-planted").waitFor();
     assert.equal(await page.locator(".mole-planted").count(), 1);
     await myHole.hover();
-    await page.waitForFunction(() => document.querySelector(".station-grid .mole-art:has(.mole-character)")?.style.getPropertyValue("--look-x"));
     await page.locator(".worm-pointer").waitFor({ state: "hidden" });
     assert.equal(await page.locator(".station-grid").getAttribute("data-worm-active"), null);
+    assert.equal(await page.locator('.station-grid .mole-art[style*="--look-x"]').count(), 0);
     await snapshot("renting");
     await button("문의하기").click();
     await modal.getByRole("heading", { name: "문의하기" }).waitFor();
