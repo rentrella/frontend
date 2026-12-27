@@ -257,10 +257,21 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 [data-rentrella-theme="mole"] .account-tabs button[aria-pressed="true"] {
   background: var(--mole-paper);
   border-bottom-color: var(--mole-paper);
-  box-shadow: 0 3px 0 var(--mole-leaf);
 }
 
-[data-rentrella-theme="mole"] .account-tab-indicator { display: none; }
+[data-rentrella-theme="mole"] .account-tab-indicator {
+  z-index: 1;
+  bottom: -1px;
+  left: 4px;
+  width: calc((100% - 16px) / 3);
+  height: 3px;
+}
+[data-rentrella-theme="mole"] .account-tabs[data-active="1"] .account-tab-indicator {
+  transform: translateX(calc(100% + 4px));
+}
+[data-rentrella-theme="mole"] .account-tabs[data-active="2"] .account-tab-indicator {
+  transform: translateX(calc(200% + 8px));
+}
 [data-rentrella-theme="mole"] .account-section-body { box-shadow: 0 4px 0 #d7c39c, 0 7px 0 #826b4e55; }
 [data-rentrella-theme="mole"] .account-card { border: 1px solid var(--mole-line); }
 [data-rentrella-theme="mole"] .account-rental {
@@ -377,5 +388,26 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 @media (max-width: 390px) {
   [data-rentrella-theme="mole"] .app-header:has(.student-header-actions) .app-brand .burrow-wordmark {
     display: none;
+  }
+}
+
+@media (min-width: 800px) {
+  [data-rentrella-theme="mole"] .account-information .account-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 1fr);
+    gap: 0 24px;
+  }
+  [data-rentrella-theme="mole"] .account-information .account-fields > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 5px;
+  }
+  [data-rentrella-theme="mole"] .account-information .account-fields dd {
+    text-align: left;
+    font-size: 1.1rem;
   }
 }

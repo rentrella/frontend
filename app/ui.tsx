@@ -21,7 +21,7 @@ export function Header({ children, logo = "logo", href = "/", compact = false, b
     <header className={`app-header border-b border-[#d9e1ec] bg-white shadow-[0_4px_4px_#d9e1ec] ${compact ? "student-compact-header" : ""}`}>
       <div className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-[119px] sm:px-10 lg:px-20">
         <Link href={href} aria-label="Rentrella 우산 대여 서비스" className={`app-brand items-end gap-2 sm:gap-3 ${back && !compact ? "hidden sm:flex" : "flex"}`}>
-          {burrow ? <><MoleEmblem /><span className="burrow-wordmark">Rentrella</span></> : <>
+          {burrow ? <><MoleEmblem /><strong className="burrow-wordmark">Rentrella</strong></> : <>
           <Icon name={logo} className="app-brand-icon size-10 sm:size-16" />
           <span className="flex flex-col gap-1 text-[10px] font-bold text-[#6b7280] sm:text-[15px]">
             <Icon name="wordmark" className="h-[26px] w-[110px] sm:h-[44px] sm:w-[188px]" />
