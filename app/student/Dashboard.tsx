@@ -280,12 +280,7 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
   </>;
 
   const summary = rental ?? initialInventory;
-  const content = <>
-    <Notice error>{error}</Notice>
-    <Notice error>{slots.error}</Notice>
-
-    {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
-    <section className="mole-rental-summary" aria-labelledby="mole-rental-heading">
+  const sky = <section className="mole-rental-summary" aria-labelledby="mole-rental-heading">
       {rental?.hasRental && rental.deviceId != null && <MoleEmblem id={rental.deviceId} />}
       <div>
         <h1 id="mole-rental-heading">우산 대여 현황</h1>
@@ -299,7 +294,12 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
         {rental?.status === "UNAVAILABLE" && <p>{rental.unavailableReason || "지금은 우산을 대여할 수 없어요."}</p>}
         {recentStatus}
       </div>
-    </section>
+    </section>;
+  const content = <>
+    <Notice error>{error}</Notice>
+    <Notice error>{slots.error}</Notice>
+
+    {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
     {data && <>
       {message && <Notice>{message}</Notice>}
       {slots.error && <p className="caption">우산 목록을 가져오지 못했어요.</p>}
@@ -338,6 +338,6 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
           </Link>
         </div>
       </nav>
-    }>{content}</WeatherScene>
+    } sky={sky}>{content}</WeatherScene>
   </main>;
 }

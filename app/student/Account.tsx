@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MoleEmblem, moleName } from "../MoleArt";
+import { useWorm, WormPointer } from "./worm";
 import { useTheme } from "../Theme";
 import { useRouter } from "next/navigation";
 import { Bell, BookOpen, LockKeyhole, LogOut, Mail, ScrollText, UserRoundMinus } from "lucide-react";
@@ -174,7 +175,12 @@ export default function Account({ profile, rental, rentalError, open, recentStat
   const mole = theme === "mole";
   const holder = <div><h1>{profile.name}</h1><p>{student || "학교 계정"}</p></div>;
 
-  return <div className="account-layout">
+  const layout = useRef<HTMLDivElement>(null);
+  const worm = mole && !!rental?.hasRental;
+  useWorm(layout, worm);
+
+  return <div ref={layout} className="account-layout">
+    {worm && <WormPointer />}
     <aside className="account-sidebar">
       {!mole && <div className="account-card account-profile">
         <span aria-hidden="true">{profile.email.slice(0, 1).toUpperCase()}</span>
@@ -182,7 +188,7 @@ export default function Account({ profile, rental, rentalError, open, recentStat
       </div>}
       {rental ? <AccountRental rental={rental} open={open} recentStatus={recentStatus} holder={mole ? holder : undefined} /> :
         <section className="account-card account-rental" data-id-card={mole || undefined}>
-          <div className="account-rental-top"><h2>{mole ? "우산 학생증" : "우산 대여 상태"}</h2></div>
+          <div className="account-rental-top"><h2 className={mole ? "sr-only" : undefined}>우산 대여 상태</h2></div>
           {mole && <div className="account-profile"><MoleEmblem />{holder}</div>}
           <p className="caption" role="status">{rentalError ? "대여 상태를 확인할 수 없어요." : "대여 상태를 확인하고 있어요."}</p>
         </section>}
@@ -232,10 +238,10 @@ export default function Account({ profile, rental, rentalError, open, recentStat
           <section className="account-theme" aria-labelledby="theme-heading">
             <h3 id="theme-heading">화면 테마</h3>
             <div>
-              <Link href="/main" className="outline-action" aria-current={theme === "standard"}
-                onNavigate={() => selectTheme("standard")}>기본 테마</Link>
-              <Link href="/main/mole" className="outline-action" aria-current={theme === "mole"}
-                onNavigate={() => selectTheme("mole")}>두더지 테마</Link>
+              <button type="button" className="outline-action" aria-pressed={!mole}
+                onClick={() => selectTheme("standard")}>기본 테마</button>
+              <button type="button" className="outline-action" aria-pressed={mole}
+                onClick={() => selectTheme("mole")}>두더지 테마</button>
             </div>
           </section>
         </section>}
@@ -258,7 +264,7 @@ function AccountRental({ rental, open, recentStatus, holder }: { rental: Rental;
     : unavailable ? "아래 사유를 확인해 주세요." : "대여하면 반납까지 남은 기간을 알려드릴게요.";
   return <section className="account-card account-rental" data-status={status} data-id-card={holder ? true : undefined}>
     <div className="account-rental-top">
-      <h2>{holder ? "우산 학생증" : "우산 대여 상태"}</h2>
+      <h2 className={holder ? "sr-only" : undefined}>우산 대여 상태</h2>
       <span className="account-badge">{rentalBadges[status]}</span>
       {active && rentalId != null && <LossReportButton rentalId={rentalId} onReport={id => open({ type: "loss", id })} />}
     </div>
