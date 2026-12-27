@@ -5,7 +5,8 @@ import { device, lockReasons, lossCategories, type LossCategory, type Slot } fro
 import { Dialog, Notice } from "../ui";
 import { notify } from "../Toast";
 import { loadPushConfig, unregisterWebPush } from "../lib/web-push";
-import { moleName, MolePortrait } from "./Umbrellas";
+import { MolePortrait } from "./Umbrellas";
+import { moleName } from "../MoleArt";
 
 export type Action =
   | { type: "inquiry" | "logout" }

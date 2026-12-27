@@ -293,6 +293,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.waitForURL("**/main/mole");
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await page.locator('.student-scene[data-weather="cloudy"]').waitFor();
+    await page.locator(".app-header .burrow-emblem").waitFor();
     const lockedHole = page.getByRole("button", { name: "두더지 04 잠깐 굴을 비웠어요." });
     assert.equal(await lockedHole.locator(".mole-boards i").count(), 2);
     assert.equal(await page.getByRole("button", { name: /두더지 03/ }).locator(".mole-boards").count(), 0);
@@ -410,6 +411,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.deepEqual(accountReads, [], "미리 준비한 계정 정보를 이동 시 다시 요청하면 안 됩니다.");
     assert.equal(await link("메인으로").getAttribute("href"), "/main");
     assert.equal(await link("두더지 테마").getAttribute("aria-current"), "true");
+    await page.locator(".account-profile .burrow-emblem").waitFor();
+    await page.locator(".app-header .burrow-emblem").waitFor();
     assert.equal(await page.locator(".account-card").first().evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 249, 237)");
     assert.equal(await link("마이페이지로 이동").count(), 0);
     assert.equal(await page.locator(".account-information dt").filter({ hasText: "비밀번호" }).count(), 0);
@@ -598,6 +601,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await otherTab.waitForURL("**/login");
     await otherTab.close();
     assert.equal(await page.locator(".auth-form").evaluate(form => getComputedStyle(form).backgroundColor), "rgb(255, 249, 237)");
+    await page.locator(".burrow-entrance").waitFor();
+    assert.ok((await page.request.get(origin + "/design/burrow-entrance.webp")).ok());
     await snapshot("mobile-login");
     await page.setViewportSize({ width: 1440, height: 1024 });
     let releaseAdminReports;
