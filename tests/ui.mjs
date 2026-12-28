@@ -300,6 +300,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await page.locator('.student-scene[data-weather="cloudy"]').waitFor();
     await page.locator(".mole-cloud-nav .mole-cloud-brand").waitFor();
+    const homeBrand = await page.locator(".mole-cloud-brand").boundingBox();
     const lockedHole = page.getByRole("button", { name: "두더지 04 잠깐 굴을 비웠어요." });
     assert.equal(await lockedHole.locator(".mole-boards i").count(), 2);
     assert.equal(await page.getByRole("button", { name: /두더지 03/ }).locator(".mole-boards").count(), 0);
@@ -440,7 +441,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.locator(".account-information").hover();
     await page.locator(".worm-pointer").waitFor({ state: wormOn ? "visible" : "hidden" });
     assert.equal(await page.locator('[data-id-card] .mole-art[style*="--look-x"]').count(), wormOn ? 1 : 0);
-    await page.locator(".app-header .burrow-emblem").waitFor();
+    const brandBox = await page.locator(".app-header .mole-cloud-brand").boundingBox();
+    assert.deepEqual([brandBox.width, brandBox.height], [homeBrand.width, homeBrand.height], "홈과 마이페이지의 로고가 같아야 합니다.");
     assert.equal(await page.locator(".account-card").first().evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 249, 237)");
     assert.equal(await link("마이페이지로 이동").count(), 0);
     assert.equal(await page.locator(".account-information dt").filter({ hasText: "비밀번호" }).count(), 0);
