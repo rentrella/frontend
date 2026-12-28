@@ -935,6 +935,36 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("대여하기", modal).click();
     await page.getByRole("heading", { name: "우산 #01 대여 중" }).waitFor();
     await page.getByText("남은 기간", { exact: true }).first().waitFor();
+    // The server keeps reporting `opening` until the device answers, however long that takes.
+    let door = { opening: true, closing: false, closesAt: null };
+    const doorPaths = /\/api\/umbrella\/(me|slots)$/;
+    const reportDoor = async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const own = Array.isArray(json) ? json.find(slot => slot.deviceId === 1) : json;
+      Object.assign(own, door);
+      await route.fulfill({ response, json });
+    };
+    await page.route(doorPaths, reportDoor);
+    await page.reload();
+    await button("우산함이 열리는 중입니다").waitFor();
+    await page.clock.fastForward(31_000);
+    await page.clock.fastForward(11_000);
+    for (const returnButton of [page.locator(".standard-rental-return"),
+      page.locator(".standard-slot").filter({ hasText: "우산 #01" }).locator("button.primary")]) {
+      assert.equal(await returnButton.textContent(), "우산함이 열리는 중입니다");
+      assert.ok(await returnButton.isDisabled());
+    }
+    assert.equal(await button("반납하기").count(), 0);
+    await snapshot("mobile-student-opening");
+    door = { opening: false, closing: true, closesAt: null };
+    await page.clock.fastForward(2_001);
+    await button("우산함이 닫히는 중입니다").waitFor();
+    door = { opening: false, closing: false, closesAt: null };
+    await page.clock.fastForward(2_001);
+    await button("반납하기").waitFor();
+    assert.ok(await button("반납하기").isEnabled());
+    await page.unroute(doorPaths, reportDoor);
     const setSlotLock = locked => page.request.patch(origin + "/api/admin/lock/umbrella", { data: { deviceId: 1, locked } });
     const manage = action => page.request.patch(origin + "/api/admin/" + action, { data: { deviceId: 1 } });
     assert.ok((await manage("close")).ok());
