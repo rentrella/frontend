@@ -1,4 +1,5 @@
 import { TriangleAlert } from "lucide-react";
+import "./loss-report.css";
 
 export default function LossReportButton({ rentalId, onReport, disabled = false }: {
   rentalId: number; onReport: (id: number) => void; disabled?: boolean;

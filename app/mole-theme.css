@@ -70,7 +70,7 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   color: var(--mole-leaf-dark);
 }
 
-[data-rentrella-theme="mole"] :is(.primary, .account-theme [aria-current="true"]):not(:disabled) {
+[data-rentrella-theme="mole"] :is(.primary, .account-theme [aria-pressed="true"]):not(:disabled) {
   background: var(--mole-leaf);
   border-color: var(--mole-leaf);
   color: #fffaf0;
@@ -99,7 +99,7 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 
 [data-rentrella-theme="mole"] .account-alert-item[data-read="false"] { background: #fffdf7; }
 [data-rentrella-theme="mole"] .account-tabs [aria-pressed="true"] { color: var(--mole-leaf-dark); }
-[data-rentrella-theme="mole"] :is(.account-tab-indicator i, .account-toggle[data-enabled="true"]) { background: var(--mole-leaf); }
+[data-rentrella-theme="mole"] .account-toggle[data-enabled="true"] { background: var(--mole-leaf); }
 
 [data-rentrella-theme="mole"] :is(.admin-action, .admin-sidebar [aria-current="page"]) {
   background: var(--mole-tint);
@@ -123,7 +123,6 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 .mole-rental-summary dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: .85rem; }
 .mole-rental-summary dl > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .mole-rental-summary dd { font-weight: 700; }
-.mole-rental-summary + .station-grid { margin-top: clamp(10px, calc(var(--sky-room) * .45), 55px); }
 
 /* The facade, field cards and paper forms use the same outline and material. */
 [data-rentrella-theme="mole"] {
@@ -236,7 +235,7 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   width: fit-content;
   max-width: calc(100% - 24px);
   min-width: min(400px, calc(100% - 24px));
-  margin: clamp(34px, 6svh, 58px) auto 0;
+  margin: 0 auto;
   padding: 10px clamp(34px, 7vw, 68px) 20px;
   border-radius: 90px 110px 70px 80px / 74px 84px 56px 60px;
   background: #fbfffb;
@@ -266,59 +265,54 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 .station-slot:focus-visible .station-slot-title { background: #fff0ce; }
 
 [data-rentrella-theme="mole"] .account-layout { position: relative; }
+/* Folder tabs sit directly on the page they open. The page owns the only
+   border and scrolls inside it, so nothing is outlined twice. */
+[data-rentrella-theme="mole"] .account-sections { gap: 0; }
 [data-rentrella-theme="mole"] .account-tabs {
+  z-index: 1;
   gap: 4px;
   background: none;
   box-shadow: none;
-  padding-inline: 4px;
+  padding-inline: 0;
 }
-
 [data-rentrella-theme="mole"] .account-tabs button {
   display: flex;
   align-items: center;
   gap: 7px;
   justify-content: center;
+  margin-bottom: -1px;
   padding-inline: 6px;
   border: 1px solid #b49d77;
-  border-radius: 13px 13px 3px 3px;
+  border-radius: 13px 13px 0 0;
   background: #eadcb9;
   color: var(--mole-ink);
 }
-
 [data-rentrella-theme="mole"] .account-tabs button[aria-pressed="true"] {
   background: var(--mole-paper);
   border-bottom-color: var(--mole-paper);
 }
-
-[data-rentrella-theme="mole"] .account-tab-indicator {
-  z-index: 1;
-  bottom: -1px;
-  left: 4px;
-  width: calc((100% - 16px) / 3);
-  height: 3px;
+[data-rentrella-theme="mole"] .account-tab-indicator { display: none; }
+[data-rentrella-theme="mole"] .account-section-body {
+  border: 1px solid #b49d77;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 4px 0 #d7c39c, 0 7px 0 #826b4e55;
 }
-[data-rentrella-theme="mole"] .account-tabs[data-active="1"] .account-tab-indicator {
-  transform: translateX(calc(100% + 4px));
-}
-[data-rentrella-theme="mole"] .account-tabs[data-active="2"] .account-tab-indicator {
-  transform: translateX(calc(200% + 8px));
-}
-[data-rentrella-theme="mole"] .account-section-body { box-shadow: 0 4px 0 #d7c39c, 0 7px 0 #826b4e55; }
 [data-rentrella-theme="mole"] .account-card { border: 1px solid var(--mole-line); }
+[data-rentrella-theme="mole"] .account-section-body > :is(.account-card, .panel) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
 /* Student card: a green school band, a photo of the rented mole, then the rental. */
-[data-id-card] { overflow: hidden; }
 [data-id-card] .account-rental-top {
+  position: relative;
+  justify-content: flex-end;
+  min-height: 44px;
   margin: calc(-1 * clamp(15px, 2.7dvh, 28px)) calc(-1 * clamp(15px, 2.7dvh, 28px)) 16px;
   padding: 11px clamp(15px, 2.7dvh, 28px);
+  border-radius: 13px 13px 0 0;
   background: var(--mole-leaf);
   color: #fffaf0;
-}
-[data-id-card] .account-rental-top h2 { letter-spacing: .02em; }
-[data-id-card] .account-rental-top .outline-action {
-  border-color: #ffffff59;
-  background: #fff9ed;
-  color: #a3372a;
-  box-shadow: none;
 }
 [data-id-card] .account-profile h1 { font-size: 1.5rem; }
 @media (max-width: 750px) {
@@ -358,12 +352,6 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 [data-rentrella-theme="mole"] .account-history-item {
   border-radius: 6px 15px 11px 6px;
   box-shadow: 0 2px 0 #73593916;
-}
-[data-rentrella-theme="mole"] .account-alert-item[data-read="false"] {
-  border-left: 4px solid var(--mole-leaf);
-}
-[data-rentrella-theme="mole"] .account-alert-item[data-read="true"] {
-  border-left: 4px solid #cdbb93;
 }
 
 [data-rentrella-theme="mole"] .admin-sidebar {

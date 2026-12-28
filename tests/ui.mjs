@@ -36,6 +36,12 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       await modal.waitFor({ state: "hidden" });
       await page.getByText(name + " 요청을 처리했습니다.").waitFor();
     }
+    async function selectTheme(name) {
+      await button(name).click();
+      await page.locator('.account-theme [aria-pressed="true"]').filter({ hasText: name }).waitFor();
+      await page.locator("html:not([data-theme-changing])").waitFor({ state: "attached" });
+      assert.equal(new URL(page.url()).pathname, "/mypage", "테마를 바꿔도 마이페이지에 남아야 합니다.");
+    }
     async function snapshot(name) {
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: ".next/ui/" + name + ".png", animations: "disabled" });
@@ -289,8 +295,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.locator('.standard-sections[data-weather="cloudy"]').waitFor();
     await page.clock.resume();
     await link("마이페이지로 이동").click();
-    await link("두더지 테마").click();
-    await page.waitForURL("**/main/mole");
+    await selectTheme("두더지 테마");
+    await link("메인으로").click();
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await page.locator('.student-scene[data-weather="cloudy"]').waitFor();
     await page.locator(".mole-cloud-nav .mole-cloud-brand").waitFor();
@@ -330,8 +336,12 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     const readyHole = page.getByRole("button", { name: "두더지 01 대여하기", exact: true });
     await readyHole.hover();
     await page.locator(".worm-pointer").waitFor();
+    await page.waitForFunction(() => document.querySelector(".station-grid .mole-art:has(.mole-character)")?.style.getPropertyValue("--look-x"));
     await readyHole.click();
     await modal.getByRole("heading", { name: "두더지 01의 우산을 빌리겠습니까?" }).waitFor();
+    await modal.getByRole("heading", { name: "두더지 01의 우산을 빌리겠습니까?" }).hover();
+    await modal.locator(".worm-pointer").waitFor();
+    await page.waitForFunction(() => document.querySelector("dialog .mole-art")?.style.getPropertyValue("--look-y"));
     const portrait = modal.getByRole("button", { name: "두더지 01 우산 펼치기" });
     await portrait.click();
     assert.equal(await portrait.getAttribute("aria-pressed"), "true");
@@ -352,9 +362,18 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await myHole.locator(".mole-planted").waitFor();
     assert.equal(await page.locator(".mole-planted").count(), 1);
     await myHole.hover();
-    await page.waitForFunction(() => document.querySelector(".station-grid .mole-art:has(.mole-character)")?.style.getPropertyValue("--look-x"));
     await page.locator(".worm-pointer").waitFor({ state: "hidden" });
     assert.equal(await page.locator(".station-grid").getAttribute("data-worm-active"), null);
+    assert.equal(await page.locator('.station-grid .mole-art[style*="--look-x"]').count(), 0);
+    for (const viewport of [{ width: 1366, height: 650 }, { width: 375, height: 667 }, { width: 1440, height: 1024 }]) {
+      await page.setViewportSize(viewport);
+      const layout = await page.evaluate(() => ({
+        page: document.documentElement.scrollHeight - innerHeight,
+        gap: document.querySelector(".mole-field").getBoundingClientRect().top - document.querySelector(".mole-rental-summary").getBoundingClientRect().bottom,
+      }));
+      assert.ok(layout.page <= 1, `두더지 홈은 ${viewport.width}×${viewport.height} 한 화면에 들어와야 합니다.`);
+      assert.ok(layout.gap > 0, "대여 현황 구름은 하늘에 있어야 합니다.");
+    }
     await snapshot("renting");
     await button("문의하기").click();
     await modal.getByRole("heading", { name: "문의하기" }).waitFor();
@@ -365,6 +384,7 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     });
     assert.equal(await page.getByRole("group", { name: "우산 칸 목록" }).getByRole("button", { name: "분실 신고", exact: true }).count(), 1);
     for (const [category, description] of [["UMBRELLA", "우산 분실"], ["KEY", "열쇠 분실"]]) {
+      assert.equal(await button("분실 신고", moleSlot).evaluate(el => getComputedStyle(el).backgroundColor), "rgb(217, 45, 32)");
       await button("분실 신고", moleSlot).click();
       assert.equal(await modal.locator("textarea").count(), 0);
       assert.equal(await button("분실 신고하기", modal).isDisabled(), true);
@@ -414,8 +434,12 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     page.off("request", trackAccountReads);
     assert.deepEqual(accountReads, [], "미리 준비한 계정 정보를 이동 시 다시 요청하면 안 됩니다.");
     assert.equal(await link("메인으로").getAttribute("href"), "/main");
-    assert.equal(await link("두더지 테마").getAttribute("aria-current"), "true");
+    assert.equal(await button("두더지 테마").getAttribute("aria-pressed"), "true");
     await page.locator("[data-id-card] .account-profile .burrow-emblem").waitFor();
+    const wormOn = await page.locator(".account-return").count() > 0;
+    await page.locator(".account-information").hover();
+    await page.locator(".worm-pointer").waitFor({ state: wormOn ? "visible" : "hidden" });
+    assert.equal(await page.locator('[data-id-card] .mole-art[style*="--look-x"]').count(), wormOn ? 1 : 0);
     await page.locator(".app-header .burrow-emblem").waitFor();
     assert.equal(await page.locator(".account-card").first().evaluate(card => getComputedStyle(card).backgroundColor), "rgb(255, 249, 237)");
     assert.equal(await link("마이페이지로 이동").count(), 0);
@@ -430,6 +454,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       assert.ok(await page.locator(".account-page").evaluate(el => el.scrollHeight <= el.clientHeight + 1),
         `Account settings must fit at ${viewport.width}×${viewport.height}`);
     }
+    await page.setViewportSize({ width: 900, height: 640 });
+    assert.ok(await page.locator("[data-id-card]").evaluate(card => card.scrollHeight <= card.clientHeight + 1), "낮은 화면에서 학생증이 잘리면 안 됩니다.");
     await page.setViewportSize({ width: 1440, height: 1024 });
     await snapshot("account");
     {
@@ -482,13 +508,10 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     assert.deepEqual(await page.locator(".account-section-body").evaluate(el => {
       const style = getComputedStyle(el);
       return [style.borderTopLeftRadius, style.overflowY, style.animationName];
-    }), ["14px", "auto", "none"]);
-    await page.waitForFunction(() => {
-      const tabs = document.querySelector(".account-tabs");
-      return tabs?.getAttribute("data-active") === "1" &&
-        new DOMMatrix(getComputedStyle(tabs.querySelector(".account-tab-indicator")).transform).m41 > 0;
-    });
-    assert.equal(await page.locator(".account-tab-indicator").evaluate(el => getComputedStyle(el).transitionProperty), "transform");
+    }), ["0px", "auto", "none"]);
+    assert.equal(await page.locator(".account-tab-indicator").isVisible(), false);
+    assert.ok(await page.evaluate(() => document.querySelector('.account-tabs [aria-pressed="true"]').getBoundingClientRect().bottom
+      >= document.querySelector(".account-section-body").getBoundingClientRect().top), "탭과 내용 사이에 틈이 없어야 합니다.");
     const unreadCards = page.locator(".account-section-body article").filter({ hasText: "안 읽음" });
     await unreadCards.filter({ hasText: "우산 반납이 처리되었습니다." }).waitFor();
     await snapshot("alerts");
@@ -591,8 +614,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       assert.equal(await link("로그인으로 돌아가기").count(), 0);
       await link("설정으로 돌아가기").click();
       await page.getByText("인증된 계정 정보").waitFor();
-    await link("두더지 테마").click();
-    await page.waitForURL("**/main/mole");
+    await selectTheme("두더지 테마");
+    await link("메인으로").click();
     await page.getByRole("group", { name: "우산 칸 목록" }).waitFor();
     await snapshot("mobile-main");
     await link("마이페이지로 이동").click();
@@ -893,7 +916,15 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await page.reload();
     await page.locator(".student-scene").waitFor();
     await link("마이페이지로 이동").click();
-    await link("기본 테마").click();
+    await selectTheme("기본 테마");
+    await button("알림 내역").click();
+    await page.waitForFunction(() => {
+      const tabs = document.querySelector(".account-tabs");
+      return tabs?.getAttribute("data-active") === "1" &&
+        new DOMMatrix(getComputedStyle(tabs.querySelector(".account-tab-indicator")).transform).m41 > 0;
+    });
+    assert.equal(await page.locator(".account-tab-indicator").evaluate(el => getComputedStyle(el).transitionProperty), "transform");
+    await link("메인으로").click();
     await page.locator(".standard-sections").waitFor();
     await page.reload();
     await page.locator(".standard-sections").waitFor();
