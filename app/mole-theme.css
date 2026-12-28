@@ -64,7 +64,6 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   color: var(--mole-muted);
 }
 
-[data-rentrella-theme="mole"] .outline-action:hover:not(:disabled),
 [data-rentrella-theme="mole"] :is(.secondary, .choice[aria-pressed="true"], .app-dialog-close:not(.mole-scroll-close)) {
   background: var(--mole-tint);
   color: var(--mole-leaf-dark);
@@ -261,7 +260,6 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   background: #f7e8bfc9;
 }
 
-.station-slot:enabled:hover .station-slot-title,
 .station-slot:focus-visible .station-slot-title { background: #fff0ce; }
 
 [data-rentrella-theme="mole"] .account-layout { position: relative; }
