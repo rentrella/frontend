@@ -1,3 +1,4 @@
+import { useWorm, WormPointer } from "./worm";
 import { getMolePersonality, MoleArt, moleName } from "../MoleArt";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, Icon } from "../ui";
@@ -72,16 +73,19 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
   </>;
 }
 
-export function MolePortrait({ id }: { id: number }) {
+export function MolePortrait({ id, line }: { id: number; line: boolean }) {
+  const portrait = useRef<HTMLDivElement>(null);
+  useWorm(portrait, true);
   const [umbrellaOpen, setUmbrellaOpen] = useState(false);
   const personality = getMolePersonality(id);
 
-  return <div className="mole-portrait">
+  return <div ref={portrait} className="mole-portrait">
+    <WormPointer />
     <button type="button" className="mole-portrait-button" aria-label={moleName(id) + " 우산 펼치기"}
       aria-pressed={umbrellaOpen} onClick={() => setUmbrellaOpen(value => !value)}>
       <MoleArt ready look={personality.look} boarded={false} />
     </button>
-    <p aria-live="polite">{umbrellaOpen ? "짜잔!" : personality.line}</p>
+    <p aria-live="polite">{umbrellaOpen ? "짜잔!" : line && personality.line}</p>
   </div>;
 }
 
@@ -90,57 +94,10 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
   slots: Slot[]; rental: Rental; availableIds?: Set<number>; open: OpenAction; disabled: boolean;
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
-  const wormRef = useRef<HTMLSpanElement>(null);
+  // The moles only care about the worm, so without it they ignore the pointer.
   const trackWorm = !rental.hasRental;
   const [detailId, setDetailId] = useState<number>();
-  useEffect(() => {
-    const grid = gridRef.current;
-    const worm = wormRef.current;
-    if (!grid || !worm) return;
-    const scene = grid.closest(".student-scene") ?? grid;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    const hideWorm = () => { delete grid.dataset.wormActive; };
-    const reset = () => {
-      hideWorm();
-      window.cancelAnimationFrame(frame);
-      for (const art of scene.querySelectorAll<HTMLElement>(".mole-art")) {
-        art.style.removeProperty("--look-x");
-        art.style.removeProperty("--look-y");
-      }
-    };
-    const follow = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse" || motion.matches) {
-        hideWorm();
-        return;
-      }
-      if (trackWorm && event.target instanceof Node && grid.contains(event.target) && !document.querySelector("dialog[open]")) {
-        worm.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
-        grid.dataset.wormActive = "true";
-      } else hideWorm();
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        const poses = scene.querySelectorAll<HTMLElement>(".mole-art:has(.mole-character)");
-        const positions = Array.from(poses, pose => ({ pose, bounds: pose.getBoundingClientRect() }));
-        for (const { pose, bounds } of positions) {
-          const x = event.clientX - (bounds.left + bounds.width / 2);
-          const y = event.clientY - (bounds.top + bounds.height / 2);
-          const distance = Math.max(55, Math.hypot(x, y));
-          pose.style.setProperty("--look-x", (x / distance).toFixed(2));
-          pose.style.setProperty("--look-y", (y / distance).toFixed(2));
-        }
-      });
-    };
-    window.addEventListener("pointermove", follow, { passive: true });
-    document.documentElement.addEventListener("pointerleave", reset);
-    motion.addEventListener("change", reset);
-    return () => {
-      reset();
-      window.removeEventListener("pointermove", follow);
-      document.documentElement.removeEventListener("pointerleave", reset);
-      motion.removeEventListener("change", reset);
-    };
-  }, [slots.length, trackWorm]);
+  useWorm(gridRef, trackWorm && slots.length > 0);
 
 
   if (!slots.length) return <p className="caption">등록된 우산이 없습니다.</p>;
@@ -148,7 +105,7 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
   const details = slots.find(slot => slot.deviceId === detailId);
   const restriction = returnRestriction(rental);
   return <><div ref={gridRef} className="station-grid" role="group" aria-label="우산 칸 목록">
-    <span ref={wormRef} className="worm-pointer" aria-hidden="true"><i /></span>
+    <WormPointer />
     {slots.map(slot => {
       const mine = rental.hasRental && rental.deviceId === slot.deviceId;
       const door = mine ? rental : slot;
@@ -197,7 +154,7 @@ export function getWeatherKind(code: number) {
   return "cloudy";
 }
 
-export function WeatherScene({ children, navigation, initialWeather }: { children: ReactNode; navigation: ReactNode; initialWeather?: WeatherSeed }) {
+export function WeatherScene({ children, navigation, sky, initialWeather }: { children: ReactNode; navigation: ReactNode; sky: ReactNode; initialWeather?: WeatherSeed }) {
   const { data, error } = useResource(loadWeather, weatherAge, true, weatherAge, initialWeather);
   const kind = data ? getWeatherKind(data.weather_code) : "cloudy";
   const temperature = data?.temperature_2m;
@@ -221,7 +178,8 @@ export function WeatherScene({ children, navigation, initialWeather }: { childre
     <div className="student-scene-inner">
       <p className="sr-only" role="status">{data ? `현재 날씨 ${weatherLabels[kind]}, ${temperature}°C`
         : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}</p>
-      {children}
+      <div className="mole-sky">{sky}</div>
+      <div className="mole-field">{children}</div>
     </div>
   </div>;
 }

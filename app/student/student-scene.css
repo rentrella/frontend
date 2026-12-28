@@ -5,20 +5,22 @@
   --grass-bottom: #a3bd82;
   --hill: #8cae7e;
   --hill-far: #b1c3a5;
-  --sky-room: clamp(24px, calc(25px + (100svh - 570px) * .28), 155px);
   --ink: #26392b;
   --muted: #354b38;
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   min-height: 100svh;
   color: var(--ink);
   background: linear-gradient(160deg, var(--sky-top), var(--sky-bottom) 64%);
 }
-.student-scene::before {
+/* The meadow starts below the sky block, so the clouds never touch it. */
+.mole-field::before {
   content: "";
   position: absolute; z-index: -1; pointer-events: none;
-  inset: calc(clamp(98px, 16svh, 175px) + var(--sky-room)) -12% -40px;
+  top: 0; bottom: -40px; left: 50%; width: 124vw; margin-left: -62vw;
   border-radius: 48% 60% 0 0 / 54px 69px 0 0;
   background: radial-gradient(ellipse at 86% 0%, #fffbe95c, transparent 52%),
     linear-gradient(158deg, var(--grass-top), var(--grass-bottom));
@@ -37,7 +39,7 @@
   --grass-top: #f1f7ff; --grass-bottom: #c8dae9; --hill: #b9cddf; --hill-far: #d4e1ed;
 }
 .scene-sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.student-scene-inner { position: relative; max-width: 1130px; margin: auto; }
+.student-scene-inner { position: relative; display: flex; flex: 1; flex-direction: column; width: 100%; max-width: 1130px; margin: 0 auto; }
 .scene-sun {
   display: none; position: absolute; right: 18%; top: 7px; width: clamp(52px, 7vw, 103px);
   aspect-ratio: 1; border-radius: 50%; background: #fff0aa;
@@ -124,7 +126,7 @@
 
 .station-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: clamp(8px, 3vw, 34px); row-gap: 8px; }
 .station-slot-wrap { position: relative; min-width: 0; display: grid; }
-.station-slot-wrap > .loss-report-button { position: absolute; top: 4px; right: 4px; z-index: 2; }
+.station-slot-wrap > .loss-report-button { position: absolute; top: 4px; right: calc(50cqw - min(50cqw, (100cqh - 34px) * .625 + 22px, 117px)); z-index: 2; }
 .station-slot {
   --slot-color: #4e6856;
   display: flex; flex-direction: column; align-items: center; justify-content: end;
@@ -351,14 +353,15 @@
 }
 
 @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  body:not(:has(dialog[open])) .station-grid[data-worm-active],
-  body:not(:has(dialog[open])) .station-grid[data-worm-active] .station-slot { cursor: none; }
-  body:not(:has(dialog[open])) .station-grid[data-worm-active] .worm-pointer { display: block; }
+  body:not(:has(dialog[open])) [data-worm-active],
+  body:not(:has(dialog[open])) [data-worm-active] *,
+  dialog[data-worm-active], dialog[data-worm-active] * { cursor: none; }
+  :is(body:not(:has(dialog[open])) [data-worm-active], dialog[data-worm-active]) .worm-pointer { display: block; }
 }
 
 .mole-cloud-nav {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  position: relative; max-width: 1320px; min-height: 51px; margin: 0 auto; padding: 14px clamp(12px, 3vw, 40px) 0;
+  position: relative; width: 100%; max-width: 1320px; min-height: 51px; margin: 0 auto; padding: 14px clamp(12px, 3vw, 40px) 0;
 }
 .mole-cloud-actions { display: flex; gap: clamp(9px, 2vw, 22px); }
 .mole-cloud {
@@ -382,30 +385,32 @@
   .mole-cloud-actions svg { width: 13px; height: 13px; flex: none; }
   .mole-cloud-wordmark { width: clamp(50px, 19vw, 70px); }
 }
-.student-scene-inner {
-  --burrow-width: clamp(62px, calc((100svh - 365px) * .4), 174px);
-  padding-top: 12px; padding-bottom: 10px;
+/* One screen: the sky takes what the cloud needs, the holes share the rest. */
+.mole-sky { flex: none; padding: 40px 0 clamp(56px, 8svh, 84px); }
+.mole-field { position: relative; display: flex; flex: 1; flex-direction: column; padding: 6px 0 8px; }
+.station-grid { flex: 1; grid-auto-rows: minmax(66px, 1fr); row-gap: 2px; }
+.station-slot-wrap { container-type: size; }
+.station-slot { justify-content: center; gap: 2px; padding-block: 2px; }
+.station-slot .mole-art { width: min(100cqw, (100cqh - 34px) * 1.25, 190px); }
+.station-slot:has(.station-slot-status) .mole-art { width: min(100cqw, (100cqh - 68px) * 1.25, 190px); }
+/* Short, wide screens: two rows of six keep the moles large. */
+@media (min-width: 1000px) and (max-height: 720px) {
+  .station-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 10px; }
 }
-.station-grid { margin-top: var(--sky-room); row-gap: 3px; }
-.station-slot { gap: 2px; padding-bottom: 3px; }
-.student-scene-inner .mole-art { width: min(100%, var(--burrow-width)); }
+@media (max-height: 720px) {
+  .mole-sky { padding: 32px 0 50px; }
+}
 .mole-scene-notice {
   position: fixed; z-index: 4; bottom: 10px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 5px; width: max-content; max-width: calc(100% - 24px);
 }
 @media (max-width: 760px) {
-  .student-scene { --sky-room: clamp(20px, calc(26px + (100svh - 590px) * .22), 78px); }
-  .student-scene-inner {
-    --burrow-width: clamp(43px, calc((100svh - 355px) * .30), 132px);
-    padding: 10px 13px 8px;
-  }
+  .mole-sky { padding: 32px 0 38px; }
+  .mole-field { padding-inline: 13px; }
   .station-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 3px; }
   .station-slot { padding-inline: 2px; }
   .station-slot-title { font-size: .78rem; }
   .station-slot-status { font-size: .65rem; overflow-wrap: anywhere; }
-}
-@media (max-width: 760px) and (max-height: 740px) {
-  .student-scene-inner { --burrow-width: clamp(42px, calc((100svh - 410px) * .30), 132px); }
 }
 dialog.mole-scroll {
   position: fixed;
@@ -422,24 +427,36 @@ dialog.mole-scroll {
     radial-gradient(ellipse at 48% 39%, #fff1ca 10%, transparent 77%),
     repeating-linear-gradient(3deg, #98622d05 0 2px, transparent 2px 8px),
     #e9cb93;
-  animation: scroll-arrive .25s ease-out both;
+  animation: scroll-arrive .25s ease-out;
 }
 dialog.mole-scroll::backdrop { background: #2b2d2066; }
 dialog.mole-scroll h2 { font-size: clamp(1.2rem, 4.5vw, 1.55rem); letter-spacing: -.04em; }
 @keyframes scroll-arrive { from { opacity: 0; transform: translateY(6px) scaleY(.93); } }
 .mole-scroll-close { background: #c79b5f35; color: #533823; }
-.mole-scroll-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(115px, .75fr); align-items: center; gap: 14px; }
-.mole-scroll-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+/* Rent and return: question, the mole in its meadow, then two equal buttons. */
+dialog.mole-scroll:has(.mole-scroll-content) { width: min(calc(100% - 32px), 400px); padding: 24px; }
+dialog.mole-scroll:has(.mole-scroll-content) h2 { margin: 0; padding-inline: 34px; text-align: center; text-wrap: balance; }
+dialog.mole-scroll:has(.mole-scroll-content) > div:first-child { justify-content: center; }
+dialog.mole-scroll:has(.mole-scroll-content) .mole-scroll-close { position: absolute; top: 18px; right: 18px; }
+.mole-scroll-content { display: grid; gap: 16px; }
+.mole-scroll-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mole-scroll-actions button {
-  min-height: 42px; padding: 8px 12px; border: 1px solid #9e7445;
-  border-radius: 8px; background: #f6e2b9; font-size: .85rem; font-weight: 750;
+  min-height: 48px; padding: 8px 12px; border: 1px solid #9e7445;
+  border-radius: 12px; background: #f6e2b9; font-size: .95rem; font-weight: 750;
 }
 .mole-scroll-actions button:last-child { border-color: #526545; background: #526545; color: #fff7e5; }
 .mole-scroll-actions button:disabled { opacity: .58; }
-.mole-portrait { text-align: center; min-width: 0; }
-.mole-portrait-button { width: min(100%, 150px); border-radius: 12px; }
+.mole-portrait {
+  position: relative; display: grid; place-items: end center; overflow: hidden;
+  min-width: 0; height: 190px; padding-bottom: 12px;
+  border: 1px solid #d7cfb8; border-radius: 14px;
+  background: radial-gradient(ellipse 85% 46% at 50% 100%, #c3d596 99%, transparent),
+    radial-gradient(ellipse 60% 52% at 6% 100%, #a6bd7c 99%, transparent),
+    linear-gradient(#b9d6e2, #e6efdf 70%);
+}
+.mole-portrait-button { width: 185px; border-radius: 12px; }
 .mole-portrait-button .mole-art { width: 100%; }
-.mole-portrait p { font-size: .73rem; min-height: 2.7em; }
+.mole-portrait p { position: absolute; top: 12px; font-size: .82rem; font-weight: 700; }
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-character { transform: translateY(-26%); }
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-canopy { opacity: 1; transform: none; }
 .mole-portrait-button:is(:hover, :focus-visible, [aria-pressed="true"]) .mole-body::after { z-index: 2; bottom: 32%; right: 8%; rotate: -12deg; }
