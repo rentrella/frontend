@@ -956,7 +956,8 @@ export async function checkUI(origin, webRoutes, addAlarm, rentThirdSlot) {
     };
     await page.route(doorPaths, reportDoor);
     await page.reload();
-    await button("우산함이 열리는 중입니다").waitFor();
+    const doorStatus = page.locator(".standard-rental-return").getByRole("status");
+    await doorStatus.filter({ hasText: "우산함이 열리는 중입니다" }).waitFor();
     await page.clock.fastForward(31_000);
     await page.clock.fastForward(11_000);
     for (const returnButton of [page.locator(".standard-rental-return"),
@@ -968,7 +969,7 @@ export async function checkUI(origin, webRoutes, addAlarm, rentThirdSlot) {
     await snapshot("mobile-student-opening");
     door = { opening: false, closing: true, closesAt: null };
     await page.clock.fastForward(2_001);
-    await button("우산함이 닫히는 중입니다").waitFor();
+    await doorStatus.filter({ hasText: "우산함이 닫히는 중입니다" }).waitFor();
     door = { opening: false, closing: false, closesAt: null };
     await page.clock.fastForward(2_001);
     await button("반납하기").waitFor();
@@ -1000,8 +1001,6 @@ export async function checkUI(origin, webRoutes, addAlarm, rentThirdSlot) {
     assert.ok(await button("관리자 잠금 중").isDisabled());
     assert.ok((await setSlotLock(false)).ok());
     await page.clock.fastForward(10_001);
-    await button("반납하기").click();
-    await button("반납하기", modal).click();
     await page.getByRole("heading", { name: "우산 대여가 가능해요!" }).waitFor();
     await link("관리자 페이지").click();
     await page.waitForURL("**/admin");

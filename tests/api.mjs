@@ -173,6 +173,8 @@ const backend = createServer(async (req, res) => {
   if (path === "/admin/lock/umbrella") {
     const slot = slots[body.deviceId - 1];
     const rented = slot.status === "RENTED" || slot.lockedDuringRental;
+    if (!body.locked && slot.status !== "LOCKED") return send({ status: "success" });
+    if (!body.locked && deviceId === slot.deviceId) deviceId = null;
     Object.assign(slot, { status: body.locked ? "LOCKED" : "AVAILABLE",
       lockedDuringRental: body.locked && rented, lockReason: body.reason ?? null, lockNote: body.note ?? null });
     return send({ status: "success" });
@@ -183,6 +185,7 @@ const backend = createServer(async (req, res) => {
       if (body.locked && slot.status !== "LOCKED") Object.assign(slot, {
         lockedDuringRental: slot.status === "RENTED", status: "LOCKED", lockReason: "ALL_LOCKED",
       });
+      if (!body.locked && slot.status === "LOCKED" && deviceId === slot.deviceId) deviceId = null;
       if (!body.locked && slot.status === "LOCKED") Object.assign(slot, { status: "AVAILABLE",
         lockedDuringRental: false, lockReason: null, lockNote: null });
     }
