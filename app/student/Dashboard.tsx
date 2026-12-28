@@ -61,7 +61,11 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
   const requestedSlot = slots.data?.slots.find(slot => slot.deviceId === doorRequest?.id);
   const requestClosing = requestedSlot?.closing ??
     (rentalResource.data?.rental.deviceId === doorRequest?.id && !!rentalResource.data?.rental.closing);
-  const openingId = doorRequest && !doorRequest.sawClosing && !requestClosing ? doorRequest.id : undefined;
+  const requestOpening = requestedSlot?.opening ??
+    (rentalResource.data?.rental.deviceId === doorRequest?.id ? rentalResource.data?.rental.opening : undefined);
+  // Servers that do not report `opening` yet: assume the requested door is opening for a while.
+  const openingId = requestOpening === undefined && doorRequest && !doorRequest.sawClosing && !requestClosing
+    ? doorRequest.id : undefined;
 
   useEffect(() => {
     if (!doorRequest) return;
@@ -69,10 +73,10 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
       const timer = window.setTimeout(() => setDoorRequest({ ...doorRequest, sawClosing: true }), 0);
       return () => window.clearTimeout(timer);
     }
-    if (doorRequest.sawClosing && requestClosing) return;
+    if (requestOpening || (doorRequest.sawClosing && requestClosing)) return;
     const timer = window.setTimeout(() => setDoorRequest(undefined), doorRequest.sawClosing ? 0 : 30_000);
     return () => window.clearTimeout(timer);
-  }, [doorRequest, requestClosing]);
+  }, [doorRequest, requestClosing, requestOpening]);
   const alerts = useResource(loadAlerts, alertAge, true, alertAge);
   const reportAge = account && tab === "history" ? alertAge : studentAge;
   const reports = useResource(loadReports, reportAge, account || !!profileResource.data, reportAge);
@@ -132,7 +136,7 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
     ...data.rental,
     availableCount: slots.data?.availableCount ?? data.rental.availableCount,
     slotManaged: ownSlot?.managed,
-    opening: openingId !== undefined && openingId === data.rental.deviceId,
+    opening: ownSlot?.opening ?? data.rental.opening ?? (openingId !== undefined && openingId === data.rental.deviceId),
     closing: ownSlot?.closing ?? data.rental.closing,
     closesAt: ownSlot?.closing ? ownSlot.closesAt : data.rental.closesAt,
   } : undefined;
@@ -144,18 +148,20 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
     : null;
   const reloadRental = rentalResource.reload;
   const reloadSlots = slots.reload;
-  const watchDoor = !!doorRequest || !!rental?.closing || !!slots.data?.slots.some(slot => slot.closing);
+  // A device that never answers leaves its slot opening, so other students check that slot less often.
+  const doorInterval = doorRequest || doorMoving(rental) || slots.data?.slots.some(slot => slot.closing) ? 2000
+    : slots.data?.slots.some(slot => slot.opening) ? 10_000 : 0;
   useEffect(() => {
-    if (!watchDoor) return;
+    if (!doorInterval) return;
     let stopped = false;
     let timer: number;
     const refresh = async () => {
       if (!document.hidden) await Promise.all([reloadSlots(), reloadRental()]);
-      if (!stopped) timer = window.setTimeout(refresh, 2000);
+      if (!stopped) timer = window.setTimeout(refresh, doorInterval);
     };
-    timer = window.setTimeout(refresh, 2000);
+    timer = window.setTimeout(refresh, doorInterval);
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [watchDoor, reloadSlots, reloadRental]);
+  }, [doorInterval, reloadSlots, reloadRental]);
   useEffect(() => {
     if (!rental?.hasRental) return;
     // Only an active borrower needs frequent updates about an admin lock on their slot.
