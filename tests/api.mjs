@@ -150,10 +150,11 @@ const backend = createServer(async (req, res) => {
     else for (const alarm of alarms) if (path === "/alarm/read" || alarm.id === Number(alarmId)) alarm.read = true;
     return send(null, 204);
   }
+  const thirdSlotRented = slots[2].status === "RENTED" || slots[2].lockedDuringRental;
   if (path === "/admin/umbrella") return send([{ id: overdue.rentalId, userId: 1, studentNumber: "2112",
-    deviceId: 3, rentedAt: overdue.rentedAt, returnedAt: null, rentalMinutes: 11520 }]);
+    deviceId: 3, rentedAt: overdue.rentedAt, returnedAt: thirdSlotRented ? null : now.toISOString(), rentalMinutes: 11520 }]);
   if (path === "/admin/umbrella/events") return send([{ logId: 1, userId: 1, deviceId: 3, status: "BORROW", createdAt: overdue.rentedAt }]);
-  if (path === "/admin/rentals/overdue") return send([overdue]);
+  if (path === "/admin/rentals/overdue") return send(thirdSlotRented ? [overdue] : []);
   if (path === "/admin/rentals/2/overdue") return send(Object.assign(overdue, { reviewNote: body.note, reviewedAt: rentedAt }));
   if (path === "/admin/inquiry/3/answer") return send(Object.assign(inquiries[0], { answer: body.content, answeredAt: rentedAt }));
   if (path === "/admin/inquiry/complete") {
@@ -172,17 +173,17 @@ const backend = createServer(async (req, res) => {
   if (path === "/admin/lock/umbrella") {
     const slot = slots[body.deviceId - 1];
     const rented = slot.status === "RENTED" || slot.lockedDuringRental;
-    Object.assign(slot, { status: body.locked ? "LOCKED" : rented ? "RENTED" : "AVAILABLE",
+    Object.assign(slot, { status: body.locked ? "LOCKED" : "AVAILABLE",
       lockedDuringRental: body.locked && rented, lockReason: body.reason ?? null, lockNote: body.note ?? null });
     return send({ status: "success" });
   }
   if (path === "/admin/lock/all") {
     if (typeof body.locked !== "boolean") return send({}, 400);
     for (const slot of slots) {
-      // The slot API does not expose pending locks until the umbrella is returned.
-      if (slot.status === "RENTED") continue;
-      if (body.locked && slot.status === "AVAILABLE") Object.assign(slot, { status: "LOCKED", lockReason: "ALL_LOCKED" });
-      if (!body.locked) Object.assign(slot, { status: slot.lockedDuringRental ? "RENTED" : "AVAILABLE",
+      if (body.locked && slot.status !== "LOCKED") Object.assign(slot, {
+        lockedDuringRental: slot.status === "RENTED", status: "LOCKED", lockReason: "ALL_LOCKED",
+      });
+      if (!body.locked && slot.status === "LOCKED") Object.assign(slot, { status: "AVAILABLE",
         lockedDuringRental: false, lockReason: null, lockNote: null });
     }
     return send({ status: "success" });
@@ -336,7 +337,10 @@ try {
   assert.equal(lockedRental.rentalStatus, "OVERDUE");
   await check("PATCH", "admin/lock/umbrella", 200, { deviceId: 3, locked: false });
   const stillManaged = (await check("GET", "umbrella/slots", 200))[2];
-  assert.equal(stillManaged.status, "RENTED");
+  assert.equal(stillManaged.status, "LOCKED");
+  assert.equal(stillManaged.rentalStatus, null);
+  assert.ok((await check("GET", "admin/umbrella", 200))[0].returnedAt);
+  assert.deepEqual(await check("GET", "admin/rentals/overdue", 200), []);
   assert.equal(stillManaged.managed, true);
   await check("PATCH", "admin/lock/all", 200, { locked: false });
   assert.equal((await check("GET", "umbrella/slots", 200))[2].managed, true);
@@ -348,7 +352,7 @@ try {
   assert.equal(last.body.locked, false);
   await check("PATCH", "admin/lock/all", 200, { locked: true });
   const lockedSlots = await check("GET", "umbrella/slots", 200);
-  assert.equal(lockedSlots[2].status, "RENTED");
+  assert.equal(lockedSlots[2].status, "LOCKED");
   assert.equal(lockedSlots[3].lockReason, "BROKEN");
   assert.equal(lockedSlots[0].lockReason, "ALL_LOCKED");
   await check("PATCH", "admin/lock/all", 200, { locked: false });
@@ -385,8 +389,10 @@ try {
   inquiries.length = 0;
   overdue.reviewNote = overdue.reviewedAt = null;
   if (process.argv.includes("--ui")) {
+    const rentThirdSlot = () => Object.assign(slots[2], { status: "RENTED", lockedDuringRental: false });
+    rentThirdSlot();
     const { checkUI } = await import("./ui.mjs");
-    await checkUI(origin, routes.filter(route => !route.includes("/api/commands/")), alarm => alarms.push(alarm));
+    await checkUI(origin, routes.filter(route => !route.includes("/api/commands/")), alarm => alarms.push(alarm), rentThirdSlot);
   }
   if (preview) {
     console.log("Local mock preview at " + origin);

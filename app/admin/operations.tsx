@@ -50,7 +50,7 @@ async function perform(op: Operation, data: FormData) {
     case "ban": await api("admin/lock/user", "PATCH", { userId, endBanned: value("date") }); break;
     case "all":
       await api("admin/lock/all", "PATCH", { locked: op.locked });
-      return op.locked ? "전체 잠금 적용 (대여 중인 칸은 반납 후 잠금)" : "전체 잠금 및 반납 후 잠금 예약 해제";
+      return op.locked ? "전체 잠금 완료" : "전체 잠금 해제 완료";
     case "open":
     case "close":
       await api(`admin/${op.type}`, "PATCH", { deviceId: op.deviceId });
@@ -148,9 +148,9 @@ export function OperationDialog({ operation: op, close, done }: {
         <span className="caption">제한을 해제하려면 어제 또는 그 이전 날짜를 선택하세요.</span>
       </label>}
       {type === "all" && (op.locked
-        ? <p>대여 가능한 칸을 모두 잠글까요? 대여 중인 칸은 반납 후 잠기며 기존 개별 잠금은 유지됩니다.</p>
+        ? <p>대여 중인 칸까지 모두 잠글까요? 잠금을 해제할 때 해당 칸의 대여가 종료됩니다.</p>
         : <div className="space-y-3">
-          <p>모든 칸의 잠금을 해제하고 반납 후 잠금 예약을 취소할까요?</p>
+          <p>모든 잠금을 해제할까요? 잠긴 칸의 대여가 모두 반납 처리됩니다. 우산이 있는지 먼저 확인하세요.</p>
           <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">고장이나 점검으로 따로 잠근 칸도 잠금이 풀립니다. 관리 중인 칸은 별도로 관리 해제를 해야 합니다.</p>
         </div>)}
       {type === "release" && <div className="space-y-3 leading-relaxed">
@@ -173,9 +173,9 @@ export function OperationDialog({ operation: op, close, done }: {
       {type === "lock" && <p>{device(op.slot.deviceId)} 칸의 잠금을 {unlocking ? "해제" : "설정"}할까요?</p>}
       {type === "lock" && op.slot.managed && <p className="rounded-xl bg-violet-50 p-3 text-violet-900">잠금을 변경해도 관리 중 상태는 유지됩니다. 관리를 끝낼 때는 관리 해제를 따로 눌러 주세요.</p>}
       {type === "lock" && op.slot.status === "RENTED" && <p className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-900">
-        대여 기록은 유지되며 지금부터 잠금을 해제할 때까지 학생이 반납할 수 없습니다. 열린 문을 닫으려면 강제 닫기를 선택하세요.
+        잠금 중에는 학생이 반납할 수 없습니다. 잠금을 해제하면 현재 대여가 반납 처리됩니다. 열린 문을 닫으려면 강제 닫기를 선택하세요.
       </p>}
-      {type === "lock" && unlocking && op.slot.rentalStatus && !op.slot.managed && <p>대여는 유지되고 학생이 다시 반납할 수 있습니다.</p>}
+      {type === "lock" && unlocking && op.slot.rentalStatus && <p className="rounded-xl bg-amber-50 p-3 text-amber-900">현재 대여가 반납 처리됩니다. 칸에 우산이 있는지 확인하세요.</p>}
       {type === "lock" && !unlocking &&
         <label className="block">잠금 사유<select name="reason" className="control mt-2">
           {Object.entries(lockReasons).filter(([k]) => k !== "ALL_LOCKED").map(([k, v]) => <option key={k} value={k}>{v}</option>)}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-export async function checkUI(origin, webRoutes, addAlarm) {
+export async function checkUI(origin, webRoutes, addAlarm, rentThirdSlot) {
   const browser = await chromium.launch({ headless: true, channel: process.env.TEST_BROWSER });
   try {
     if (process.env.TEST_PUSH_ONLY) {
@@ -696,17 +696,18 @@ export async function checkUI(origin, webRoutes, addAlarm) {
       await button(label, modal).click();
       assert.deepEqual((await request).postDataJSON(), { locked });
       await modal.waitFor({ state: "hidden" });
-      await lockCount(locked ? 11 : 0);
-      await lockPanel.getByText("대여 중 1칸", { exact: true }).waitFor();
+      if (locked) await lockPanel.getByText("잠김 12칸 (대여 중 1칸 포함)").waitFor();
+      else await lockCount(0);
+      await lockPanel.getByText(locked ? "대여 중 1칸" : "대여 중 0칸", { exact: true }).waitFor();
     }
     await lockCount(1);
     await applyBulkLock(true);
     await lockPanel.getByText("대여 가능 0칸").waitFor();
     await snapshot("dashboard-locked");
     await applyBulkLock(false);
-    await lockPanel.getByText("대여 가능 11칸").waitFor();
-    // A rented slot may have a pending lock even if no slot is visibly locked.
-    assert.equal(await button("전체 해제", lockPanel).isEnabled(), true);
+    await lockPanel.getByText("대여 가능 12칸").waitFor();
+    assert.equal(await button("전체 해제", lockPanel).isDisabled(), true);
+    rentThirdSlot();
     await page.route("**/api/umbrella/slots", route => route.abort(), { times: 1 });
     await button("새로고침").click();
     await lockPanel.getByRole("alert").waitFor();
@@ -805,14 +806,17 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("잠금 해제", rentedSlot).waitFor();
     await snapshot("admin-door-controls");
     await button("잠금 해제", rentedSlot).click();
+    await modal.getByText(/현재 대여가 반납 처리됩니다/).waitFor();
     await button("잠금 해제", modal).click();
+    await rentedSlot.getByText("대여 가능합니다.").waitFor();
+    rentThirdSlot();
+    await button("새로고침").click();
     await rentedSlot.getByText("대여 중", { exact: true }).waitFor();
-    await rentedSlot.getByText("반납 기한이 지났습니다.").waitFor();
     await applyBulkLock(true);
     await button("잠금 해제", firstSlot).waitFor();
     await button("전체 해제", lockPanel).click();
     await button("취소", modal).click();
-    await lockCount(11);
+    await lockPanel.getByText("잠김 12칸 (대여 중 1칸 포함)").waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
     await snapshot("mobile-admin");
     await applyBulkLock(false);
@@ -820,6 +824,8 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("대시보드").click();
     await lockCount(0);
     await snapshot("mobile-dashboard");
+    rentThirdSlot();
+    await button("새로고침").click();
     await button("대여 학생").click();
     await page.getByRole("group", { name: "우산 #03 문 제어" }).scrollIntoViewIfNeeded();
     await snapshot("mobile-students");
@@ -829,13 +835,16 @@ export async function checkUI(origin, webRoutes, addAlarm) {
     await button("잠금 해제", activeRental).waitFor();
     await moveDoor(page.getByRole("group", { name: "우산 #03 문 제어" }), false);
     await button("관리 해제", activeRental).waitFor();
-    await button("잠금 해제", activeRental).click();
-    await modal.getByText(/관리 중 상태는 유지/).waitFor();
-    await button("잠금 해제", modal).click();
-    await button("즉시 잠금", activeRental).waitFor();
-    await activeRental.getByText("관리 중", { exact: true }).waitFor();
     await snapshot("mobile-managed-rental");
     await release(activeRental);
+    await button("잠금 해제", activeRental).click();
+    await modal.getByText(/현재 대여가 반납 처리됩니다/).waitFor();
+    await button("잠금 해제", modal).click();
+    await activeRental.waitFor({ state: "detached" });
+    await page.getByText("반납 완료", { exact: true }).first().waitFor();
+    rentThirdSlot();
+    await button("새로고침").click();
+    await activeRental.waitFor();
     await button("학생 정보 동기화").click();
     await button("학생 정보 동기화", modal).click();
     await page.getByText("학생 2명의 정보를 동기화했습니다.").waitFor();

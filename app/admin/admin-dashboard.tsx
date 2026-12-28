@@ -117,9 +117,9 @@ export default function AdminDashboard() {
   }
   function navigate(next: Tab) { setTab(next); setMessage(""); setSearch(""); }
   const open: Open = op => { setMessage(""); setOperation(op); };
-  async function refreshLocks() {
+  async function refreshLocks(refreshRentals = false) {
     setRefreshingLocks(true);
-    try { await reloadSlots(); }
+    try { await (refreshRentals ? reload() : reloadSlots()); }
     finally { setRefreshingLocks(false); }
   }
 
@@ -184,7 +184,7 @@ export default function AdminDashboard() {
           <h2 className="text-xl font-bold">우산 칸 잠금 관리</h2>
           {error("slots") ? <div className="mt-2 text-sm text-red-700" role="alert">
             최신 잠금 상태를 확인하지 못했습니다.{" "}
-            <button className="font-bold underline" disabled={refreshingLocks} onClick={refreshLocks}>다시 확인</button>
+            <button className="font-bold underline" disabled={refreshingLocks} onClick={() => refreshLocks()}>다시 확인</button>
           </div> : !ready("slots") || refreshingLocks ? <p className="caption mt-2">잠금 상태 확인 중…</p>
             : !slots.length ? <p className="caption mt-2">등록된 우산 칸이 없습니다.</p> : <>
               <div aria-hidden="true" className="mt-4 flex h-2 overflow-hidden rounded-full">
@@ -208,13 +208,12 @@ export default function AdminDashboard() {
               disabled={locksDisabled || locked === slots.length} onClick={() => open({ type: "all", locked: true })}>
               <LockKeyhole size={16} aria-hidden="true" />전체 잠금
             </button>
-            {/* Rented slots can carry a pending lock even when no slot currently reports LOCKED. */}
             <button className={emphasizeUnlock ? primaryBulk : secondaryBulk}
-              disabled={locksDisabled || (!locked && !rented)} onClick={() => open({ type: "all", locked: false })}>
+              disabled={locksDisabled || !locked} onClick={() => open({ type: "all", locked: false })}>
               <LockKeyholeOpen size={16} aria-hidden="true" />전체 해제
             </button>
           </div>
-          <p className="text-xs leading-5 break-keep text-slate-600">대여 중인 칸은 개별 잠금 시 즉시, 전체 잠금 시 반납 후 잠깁니다. 전체 해제 후에도 관리 중인 칸은 별도로 관리 해제를 눌러 주세요.</p>
+          <p className="text-xs leading-5 break-keep text-slate-600">잠금을 해제하면 해당 칸의 대여가 반납 처리됩니다. 전체 해제 후에도 관리 중인 칸은 별도로 관리 해제를 눌러 주세요.</p>
         </div>
       </section>}
       {dashboard && <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:gap-6">
@@ -288,7 +287,7 @@ export default function AdminDashboard() {
           <p className="text-sm wrap-anywhere text-slate-600">{slot.managed ? "관리 해제 전까지 학생은 대여·반납할 수 없습니다."
             : slot.lockReason === "ALL_LOCKED" ? "전체 잠금으로 대여가 중지됐습니다." : slotMessage(slot)}</p>
           {slot.status === "LOCKED" && slot.rentalStatus && !slot.managed && <p className="text-sm text-amber-800">
-            {slot.rentalStatus === "OVERDUE" && "연체 중입니다. "}잠금을 해제하면 학생이 반납할 수 있습니다.
+            {slot.rentalStatus === "OVERDUE" && "연체 중입니다. "}잠금을 해제하면 현재 대여가 반납 처리됩니다.
           </p>}
           <div className="mt-auto grid gap-2 border-t border-slate-100 pt-3">
             <SlotControls slot={slot} open={open} disabled={locksDisabled} />
@@ -320,7 +319,7 @@ export default function AdminDashboard() {
         if (operation.type === "all" || operation.type === "lock") {
           setLastLockAction(result);
           if (tab === "대여 학생") setMessage(result + " 완료");
-          void refreshLocks();
+          void refreshLocks(operation.type === "all" ? !operation.locked : isSlotLocked(operation.slot));
         } else if (operation.type === "open" || operation.type === "close" || operation.type === "release") {
           setMessage(result);
           void refreshLocks();
