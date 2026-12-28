@@ -134,7 +134,6 @@
   border-radius: 22px; text-align: center;
 }
 .station-slot:focus-visible { outline: 2px solid #326450; outline-offset: 4px; }
-.station-slot:enabled:hover { filter: none; }
 .station-slot-title { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 800; }
 .station-slot-title i { display: block; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--slot-color); }
 .station-slot-status { color: var(--muted); font-size: .74rem; line-height: 1.35; }
@@ -251,12 +250,6 @@
   z-index: 2; bottom: 32%; right: 8%; rotate: -12deg;
 }
 .station-slot:enabled:is(:hover, :focus-visible) .mole-character { transform: translateY(-14%); }
-.mole-art { transition: filter .2s; }
-.station-slot:enabled:is(:hover, :focus-visible) .mole-art { filter: brightness(1.06) drop-shadow(0 4px 5px #4a3b2247); }
-.station-slot:enabled:is(:hover, :focus-visible) .mole-boards { animation: mole-rattle .3s ease-in-out; }
-.station-slot-title { transition: transform .2s cubic-bezier(.2,.8,.28,1.4); }
-.station-slot:enabled:is(:hover, :focus-visible) .station-slot-title { transform: translateY(-3px); }
-@keyframes mole-rattle { 25% { rotate: -3deg; } 75% { rotate: 3deg; } }
 
 /* The mascot umbrella stands in the hole of the slot the student rented. */
 .mole-planted {
