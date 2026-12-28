@@ -356,6 +356,9 @@
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   position: relative; width: 100%; max-width: 1320px; min-height: 51px; margin: 0 auto; padding: 14px clamp(12px, 3vw, 40px) 0;
 }
+[data-rentrella-theme="mole"] .app-header { height: 65px; }
+@media (min-width: 851px) { [data-rentrella-theme="mole"] .app-header { height: 77px; } }
+@media (max-width: 639px) { [data-rentrella-theme="mole"] .app-header { height: 55px; } }
 .mole-cloud-actions { display: flex; gap: clamp(9px, 2vw, 22px); }
 .mole-cloud {
   position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
