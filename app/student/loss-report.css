@@ -9,6 +9,5 @@
   background: #d92d20;
   color: #fff;
 }
-.loss-report-button:hover:not(:disabled) { background: #b42318; }
 .loss-report-button:focus-visible { outline: 2px solid #b42318; outline-offset: 2px; }
 .loss-report-button:disabled { opacity: .55; }

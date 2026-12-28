@@ -57,8 +57,7 @@ a, button:not(:disabled), input[type="checkbox"], input[type="radio"], summary {
   cursor: pointer;
 }
 button:disabled { cursor: not-allowed; }
-button, a { transition: background-color .15s, box-shadow .15s, filter .15s; }
-button:enabled:hover, a:hover { filter: brightness(.95); }
+button, a { transition: background-color .15s, box-shadow .15s; }
 :focus-visible:not(input) { outline: 3px solid #2089df; outline-offset: 3px; }
 input[type="checkbox"] {
   width: 22px;
