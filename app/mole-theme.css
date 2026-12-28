@@ -156,25 +156,12 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
   bottom: -2px;
 }
 
-.burrow-wordmark {
-  font-family: Georgia, "Malgun Gothic", serif;
-  font-size: clamp(1.1rem, 3vw, 1.6rem);
-  font-weight: 800;
-  letter-spacing: -.055em;
-  color: #3b482d;
-}
-
 [data-rentrella-theme="mole"] :is(.app-header, .navigation-loading-header) {
-  background: #fcf2db;
-  border-bottom: 1px solid var(--burrow-edge);
-  box-shadow: 0 4px 0 #a4805040;
+  background: #c6dfe5;
+  border: 0;
 }
+[data-rentrella-theme="mole"] .navigation-loading-logo { display: none; }
 
-[data-rentrella-theme="mole"] .app-header .app-brand { align-items: center; }
-[data-rentrella-theme="mole"] .app-header .app-brand .burrow-wordmark { display: block; }
-[data-rentrella-theme="mole"] .app-header .app-brand .burrow-emblem { width: 42px; height: 38px; }
-
-[data-rentrella-theme="mole"] .student-header-actions .outline-action,
 [data-rentrella-theme="mole"] .admin-heading .outline-action {
   border: 1px solid var(--burrow-edge);
   border-radius: 9px 10px 8px 8px;
@@ -402,19 +389,9 @@ body:has(> [data-rentrella-theme="mole"], > [data-rentrella-theme] > main[data-r
 }
 
 @media (max-width: 639px) {
-  [data-rentrella-theme="mole"] .app-header .app-brand .burrow-emblem { width: 33px; height: 32px; }
-  [data-rentrella-theme="mole"] .app-header .app-brand .burrow-emblem .mole-art { width: 46px; }
-  [data-rentrella-theme="mole"] .app-header .app-brand .burrow-wordmark { font-size: 1.12rem; }
-  [data-rentrella-theme="mole"] .student-header-actions .outline-action { min-height: 32px; }
   [data-rentrella-theme="mole"] .auth-bottom { position: static; margin: 0; padding: 14px 0 0; box-shadow: none; }
   [data-rentrella-theme="mole"] .auth-form input { scroll-margin-bottom: 30px; }
   [data-rentrella-theme="mole"] .account-tabs button { flex-direction: column; gap: 3px; }
   .mole-rental-summary { padding: 8px 26px 16px; }
   .mole-rental-summary .burrow-emblem { display: none; }
-}
-
-@media (max-width: 390px) {
-  [data-rentrella-theme="mole"] .app-header:has(.student-header-actions) .app-brand .burrow-wordmark {
-    display: none;
-  }
 }
