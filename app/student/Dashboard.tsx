@@ -21,6 +21,7 @@ import { dueReminder } from "./local-alert-rules";
 import { notify } from "../Toast";
 import type { Action } from "./Actions";
 import type { InventorySummary, RentalSeed } from "./home-server";
+import { useT } from "../Locale";
 
 const Actions = dynamic(() => import("./Actions"));
 const StandardHome = dynamic(() => import("./StandardHome"));
@@ -43,6 +44,7 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
   mole?: boolean; tab?: AccountTab; initialWeather?: WeatherSeed; initialRental?: RentalSeed;
   initialInventory?: InventorySummary;
 }) {
+  const t = useT();
   const { theme } = useTheme();
   const mole = previewMole || theme === "mole";
   const account = !!AccountScreen;
@@ -144,7 +146,7 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
     slot.deviceId === openingId ? { ...slot, opening: true } : slot) ?? [];
   const recentDoor = displayedSlots.find(slot => slot.deviceId === doorRequest?.id);
   const recentStatus = recentDoor && !rental?.hasRental && doorMoving(recentDoor)
-    ? <p className="mt-2 text-sm">{device(recentDoor.deviceId)} · <DoorStatus door={recentDoor} /></p>
+    ? <p className="mt-2 text-sm">{t(device(recentDoor.deviceId))} · <DoorStatus door={recentDoor} /></p>
     : null;
   const reloadRental = rentalResource.reload;
   const reloadSlots = slots.reload;
@@ -226,25 +228,25 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
   }
 
   const menuItem = mole ? "mole-cloud" : "outline-action max-sm:px-2";
-  const menu = <nav className={mole ? "mole-cloud-actions" : "student-header-actions flex justify-end gap-1.5 sm:gap-2"} aria-label="학생 메뉴">
-    {isAdmin && <Link href="/admin" aria-label="관리자 페이지" className={menuItem}>
-      <ShieldCheck size={17} strokeWidth={1.8} aria-hidden="true" /><span className="max-sm:hidden">관리자 페이지</span>
+  const menu = <nav className={mole ? "mole-cloud-actions" : "student-header-actions flex justify-end gap-1.5 sm:gap-2"} aria-label={t("학생 메뉴")}>
+    {isAdmin && <Link href="/admin" aria-label={t("관리자 페이지")} className={menuItem}>
+      <ShieldCheck size={17} strokeWidth={1.8} aria-hidden="true" /><span className="max-sm:hidden">{t("관리자 페이지")}</span>
     </Link>}
     <button type="button" className={menuItem} onPointerEnter={prepareActions}
       onFocus={prepareActions} onTouchStart={prepareActions} onClick={() => open({ type: "inquiry" })}>
-      <MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" />문의하기
+      <MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" />{t("문의하기")}
     </button>
     {!account && <Link href="/mypage?tab=alerts" className={`${mole ? "mole-cloud" : "outline-action"} header-alert-link`}
-      aria-label={unreadAlerts ? "알림 내역, 읽지 않은 알림 있음" : "알림 내역"}
+      aria-label={unreadAlerts ? t("알림 내역, 읽지 않은 알림 있음") : t("알림 내역")}
       onPointerEnter={prepareMyPage} onFocus={prepareMyPage}>
-      <Bell size={17} strokeWidth={1.8} aria-hidden="true" />알림
+      <Bell size={17} strokeWidth={1.8} aria-hidden="true" />{t("알림")}
       {unreadAlerts && <span className="header-alert-dot" aria-hidden="true" />}
     </Link>}
     {account
-      ? <Link href="/main" className={menuItem}><House size={17} strokeWidth={1.8} aria-hidden="true" />메인으로</Link>
-      : <Link href="/mypage" aria-label="마이페이지로 이동" className={menuItem}
+      ? <Link href="/main" className={menuItem}><House size={17} strokeWidth={1.8} aria-hidden="true" />{t("메인으로")}</Link>
+      : <Link href="/mypage" aria-label={t("마이페이지로 이동")} className={menuItem}
         onPointerEnter={prepareMyPage} onFocus={prepareMyPage} onTouchStart={prepareMyPage}>
-        <UserRound size={17} strokeWidth={1.8} aria-hidden="true" />마이페이지
+        <UserRound size={17} strokeWidth={1.8} aria-hidden="true" />{t("마이페이지")}
       </Link>}
   </nav>;
   const navigation = <Header href="/main" logo="main-logo" compact>{menu}</Header>;
@@ -280,7 +282,7 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
             window.dispatchEvent(new Event("rentrella-enable-web-push"));
           }
           void submit("profile/notifications", "PATCH", { enabled }, enabled ? "알림을 켰어요." : "알림을 껐어요.");
-        }} /> : !profileResource.error && <p className="caption" role="status">계정 정보를 불러오는 중이에요.</p>}
+        }} /> : !profileResource.error && <p className="caption" role="status">{t("계정 정보를 불러오는 중이에요.")}</p>}
       {actionDialog}
     </main>
   </>;
@@ -289,15 +291,15 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
   const sky = <section className="mole-rental-summary" aria-labelledby="mole-rental-heading">
       {rental?.hasRental && rental.deviceId != null && <MoleEmblem id={rental.deviceId} />}
       <div>
-        <h1 id="mole-rental-heading">우산 대여 현황</h1>
-        {summary && <p>전체 {summary.totalCount}개 중 {summary.availableCount}개 대여 가능</p>}
+        <h1 id="mole-rental-heading">{t("우산 대여 현황")}</h1>
+        {summary && <p>{t("전체 {totalCount}개 중 {availableCount}개 대여 가능", { totalCount: summary.totalCount, availableCount: summary.availableCount })}</p>}
         {rental?.hasRental && rental.deviceId != null && <>
-          <p>{moleName(rental.deviceId)}의 우산 대여 중</p>
-          <dl>{rental.dueAt && <div data-time-field="deadline"><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>}
+          <p>{t("{name}의 우산 대여 중", { name: moleName(rental.deviceId) })}</p>
+          <dl>{rental.dueAt && <div data-time-field="deadline"><dt>{t("반납 기한")}</dt><dd>{dateTime(rental.dueAt)}</dd></div>}
             <RentalTime dueAt={rental.dueAt} />
           </dl>
         </>}
-        {rental?.status === "UNAVAILABLE" && <p>{rental.unavailableReason || "지금은 우산을 대여할 수 없어요."}</p>}
+        {rental?.status === "UNAVAILABLE" && <p>{t(rental.unavailableReason || "지금은 우산을 대여할 수 없어요.")}</p>}
         {recentStatus}
       </div>
     </section>;
@@ -305,11 +307,11 @@ export default function Dashboard({ accountScreen: AccountScreen, mole: previewM
     <Notice error>{error}</Notice>
     <Notice error>{slots.error}</Notice>
 
-    {!data && !error && <p className="caption" role="status">대여 정보를 불러오는 중입니다…</p>}
+    {!data && !error && <p className="caption" role="status">{t("대여 정보를 불러오는 중입니다…")}</p>}
     {data && <>
       {message && <Notice>{message}</Notice>}
-      {slots.error && <p className="caption">우산 목록을 가져오지 못했어요.</p>}
-      {!slots.data && !slots.error && <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p>}
+      {slots.error && <p className="caption">{t("우산 목록을 가져오지 못했어요.")}</p>}
+      {!slots.data && !slots.error && <p className="caption" role="status">{t("우산 목록을 불러오는 중이에요.")}</p>}
       {slots.data && <UmbrellaList rental={rental!} slots={displayedSlots} availableIds={slots.data.availableIds}
         open={open} disabled={busy || !!error || !!slots.error} />}
 

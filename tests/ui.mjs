@@ -4,6 +4,10 @@ import { chromium } from "playwright";
 export async function checkUI(origin, webRoutes, addAlarm) {
   const browser = await chromium.launch({ headless: true, channel: process.env.TEST_BROWSER });
   try {
+    if (process.argv.includes("--ja")) {
+      await checkJapanese(browser, origin);
+      return;
+    }
     if (process.env.TEST_PUSH_ONLY) {
       await checkPushUI(browser, origin);
       return;
@@ -1062,4 +1066,142 @@ async function checkPushUI(browser, origin) {
     assert.deepEqual(errors, []);
     await pushPage.close();
     console.log("Browser push permission denial OK.");
+}
+
+// Every screen in Japanese: no Korean may remain except what people wrote themselves.
+async function checkJapanese(browser, origin) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ja-JP" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (/hydrat/i.test(message.text())) errors.push(message.text()); });
+  const button = (name, root = page) => root.getByRole("button", { name, exact: true }).first();
+  const modal = page.getByRole("dialog");
+  const written = ["한국어", "테스트", "우산함 점검 안내", "손잡이 교체 중", "우산 반납 시간이 지났습니다. 확인 후 반납해주세요.", "우산 반납 기한을 확인해 주세요."];
+
+  async function check(name) {
+    await page.evaluate(() => document.fonts.ready);
+    for (const [size, width, height] of [["phone", 390, 844], ["desktop", 1440, 1000]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `.next/ui/ja-${name}-${size}.png`, animations: "disabled" });
+      const korean = await page.evaluate(() => {
+        const found = [];
+        for (const element of document.body.querySelectorAll("*:not(script, style, textarea)")) {
+          const own = [...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.data.trim());
+          for (const text of [...own, ...["aria-label", "placeholder", "title"].map(key => element.getAttribute(key))]) {
+            if (/[가-힣]/.test(text ?? "")) found.push(text);
+          }
+        }
+        return found;
+      });
+      assert.deepEqual(korean.filter(text => !written.some(own => text.includes(own))), [], `${name}: 번역되지 않은 글`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${name} ${size} overflow`);
+    }
+    console.log("ja", name, "OK");
+  }
+  async function login(email) {
+    await page.getByLabel("メールアドレス", { exact: true }).fill(email);
+    await page.getByLabel("パスワード", { exact: true }).fill("test123!");
+    await page.locator("form .auth-submit:visible").click();
+  }
+
+  await page.goto(origin + "/login");
+  await button("日本語").click();
+  await page.getByRole("heading", { name: "ログイン" }).waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "ja");
+  await page.getByLabel("パスワード", { exact: true }).fill("invalid");
+  await page.getByLabel("メールアドレス", { exact: true }).fill("s00000@gsm.hs.kr");
+  await page.locator("form .auth-submit:visible").click();
+  await page.getByText("メールアドレスまたはパスワードをご確認ください。").first().waitFor();
+  await check("login");
+  await page.goto(origin + "/signup");
+  await page.getByRole("heading", { name: "新規登録" }).waitFor();
+  await page.locator("form .auth-submit").click();
+  await check("signup");
+  await button("サービス利用規約に同意").click();
+  await modal.waitFor();
+  await check("policy");
+  await page.goto(origin + "/reset-password");
+  await page.getByRole("heading", { name: "パスワードをお忘れの方" }).waitFor();
+  await check("reset");
+
+  await page.goto(origin + "/login");
+  await login("s00000@gsm.hs.kr");
+  await page.waitForURL("**/main");
+  await page.getByRole("heading", { name: "傘を借りられます！" }).waitFor();
+  await check("home");
+  await button("お問い合わせ").click();
+  await modal.waitFor();
+  await check("inquiry");
+  await modal.locator("textarea").fill("テスト");
+  await button("送信する", modal).click();
+  await page.getByText("お問い合わせを受け付けました。回答はマイページで確認できます。").waitFor();
+  await button("傘の一覧を見る").click();
+  await page.waitForTimeout(1000);
+  await check("list");
+  await button("傘 #01を借りる").click();
+  await modal.getByText("傘 #01を借りますか？").waitFor();
+  await check("rent");
+  await button("借りる", modal).click();
+  await modal.waitFor({ state: "hidden" });
+  await page.goto(origin + "/main");
+  await page.getByRole("heading", { name: "傘 #01を利用中" }).waitFor();
+  await check("renting");
+  await button("紛失の報告").click();
+  await modal.waitFor();
+  await check("loss");
+  await modal.getByText("鍵の紛失").click();
+  await button("紛失を報告する", modal).click();
+  await modal.waitFor({ state: "hidden" });
+
+  await page.goto(origin + "/mypage");
+  await page.getByRole("heading", { name: "認証済みのアカウント情報" }).waitFor();
+  await check("account");
+  await page.goto(origin + "/mypage?tab=alerts");
+  await page.getByText("貸出完了 · 傘 #01").first().waitFor();
+  await check("alerts");
+  await page.goto(origin + "/mypage?tab=history");
+  await page.getByText("鍵の紛失").first().waitFor();
+  await check("history");
+  await page.goto(origin + "/main/mole");
+  await page.getByText("モグラ 02", { exact: true }).waitFor();
+  await check("mole");
+  await button("モグラ 01を返却する").click();
+  await modal.getByRole("heading", { name: "モグラ 01の傘を返しますか？" }).waitFor();
+  await check("mole-return");
+  await button("返却する", modal).click();
+  await modal.waitFor({ state: "hidden" });
+
+  await context.request.post(origin + "/api/auth/login", { data: { email: "admin@gsm.hs.kr", password: "test123!" } });
+  await page.goto(origin + "/admin");
+  await page.getByRole("heading", { name: "傘の貸出 管理者ページ" }).waitFor();
+  await page.getByText("延滞", { exact: false }).first().waitFor();
+  await check("admin");
+  const tabs = ["貸出中の生徒", "ロック操作", "ログの確認", "お問い合わせ管理", "紛失の報告"];
+  for (const [index, name] of tabs.entries()) {
+    await button(name, page.getByRole("navigation")).click();
+    await page.getByRole("heading", { name, exact: true, level: 1 }).waitFor();
+    await page.waitForTimeout(300);
+    await check("admin-" + (index + 1));
+  }
+  await button("ロック操作", page.getByRole("navigation")).click();
+  for (const [index, name] of ["すべてロック", "ロック", "強制的に開ける", "強制的に閉める"].entries()) {
+    await button(name, page.locator(".admin-page")).click();
+    await modal.waitFor();
+    await check("admin-dialog-" + (index + 1));
+    await button("キャンセル", modal).click();
+    await modal.waitFor({ state: "hidden" });
+  }
+
+  await page.goto(origin + "/mypage");
+  await button("한국어").click();
+  await page.getByRole("heading", { name: "인증된 계정 정보" }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "인증된 계정 정보" }).waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "ko");
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log("Japanese screens OK.");
 }

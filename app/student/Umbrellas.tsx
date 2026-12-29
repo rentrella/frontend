@@ -8,6 +8,7 @@ import { asDate, dateTime, device, doorMoving, duration, returnRestriction, slot
 import { DoorStatus } from "./DoorStatus";
 import type { OpenAction } from "./Dashboard";
 import LossReportButton from "./LossReportButton";
+import { useT } from "../Locale";
 
 const styles = {
   AVAILABLE: ["ready", "준비됨", "bg-[#5daeea]", "bg-[#ebf8ff] text-[#1678bf]"],
@@ -31,10 +32,12 @@ export function UmbrellaIcon({ status, large = false }: { status: Rental["status
 }
 
 function Badge({ status }: { status: Rental["status"] }) {
-  return <span className={`rounded-full px-3 py-1 text-xs font-medium ${styles[status][3]}`}>{styles[status][1]}</span>;
+  const t = useT();
+  return <span className={`rounded-full px-3 py-1 text-xs font-medium ${styles[status][3]}`}>{t(styles[status][1])}</span>;
 }
 
 export function RentalStatus({ rental, open }: { rental: Rental; open: OpenAction }) {
+  const t = useT();
   const { hasRental, deviceId, rentalId, dueAt, status, locked, lockAvailableAt } = rental;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -46,27 +49,27 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
   const restriction = returnRestriction(rental);
   return <>
     <div className="flex flex-wrap items-center gap-3">
-      <h2 className="text-xl font-bold">현재 상태</h2>
+      <h2 className="text-xl font-bold">{t("현재 상태")}</h2>
       <Badge status={status} />
       {hasRental && deviceId != null && !restriction &&
         <button className={`ml-auto min-h-11 rounded-xl px-5 font-bold text-white sm:w-40 ${styles[status][2]}`}
-          onClick={() => open({ type: "return", id: deviceId })}>반납하기</button>}
+          onClick={() => open({ type: "return", id: deviceId })}>{t("반납하기")}</button>}
     </div>
     <div className="mt-2 flex items-center justify-between gap-4">
       <div className="min-w-0">
         {hasRental && deviceId != null ? <>
-          <h3 className="mb-1 text-2xl font-bold sm:text-[32px]">{device(deviceId)}</h3>
-          <p>{late ? "우산이 아직 반납되지 않았어요." : "현재 우산을 대여하고 있어요."}</p>
-          <p>{restriction ? restriction.message : late ? "연체 기간에 따라 이용이 제한될 수 있어요." : "반납 기한에 맞춰 우산을 돌려주세요."}</p>
+          <h3 className="mb-1 text-2xl font-bold sm:text-[32px]">{t(device(deviceId))}</h3>
+          <p>{late ? t("우산이 아직 반납되지 않았어요.") : t("현재 우산을 대여하고 있어요.")}</p>
+          <p>{restriction ? t(restriction.message) : late ? t("연체 기간에 따라 이용이 제한될 수 있어요.") : t("반납 기한에 맞춰 우산을 돌려주세요.")}</p>
           <p className="mt-2 flex flex-wrap gap-x-2 text-xs text-[#71849f]">
             {dateTime(rental.rentedAt)} ~ <span className={late ? "text-red-600" : "text-green-700"}>{dateTime(dueAt)}</span>
-            {remaining != null && <strong>{duration(Math.abs(remaining))} {late || remaining <= 0 ? "연체" : "남음"}</strong>}
+            {remaining != null && <strong>{t(late || remaining <= 0 ? "{time} 연체" : "{time} 남음", { time: duration(Math.abs(remaining)) })}</strong>}
           </p>
-          {rentalId != null && <button className="mt-2 text-xs text-slate-600 underline" onClick={() => open({ type: "loss", id: rentalId })}>분실 신고</button>}
+          {rentalId != null && <button className="mt-2 text-xs text-slate-600 underline" onClick={() => open({ type: "loss", id: rentalId })}>{t("분실 신고")}</button>}
         </> : status === "UNAVAILABLE" ? <>
-          <p>{locked ? "계정의 대여가 제한되었습니다." : "현재 대여 가능한 우산이 없어요."}</p>
-          {lockAvailableAt && <p className="caption">{dateTime(lockAvailableAt)}부터 대여 가능</p>}
-        </> : <p>우산 대여가 가능해요!<br />우산을 대여하면 반납까지의 남은 기간을 알려드릴게요.</p>}
+          <p>{locked ? t("계정의 대여가 제한되었습니다.") : t("현재 대여 가능한 우산이 없어요.")}</p>
+          {lockAvailableAt && <p className="caption">{t("{time}부터 대여 가능", { time: dateTime(lockAvailableAt) })}</p>}
+        </> : <p>{t("우산 대여가 가능해요!")}<br />{t("우산을 대여하면 반납까지의 남은 기간을 알려드릴게요.")}</p>}
       </div>
       <UmbrellaIcon status={status} large />
     </div>
@@ -74,6 +77,7 @@ export function RentalStatus({ rental, open }: { rental: Rental; open: OpenActio
 }
 
 export function MolePortrait({ id, line }: { id: number; line: boolean }) {
+  const t = useT();
   const portrait = useRef<HTMLDivElement>(null);
   useWorm(portrait, true);
   const [umbrellaOpen, setUmbrellaOpen] = useState(false);
@@ -81,11 +85,11 @@ export function MolePortrait({ id, line }: { id: number; line: boolean }) {
 
   return <div ref={portrait} className="mole-portrait">
     <WormPointer />
-    <button type="button" className="mole-portrait-button" aria-label={moleName(id) + " 우산 펼치기"}
+    <button type="button" className="mole-portrait-button" aria-label={t("{name} 우산 펼치기", { name: moleName(id) })}
       aria-pressed={umbrellaOpen} onClick={() => setUmbrellaOpen(value => !value)}>
       <MoleArt ready look={personality.look} boarded={false} />
     </button>
-    <p aria-live="polite">{umbrellaOpen ? "짜잔!" : line && personality.line}</p>
+    <p aria-live="polite">{umbrellaOpen ? t("짜잔!") : line && t(personality.line)}</p>
   </div>;
 }
 
@@ -93,6 +97,7 @@ export function MolePortrait({ id, line }: { id: number; line: boolean }) {
 export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
   slots: Slot[]; rental: Rental; availableIds?: Set<number>; open: OpenAction; disabled: boolean;
 }) {
+  const t = useT();
   const gridRef = useRef<HTMLDivElement>(null);
   // The moles only care about the worm, so without it they ignore the pointer.
   const trackWorm = !rental.hasRental;
@@ -100,11 +105,11 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
   useWorm(gridRef, trackWorm && slots.length > 0);
 
 
-  if (!slots.length) return <p className="caption">등록된 우산이 없습니다.</p>;
+  if (!slots.length) return <p className="caption">{t("등록된 우산이 없습니다.")}</p>;
 
   const details = slots.find(slot => slot.deviceId === detailId);
   const restriction = returnRestriction(rental);
-  return <><div ref={gridRef} className="station-grid" role="group" aria-label="우산 칸 목록">
+  return <><div ref={gridRef} className="station-grid" role="group" aria-label={t("우산 칸 목록")}>
     <WormPointer />
     {slots.map(slot => {
       const mine = rental.hasRental && rental.deviceId === slot.deviceId;
@@ -115,7 +120,7 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
       const blocked = slot.managed || (mine && !!restriction);
       const state = blocked ? "locked" : slot.rentalStatus === "OVERDUE" || (mine && rental.status === "OVERDUE") ? "overdue"
         : slot.status === "RENTED" || mine ? "rented" : ready ? "ready" : "locked";
-      const name = moleName(slot.deviceId);
+      const name = t(moleName(slot.deviceId));
       const personality = getMolePersonality(slot.deviceId);
       const description = slot.managed ? "관리 중" : blocked ? "관리자 잠금 중" : state === "ready" ? personality.line
         : state === "overdue" ? "귀가가 늦어지고 있어요."
@@ -124,7 +129,7 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
         : "잠깐 굴을 비웠어요.";
       const actionable = !moving && !blocked && (mine || canRent);
       return <div className="station-slot-wrap" key={slot.deviceId}><button type="button" className="station-slot" data-state={state} data-mine={mine || undefined} data-action={actionable ? "rental" : "details"}
-        aria-label={moving ? undefined : mine && !blocked ? name + " 반납하기" : canRent ? name + " 대여하기" : name + " " + description}
+        aria-label={moving ? undefined : mine && !blocked ? t("{name} 반납하기", { name }) : canRent ? t("{name} 대여하기", { name }) : name + " " + t(description)}
         disabled={moving || (disabled && actionable)}
         onClick={() => actionable ? open({ type: mine ? "return" : "rent", id: slot.deviceId }) : setDetailId(slot.deviceId)}>
         <MoleArt ready={state === "ready"} look={personality.look} boarded={slot.status === "LOCKED"} mine={mine} />
@@ -137,10 +142,10 @@ export function UmbrellaList({ slots, rental, availableIds, open, disabled }: {
     })}
   </div>
     {details && <Dialog appearance="scroll" title={moleName(details.deviceId)} onClose={() => setDetailId(undefined)}>
-      <p>{details.deviceId === rental.deviceId && restriction ? restriction.message
+      <p>{details.deviceId === rental.deviceId && restriction ? t(restriction.message)
         : details.status === "AVAILABLE" && availableIds?.has(details.deviceId)
-        ? rental.hasRental ? "한 번에 우산 한 개만 대여할 수 있어요." : "현재 계정으로 대여할 수 없어요."
-        : slotMessage(details)}</p>
+        ? rental.hasRental ? t("한 번에 우산 한 개만 대여할 수 있어요.") : t("현재 계정으로 대여할 수 없어요.")
+        : t(slotMessage(details))}</p>
     </Dialog>}
   </>;
 }
@@ -155,6 +160,7 @@ export function getWeatherKind(code: number) {
 }
 
 export function WeatherScene({ children, navigation, sky, initialWeather }: { children: ReactNode; navigation: ReactNode; sky: ReactNode; initialWeather?: WeatherSeed }) {
+  const t = useT();
   const { data, error } = useResource(loadWeather, weatherAge, true, weatherAge, initialWeather);
   const kind = data ? getWeatherKind(data.weather_code) : "cloudy";
   const temperature = data?.temperature_2m;
@@ -176,8 +182,8 @@ export function WeatherScene({ children, navigation, sky, initialWeather }: { ch
     </div>
     {navigation}
     <div className="student-scene-inner">
-      <p className="sr-only" role="status">{data ? `현재 날씨 ${weatherLabels[kind]}, ${temperature}°C`
-        : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}</p>
+      <p className="sr-only" role="status">{data ? t("현재 날씨 {weather}, {temperature}°C", { weather: weatherLabels[kind], temperature: temperature ?? "–" })
+        : error ? t("날씨 정보를 가져오지 못했습니다.") : t("날씨 확인 중…")}</p>
       <div className="mole-sky">{sky}</div>
       <div className="mole-field">{children}</div>
     </div>

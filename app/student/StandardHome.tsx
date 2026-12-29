@@ -13,6 +13,7 @@ import { RentalTime } from "./RentalTime";
 import Precipitation from "./Precipitation";
 import type { InventorySummary } from "./home-server";
 import { useScenePerformance } from "./use-scene-performance";
+import { useT } from "../Locale";
 import "./standard-home.css";
 
 type StandardHomeProps = {
@@ -53,6 +54,7 @@ function precipitationParticles(kind: WeatherKind, precipitation: number | null 
 }
 
 export default function StandardHome({ rental: loadedRental, slots, availableIds, open, disabled, returning, recentStatus, navigation, slotsLoading, rentalError, slotsError, initialWeather, inventory }: StandardHomeProps) {
+  const t = useT();
   const scene = useScenePerformance();
   const rental = loadedRental ?? emptyRental;
   const summary = loadedRental ?? inventory;
@@ -141,10 +143,10 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
     </div>
     <div className="standard-stage-track">
     <div className="standard-sky-page" inert={screen !== 0}>
-    <section className="standard-hero" aria-label="날씨와 우산 대여 상태">
+    <section className="standard-hero" aria-label={t("날씨와 우산 대여 상태")}>
       <div className="standard-hero-inner">
         <div className="standard-weather">
-          <h1 ref={skyHeading} tabIndex={-1}>현재 대여 가능</h1>
+          <h1 ref={skyHeading} tabIndex={-1}>{t("현재 대여 가능")}</h1>
           <p><strong>{summary?.availableCount ?? "–"}</strong><span>/ {summary?.totalCount ?? "–"}</span></p>
           <div className="standard-weather-details">
             {weatherOverride || weather ? <>
@@ -153,72 +155,72 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
                   : kind === "cloudy" ? <span className="standard-weather-symbol standard-cloud-symbol" aria-hidden="true">
                     <i /><i />
                   </span> : <Icon name={kind} className="standard-weather-symbol" />}
-                {weatherOverride ? "테스트 날씨" : "현재 날씨"}: {weatherLabels[kind]}
+                {weatherOverride ? t("테스트 날씨") : t("현재 날씨")}: {t(weatherLabels[kind])}
               </span>
               {weather && <>
                 <span aria-hidden="true" className="standard-weather-separator">·</span>
-                <span aria-label={`실제 기온 ${weather.temperature_2m}도`}>
+                <span aria-label={t("실제 기온 {degrees}도", { degrees: weather.temperature_2m })}>
                   <Icon name="thermometer" className="standard-weather-thermometer" />
                   {weather.temperature_2m}°C
                 </span>
                 {typeof weather.precipitation === "number" && Number.isFinite(weather.precipitation) && weather.precipitation > 0 && <>
                   <span aria-hidden="true" className="standard-weather-separator">·</span>
-                  <span>강수량 {weather.precipitation} mm</span>
+                  <span>{t("강수량 {precipitation} mm", { precipitation: weather.precipitation })}</span>
                 </>}
               </>}
-            </> : error ? "날씨 정보를 가져오지 못했습니다." : "날씨 확인 중…"}
+            </> : error ? t("날씨 정보를 가져오지 못했습니다.") : t("날씨 확인 중…")}
           </div>
         </div>
         <div className="standard-rental" data-status={rental.status}>
           <div className="standard-rental-top">
-            <span className="standard-rental-badge">{!loadedRental ? rentalError ? "조회 실패" : "확인 중" : { AVAILABLE: "준비됨", RENTING: "대여 중", OVERDUE: "연체됨", UNAVAILABLE: "대여 불가" }[rental.status]}</span>
+            <span className="standard-rental-badge">{!loadedRental ? rentalError ? t("조회 실패") : t("확인 중") : t({ AVAILABLE: "준비됨", RENTING: "대여 중", OVERDUE: "연체됨", UNAVAILABLE: "대여 불가" }[rental.status])}</span>
             {rental.hasRental && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
               onReport={id => open({ type: "loss", id })} />}
           </div>
           <div className="standard-rental-summary">
             <UmbrellaIcon status={rental.status} large />
             <div>
-              <h2>{!loadedRental ? rentalError ? "대여 상태를 확인하지 못했어요." : "대여 상태를 확인하고 있어요." : rental.hasRental && rental.deviceId != null
-                ? `${device(rental.deviceId)} ${rental.status === "OVERDUE" ? "연체 중" : "대여 중"}`
-                : rental.status === "AVAILABLE" ? "우산 대여가 가능해요!" : "현재 우산을 대여할 수 없어요."}</h2>
-              <p>{!loadedRental ? rentalError ? "잠시 후 다시 접속해 주세요." : "잠시만 기다려 주세요." : blocked ? blocked.message : rental.hasRental ? "반납 기한을 확인해 주세요." : rental.locked ? "계정의 대여가 제한되었습니다." : "대여하면 반납 기한을 알려드려요."}</p>
+              <h2>{!loadedRental ? rentalError ? t("대여 상태를 확인하지 못했어요.") : t("대여 상태를 확인하고 있어요.") : rental.hasRental && rental.deviceId != null
+                ? t(rental.status === "OVERDUE" ? "{device} 연체 중" : "{device} 대여 중", { device: device(rental.deviceId) })
+                : rental.status === "AVAILABLE" ? t("우산 대여가 가능해요!") : t("현재 우산을 대여할 수 없어요.")}</h2>
+              <p>{!loadedRental ? rentalError ? t("잠시 후 다시 접속해 주세요.") : t("잠시만 기다려 주세요.") : blocked ? t(blocked.message) : rental.hasRental ? t("반납 기한을 확인해 주세요.") : rental.locked ? t("계정의 대여가 제한되었습니다.") : t("대여하면 반납 기한을 알려드려요.")}</p>
             </div>
           </div>
           <dl className="standard-rental-details">
             {rental.hasRental ? <>
-              <div data-time-field="started"><dt>대여 시작</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
-              <div data-time-field="deadline"><dt>반납 기한</dt><dd>{dateTime(rental.dueAt)}</dd></div>
+              <div data-time-field="started"><dt>{t("대여 시작")}</dt><dd>{dateTime(rental.rentedAt)}</dd></div>
+              <div data-time-field="deadline"><dt>{t("반납 기한")}</dt><dd>{dateTime(rental.dueAt)}</dd></div>
               <RentalTime dueAt={rental.dueAt} />
             </> : <>
-              <div><dt>대여 가능 우산</dt><dd>{loadedRental ? rental.availableCount + "개" : "–"}</dd></div>
-              <div><dt>전체 우산</dt><dd>{loadedRental ? rental.totalCount + "개" : "–"}</dd></div>
+              <div><dt>{t("대여 가능 우산")}</dt><dd>{loadedRental ? t("{count}개", { count: rental.availableCount }) : "–"}</dd></div>
+              <div><dt>{t("전체 우산")}</dt><dd>{loadedRental ? t("{count}개", { count: rental.totalCount }) : "–"}</dd></div>
             </>}
           </dl>
           {recentStatus}
           {rental.hasRental && rental.deviceId != null && <button type="button" className="primary standard-rental-return" disabled={disabled || !!blocked || doorMoving(rental)} onClick={() => {
             if (rental.deviceId != null) open({ type: "return", id: rental.deviceId });
-          }}>{doorMoving(rental) ? <DoorStatus door={rental} /> : blocked ? blocked.label : returning ? "반납 요청 확인 중…" : "반납하기"}</button>}
+          }}>{doorMoving(rental) ? <DoorStatus door={rental} /> : blocked ? t(blocked.label) : returning ? t("반납 요청 확인 중…") : t("반납하기")}</button>}
           {canRent && hasAvailableSlot && <button type="button" className="primary standard-rental-lend" onClick={event => navigateWithKeyboard(1, event.detail === 0)}>
-            우산 대여하기
+            {t("우산 대여하기")}
           </button>}
         </div>
 
       </div>
     </section>
     <button className="standard-inventory-jump" type="button" onClick={event => navigateWithKeyboard(1, event.detail === 0)}>
-      우산 목록 보기
+      {t("우산 목록 보기")}
       <span className="standard-inventory-jump-icon" aria-hidden="true"><ChevronDown size={17} strokeWidth={2.5} /></span>
     </button>
     </div>
     <section className="standard-inventory" inert={screen !== 1}>
 
       <div className="standard-inventory-heading">
-        <h2 ref={inventoryHeading} tabIndex={-1}>우산 목록</h2>
-        <p>{loadedRental ? `총 ${rental.totalCount}개 중 ${rental.availableCount}개 가능` : rentalError ? "대여 상태 조회 실패" : "대여 상태 확인 중"}</p>
+        <h2 ref={inventoryHeading} tabIndex={-1}>{t("우산 목록")}</h2>
+        <p>{loadedRental ? t("총 {total}개 중 {available}개 가능", { total: rental.totalCount, available: rental.availableCount }) : rentalError ? t("대여 상태 조회 실패") : t("대여 상태 확인 중")}</p>
       </div>
-      {slotsError ? <p className="caption">우산 목록을 가져오지 못했어요.</p> : slotsLoading ? <p className="caption" role="status">우산 목록을 불러오는 중이에요.</p> :
-        !slots.length && <p className="caption">등록된 우산이 없습니다.</p>}
-      <div className="standard-card-grid" role="group" aria-label="우산 칸 목록">
+      {slotsError ? <p className="caption">{t("우산 목록을 가져오지 못했어요.")}</p> : slotsLoading ? <p className="caption" role="status">{t("우산 목록을 불러오는 중이에요.")}</p> :
+        !slots.length && <p className="caption">{t("등록된 우산이 없습니다.")}</p>}
+      <div className="standard-card-grid" role="group" aria-label={t("우산 칸 목록")}>
         {slots.map(slot => {
           const mine = rental.hasRental && rental.deviceId === slot.deviceId;
           const door = mine ? rental : slot;
@@ -229,37 +231,37 @@ export default function StandardHome({ rental: loadedRental, slots, availableIds
           const restriction = mine ? blocked : null;
           const badge = slot.managed ? "관리 중" : restriction ? restriction.badge : late && mine ? "연체됨" : mine ? "대여중" : ready ? "준비됨" : "대여불가";
           const icon = slot.managed || restriction ? "UNAVAILABLE" : late ? "OVERDUE" : mine || otherRental ? "RENTING" : ready ? "AVAILABLE" : "UNAVAILABLE";
-          const name = device(slot.deviceId);
-          const detail = slot.managed ? "관리자가 이 칸을 관리 중이에요." : restriction ? slot.lockNote || restriction.message
-            : mine && rental.dueAt ? `반납 기한 · ${dateTime(rental.dueAt)}`
+          const name = t(device(slot.deviceId));
+          const detail = t(slot.managed ? "관리자가 이 칸을 관리 중이에요." : restriction ? slot.lockNote || restriction.message
+            : mine && rental.dueAt ? t("반납 기한 · {time}", { time: dateTime(rental.dueAt) })
             : slot.status === "AVAILABLE" && !ready
               ? rental.hasRental ? "이용 중인 우산을 반납하면 빌릴 수 있어요." : "현재 이 칸에서는 대여할 수 없어요."
-              : slotMessage(slot);
+              : slotMessage(slot));
 
           return <article className="standard-slot" key={slot.deviceId} data-status={icon}>
             <div className="standard-slot-top"><UmbrellaIcon status={icon} /><div className="standard-slot-indicators">
-              <span className="standard-slot-badge">{badge}</span>
+              <span className="standard-slot-badge">{t(badge)}</span>
               {mine && rental.rentalId != null && <LossReportButton rentalId={rental.rentalId} disabled={disabled}
                 onReport={id => open({ type: "loss", id })} />}
             </div></div>
             <h3>{name}</h3>
             <p title={detail}>{detail}</p>
             <button className="primary" type="button" disabled={disabled || moving || !!restriction || !!slot.managed || !mine && !ready}
-              aria-label={moving ? undefined : name + (mine ? " 반납하기" : " 대여하기")}
-              onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{moving ? <DoorStatus door={door} /> : mine ? "반납하기" : "대여하기"}</button>
+              aria-label={moving ? undefined : t(mine ? "{name} 반납하기" : "{name} 대여하기", { name })}
+              onClick={() => open({ type: mine ? "return" : "rent", id: slot.deviceId })}>{moving ? <DoorStatus door={door} /> : mine ? t("반납하기") : t("대여하기")}</button>
           </article>;
         })}
       </div>
     </section>
     </div>
-    <nav className="standard-screen-dots" aria-label="학생 메인 화면 전환">
-      <button type="button" aria-label="대여 현황" aria-current={screen === 0 ? "page" : undefined} onClick={event => navigateWithKeyboard(0, event.detail === 0)} />
-      <button type="button" aria-label="우산 목록 보기" aria-current={screen === 1 ? "page" : undefined} onClick={event => navigateWithKeyboard(1, event.detail === 0)} />
+    <nav className="standard-screen-dots" aria-label={t("학생 메인 화면 전환")}>
+      <button type="button" aria-label={t("대여 현황")} aria-current={screen === 0 ? "page" : undefined} onClick={event => navigateWithKeyboard(0, event.detail === 0)} />
+      <button type="button" aria-label={t("우산 목록 보기")} aria-current={screen === 1 ? "page" : undefined} onClick={event => navigateWithKeyboard(1, event.detail === 0)} />
     </nav>
-    {localPreview && screen === 0 && <div className="standard-weather-preview" role="group" aria-label="테스트 날씨">
-      <button type="button" aria-pressed={weatherOverride === null} onClick={() => setWeatherOverride(null)}>실제</button>
+    {localPreview && screen === 0 && <div className="standard-weather-preview" role="group" aria-label={t("테스트 날씨")}>
+      <button type="button" aria-pressed={weatherOverride === null} onClick={() => setWeatherOverride(null)}>{t("실제")}</button>
       {previewWeather.map(value => <button type="button" key={value} aria-pressed={weatherOverride === value}
-        onClick={() => setWeatherOverride(value)}>{weatherLabels[value]}</button>)}
+        onClick={() => setWeatherOverride(value)}>{t(weatherLabels[value])}</button>)}
     </div>}
 
   </div></>;

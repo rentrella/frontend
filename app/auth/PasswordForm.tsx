@@ -9,6 +9,7 @@ import { signupPolicies, type SignupPolicy } from "./signup-policies";
 import { notify } from "../Toast";
 import { useResource } from "../lib/use-resource";
 import { loadProfile, studentAge } from "../student/student-data";
+import { useLocale, useT } from "../Locale";
 
 const requiredPolicies = ["terms", "privacy", "damage"] as const;
 
@@ -30,6 +31,9 @@ function Countdown({ sentAt }: { sentAt: number }) {
 }
 
 export default function PasswordForm({ signup = false, fromSettings = false }: { signup?: boolean; fromSettings?: boolean }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const policies = signupPolicies[locale];
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [code, setCode] = useState("");
@@ -89,8 +93,8 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
   }
 
   if (complete) {
-    return <AuthPage title={title + " 완료"} description={signup ? "이메일과 비밀번호로 로그인해 주세요." : "새 비밀번호로 다시 로그인해 주세요."}>
-      <Link href="/login" className="primary mb-6 w-full sm:mb-0">로그인 하기</Link>
+    return <AuthPage title={signup ? "회원가입 완료" : fromSettings ? "비밀번호 변경 완료" : "비밀번호 찾기 완료"} description={signup ? "이메일과 비밀번호로 로그인해 주세요." : "새 비밀번호로 다시 로그인해 주세요."}>
+      <Link href="/login" className="primary mb-6 w-full sm:mb-0">{t("로그인 하기")}</Link>
     </AuthPage>;
   }
 
@@ -135,15 +139,15 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
         }} type="email" autoComplete="email" disabled={!!busy || (fromSettings && !profile.data)}
           placeholder={fromSettings ? profile.error ? "계정 이메일을 불러오지 못했어요" : "계정 이메일 확인 중…" : "이메일을 입력해 주세요"} autoFocus={!fromSettings}
           onBlur={() => setEmailBlurred(true)} error={emailMessage}
-          hint={sent && <span className="text-[#16a34a]" role="status">✓ 인증번호를 보냈어요. 메일을 확인해 주세요.</span>} />
+          hint={sent && <span className="text-[#16a34a]" role="status">{t("✓ 인증번호를 보냈어요. 메일을 확인해 주세요.")}</span>} />
         {fromSettings && <Notice error>{profile.error}</Notice>}
         <Field label="인증번호" placeholder="인증번호 6자리를 입력해 주세요" autoComplete="one-time-code"
           value={code} onChange={v => { setCode(v); setError(""); }} disabled={!sent || !!busy}
           suffix={sent && <Countdown key={sentAt} sentAt={sentAt} />}
-          error={invalidCode ? error : ""} hint={sent && code.length !== 6 ? "메일이 안 왔다면 스팸함을 확인해 주세요." : undefined}
+          error={invalidCode ? error : ""} hint={sent && code.length !== 6 ? t("메일이 안 왔다면 스팸함을 확인해 주세요.") : undefined}
           action={<button type="button" className="secondary h-[52px] shrink-0 px-3 text-sm enabled:text-[#1e88e5] shadow-none sm:px-4 sm:text-[15px]"
             disabled={!validEmail || !!busy} onClick={sendCode}>
-            {busy === "send" ? "발송 중…" : sent ? "재발송" : "인증번호 받기"}
+            {busy === "send" ? t("발송 중…") : sent ? t("재발송") : t("인증번호 받기")}
           </button>} />
         <div>
           <Field type="password" label="비밀번호" value={password} onChange={v => {
@@ -153,16 +157,16 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
             setSignupConfirmationError("");
           }} onBlur={signup ? undefined : () => setPasswordBlurred(true)} error={passwordError}
             autoComplete="new-password" placeholder="비밀번호를 입력해 주세요" />
-          <div className="mt-5 grid grid-cols-3 gap-1" role="meter" aria-label="비밀번호 강도"
+          <div className="mt-5 grid grid-cols-3 gap-1" role="meter" aria-label={t("비밀번호 강도")}
             aria-valuemin={0} aria-valuemax={3} aria-valuenow={strength}>
             {[1, 2, 3].map(i => <span key={i} className="h-1 rounded-full bg-[#e5ebf2]"
               style={{ backgroundColor: i <= strength ? colors[strength] : undefined }} />)}
           </div>
           <p className="mt-1.5 text-[13px] text-[#6b7280]">
             <strong className="mr-2" style={{ color: colors[strength] }}>
-              {(signup ? ["", "1단계", "2단계", "3단계"] : ["", "약해요", "보통이에요", "안전해요"])[strength]}
+              {(signup ? ["", "1단계", "2단계", "3단계"] : ["", "약해요", "보통이에요", "안전해요"]).map(label => t(label))[strength]}
             </strong>
-            {signup ? "영문 또는 한글 · 숫자 · 특수문자" : password ? descriptions[strength] : "특수문자를 넣으면 더 안전해져요."}
+            {signup ? t("영문 또는 한글 · 숫자 · 특수문자") : password ? descriptions[strength] : t("특수문자를 넣으면 더 안전해져요.")}
           </p>
         </div>
         <Field type="password" label="비밀번호 확인" value={confirmation} onChange={v => {
@@ -171,25 +175,25 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
         }} error={confirmationError}
           autoComplete="new-password" placeholder="비밀번호를 다시 입력해 주세요" />
         {signup && <fieldset className="space-y-3 rounded-xl border border-gray-200 p-4 text-sm">
-          <legend className="px-1 font-semibold">가입 필수 동의</legend>
+          <legend className="px-1 font-semibold">{t("가입 필수 동의")}</legend>
           {requiredPolicies.map(policy => <div key={policy} className="flex items-start gap-2.5">
-            <input aria-label={signupPolicies[policy].label} type="checkbox" checked={agreements[policy]}
+            <input aria-label={policies[policy].label} type="checkbox" checked={agreements[policy]}
               onChange={() => {
                 if (agreements[policy]) setAgreements(previous => ({ ...previous, [policy]: false }));
                 else setOpenPolicy(policy);
               }} />
             <button type="button" className="text-left font-medium underline-offset-4 hover:underline"
-              onClick={() => setOpenPolicy(policy)}>{signupPolicies[policy].label}</button>
+              onClick={() => setOpenPolicy(policy)}>{policies[policy].label}</button>
           </div>)}
         </fieldset>}
         {!invalidCode && !emailMessage && <Notice error>{error}</Notice>}
         <div className="auth-bottom">
           <button className="primary auth-submit" disabled={!!busy || (!signup && !canReset)}>
-            {busy === "submit" ? "처리 중…" : signup ? "회원가입 하기" : "비밀번호 바꾸기"}
+            {busy === "submit" ? t("처리 중…") : signup ? t("회원가입 하기") : t("비밀번호 바꾸기")}
           </button>
           <p className="auth-footer">
-            {!fromSettings && (signup ? "이미 계정이 있나요?" : "비밀번호가 기억나셨나요?")}
-            <Link href={fromSettings ? "/mypage" : "/login"} className="action-link">{fromSettings ? "설정으로 돌아가기" : signup ? "로그인" : "로그인으로 돌아가기"}</Link>
+            {!fromSettings && (signup ? t("이미 계정이 있나요?") : t("비밀번호가 기억나셨나요?"))}
+            <Link href={fromSettings ? "/mypage" : "/login"} className="action-link">{fromSettings ? t("설정으로 돌아가기") : signup ? t("로그인") : t("로그인으로 돌아가기")}</Link>
           </p>
         </div>
       </form>
@@ -206,15 +210,17 @@ export default function PasswordForm({ signup = false, fromSettings = false }: {
 function PolicyDialog({ policy, onClose, onAgree }: {
   policy: SignupPolicy; onClose: () => void; onAgree: () => void;
 }) {
-  const document = signupPolicies[policy];
+  const t = useT();
+  const { locale } = useLocale();
+  const document = signupPolicies[locale][policy];
   return <Dialog wide title={document.title} onClose={onClose}>
     <div className="max-h-[45dvh] space-y-4 overflow-y-auto border-t border-[#eef3f9] px-2 py-4 text-sm leading-relaxed text-slate-700"
-      tabIndex={0} role="region" aria-label={document.title + " 본문"}>
+      tabIndex={0} role="region" aria-label={t("{title} 본문", { title: document.title })}>
       {document.sections.map(([title, body]) => <section key={title}>
         <h3 className="font-bold text-slate-900">{title}</h3>
         <p className="mt-1.5">{body}</p>
       </section>)}
     </div>
-    <button type="button" className="primary mt-4 w-full" onClick={onAgree}>동의합니다</button>
+    <button type="button" className="primary mt-4 w-full" onClick={onAgree}>{t("동의합니다")}</button>
   </Dialog>;
 }

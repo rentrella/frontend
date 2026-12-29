@@ -104,8 +104,8 @@ async function request<T>(
   if (!response.ok || payload?.status === "error") {
     const message = payload?.msg || payload?.message || "요청을 처리하지 못했습니다.";
     if (response.status === 401 && (path === "auth/signup" || path === "auth/password/reset")) {
-      const action = path === "auth/signup" ? "회원가입" : "비밀번호 변경";
-      throw new ApiError(`${action} 인증을 완료하지 못했어요. 인증코드를 다시 확인해 주세요.`, 401);
+      throw new ApiError(path === "auth/signup" ? "회원가입 인증을 완료하지 못했어요. 인증코드를 다시 확인해 주세요."
+        : "비밀번호 변경 인증을 완료하지 못했어요. 인증코드를 다시 확인해 주세요.", 401);
     }
     const generic = /^서버 요청 실패\s*\(\d+\)$/.test(message) || !message ||
       (!translations[message] && /^[\x20-\x7e]+$/.test(message));

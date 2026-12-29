@@ -8,12 +8,14 @@ import { api, errorMessage } from "../lib/api";
 import { Notice } from "../ui";
 import { notify } from "../Toast";
 import { prepareHome } from "../student/student-data";
+import { useT } from "../Locale";
 
 function prepareAdminPage() {
   void import("../admin/admin-data").then(({ prepareAdmin }) => prepareAdmin()).catch(() => {});
 }
 
 export default function LoginForm() {
+  const t = useT();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,23 +66,23 @@ export default function LoginForm() {
           onBlur={() => { if (email && emailError) setError(emailError); }}
           error={validate || error === emailError ? emailError : ""} />
         <Field type="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" autoComplete="current-password"
-          error={validate && !password ? "비밀번호를 입력해 주세요." : error.includes("비밀번호") ? error : ""} value={password} onChange={v => { setPassword(v); setError(""); }} />
+          error={validate && !password ? t("비밀번호를 입력해 주세요.") : error.includes("비밀번호") ? error : ""} value={password} onChange={v => { setPassword(v); setError(""); }} />
         {error && error !== emailError && !error.includes("비밀번호") && <Notice error>{error}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <label className="flex cursor-pointer items-center gap-2.5 text-[15px] font-medium">
             <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
-            로그인 유지
+            {t("로그인 유지")}
           </label>
-          <Link href="/reset-password" className="action-link max-sm:py-2">비밀번호 찾기</Link>
+          <Link href="/reset-password" className="action-link max-sm:py-2">{t("비밀번호 찾기")}</Link>
         </div>
         <div className="auth-bottom">
           <button className="primary auth-submit hidden sm:inline-flex" disabled={busy || !!(validate && (emailError || !password))}>
-            {busy ? "로그인 확인 중…" : "로그인 하기"}
+            {busy ? t("로그인 확인 중…") : t("로그인 하기")}
           </button>
           <button className="primary auth-submit sm:hidden" disabled={busy || !!emailError || !password}>
-            {busy ? "로그인 확인 중…" : "로그인"}
+            {busy ? t("로그인 확인 중…") : t("로그인")}
           </button>
-          <p className="auth-footer">계정이 없나요? <Link className="action-link" href="/signup">회원가입</Link></p>
+          <p className="auth-footer">{t("계정이 없나요?")} <Link className="action-link" href="/signup">{t("회원가입")}</Link></p>
         </div>
       </form>
     </AuthPage>

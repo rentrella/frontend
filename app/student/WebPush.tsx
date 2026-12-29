@@ -7,10 +7,12 @@ import { loadProfile, studentAge } from "./student-data";
 import { loadPushConfig, pushSupported, registerWebPush, unregisterWebPush, type PushConfig } from "../lib/web-push";
 import { notify } from "../Toast";
 import { Dialog } from "../ui";
+import { useT } from "../Locale";
 
 export default function WebPush({ enabled, alarms, refresh, deferToast = false }: {
   enabled?: boolean; alarms?: Alarm[]; refresh: () => Promise<void>; deferToast?: boolean;
 }) {
+  const t = useT();
   const [settings, setSettings] = useState<PushConfig>();
   const [preference, setPreference] = useState<boolean>();
   const [permission, setPermission] = useState<NotificationPermission>();
@@ -58,8 +60,8 @@ export default function WebPush({ enabled, alarms, refresh, deferToast = false }
     if (!allowed || !seen) return;
     const incoming = alarms.filter(item => !item.read && !seen.has(item.id));
     if (incoming.length === 1) notify(incoming[0].message);
-    else if (incoming.length > 1) notify(`새 알림 ${incoming.length}개가 도착했어요.`);
-  }, [alarms, allowed, deferToast]);
+    else if (incoming.length > 1) notify(t("새 알림 {count}개가 도착했어요.", { count: incoming.length }));
+  }, [alarms, allowed, deferToast, t]);
   useEffect(() => {
     if (!settings || allowed === undefined || !pushSupported()) return;
     if (!allowed) {
@@ -76,14 +78,14 @@ export default function WebPush({ enabled, alarms, refresh, deferToast = false }
           void refresh();
           return;
         }
-        const title = payload.notification?.title || "렌트렐라 알림";
-        const body = payload.notification?.body || payload.data?.body || "새 알림이 도착했어요.";
+        const title = t(payload.notification?.title || "렌트렐라 알림");
+        const body = t(payload.notification?.body || payload.data?.body || "새 알림이 도착했어요.");
         void registration.showNotification(title, { body, icon: "/design/logo.svg", data: { rentrella: true } })
           .catch(() => notify(body));
       });
     }).catch(() => { if (active) notify("브라우저 알림을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.", true); });
     return () => { active = false; unsubscribe?.(); };
-  }, [settings, allowed, permission, refresh]);
+  }, [settings, allowed, permission, refresh, t]);
 
   function close() {
     setDismissed(true);
@@ -100,11 +102,11 @@ export default function WebPush({ enabled, alarms, refresh, deferToast = false }
   }
 
   if (!settings || !allowed || permission !== "default" || dismissed) return null;
-  return <Dialog title="브라우저 알림 받기" onClose={close}>
-    <p className="caption mb-4">대여와 반납 소식을 브라우저 알림으로 받아보세요.</p>
+  return <Dialog title={t("브라우저 알림 받기")} onClose={close}>
+    <p className="caption mb-4">{t("대여와 반납 소식을 브라우저 알림으로 받아보세요.")}</p>
     <div className="grid grid-cols-2 gap-2">
-      <button type="button" className="secondary" onClick={close}>나중에</button>
-      <button type="button" className="primary" onClick={ask}>알림 허용</button>
+      <button type="button" className="secondary" onClick={close}>{t("나중에")}</button>
+      <button type="button" className="primary" onClick={ask}>{t("알림 허용")}</button>
     </div>
   </Dialog>;
 }

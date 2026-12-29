@@ -9,8 +9,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/cache.mjs && node tests/api.mjs",
-    "test:ui": "node tests/api.mjs --ui"
+    "test": "node --test tests/cache.mjs tests/translate.mjs && node tests/api.mjs",
+    "test:ui": "node tests/api.mjs --ui && npm run test:ja",
+    "test:ja": "node tests/api.mjs --ui --ja"
   },
   "dependencies": {
     "@firebase/app": "0.13.2",
